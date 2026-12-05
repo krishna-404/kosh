@@ -1,13 +1,12 @@
 import { formatDate } from "@connected-repo/ui-mui/format/date";
 import { formatMoney, groupIndian } from "@connected-repo/ui-mui/format/money";
 import type { Dividend } from "@connected-repo/zod-schemas/kosh/income.zod";
-import type { Holding } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { DIVIDENDS as D } from "@frontend/copy/dividends.copy";
 
 /**
  * The reasoning behind the dividends panel, kept apart from the drawing so
  * it can be tested: which financial year a dividend falls in, each year's
- * total, how a dividend's working reads, and what its state is called.
+ * total, how a dividend's working reads, and which ones are worth following up.
  */
 
 // ─── Amounts ────────────────────────────────────────────────────────────
@@ -22,10 +21,12 @@ export const fromPaise = (paise: number): string => (paise / 100).toFixed(2);
 export const paiseShown = (amount: string): 0 | 2 => (toPaise(amount) % 100 === 0 ? 0 : 2);
 
 /** A dividend's amount as it is written: "₹910", "₹1,488.50". */
-export const rupees = (amount: string): string => formatMoney(amount, { decimals: paiseShown(amount) });
+export const rupees = (amount: string): string =>
+	formatMoney(amount, { decimals: paiseShown(amount) });
 
 /** An amount as a person would type it, to start a field from: "910", "1488.50". */
-export const typedAmount = (amount: string): string => (toPaise(amount) / 100).toFixed(paiseShown(amount));
+export const typedAmount = (amount: string): string =>
+	(toPaise(amount) / 100).toFixed(paiseShown(amount));
 
 /**
  * What was announced per share: "₹26.00", "₹6.50". An announcement finer
@@ -57,25 +58,60 @@ export const sharesTimesPrice = (dividend: Working): string | null => {
 	return D.shares(shareCount(dividend.quantity), perShare(dividend.amountPerShare), quantity === 1);
 };
 
-/** What Kosh worked out was due — the shares × the announcement — or null where it worked nothing out. */
-export const workedOutAmount = (dividend: Working): string | null => {
-	const quantity = Number(dividend.quantity);
-	if (dividend.source !== "feed" || !(quantity > 0)) return null;
-	return fromPaise(Math.round(quantity * Number(dividend.amountPerShare) * 100));
+/** The total that returns count, as the API would write it. */
+export const countedTotal = (dividends: readonly Pick<Dividend, "amount" | "counted">[]): string =>
+	fromPaise(dividends.reduce((paise, d) => (d.counted ? paise + toPaise(d.amount) : paise), 0));
+
+// ─── What reached the bank ──────────────────────────────────────────────
+
+/** A difference as a person reads it: how much, and which way. */
+export interface Gap {
+	/** The size of it, unsigned: "642.00". */
+	amount: string;
+	/** Less reached the bank than was announced (tax deducted at source, most often). */
+	less: boolean;
+}
+
+/** A signed difference ("-642.00") → its size and direction, or null when there is none. */
+export const readGap = (difference: string | null): Gap | null => {
+	if (difference === null) return null;
+	const paise = toPaise(difference);
+	if (!Number.isFinite(paise) || paise === 0) return null;
+	return { amount: fromPaise(Math.abs(paise)), less: paise < 0 };
 };
 
-/** Whether a person said a different amount arrived than Kosh worked out. */
-export const amountWasChanged = (dividend: Pick<Dividend, "amount" | "state"> & Working): boolean => {
-	const worked = workedOutAmount(dividend);
-	return dividend.state === "confirmed" && worked !== null && toPaise(worked) !== toPaise(dividend.amount);
+/** What typing `received` would show against what returns count, while the person types. */
+export const gapBetween = (received: string, counted: string): Gap | null =>
+	readGap(fromPaise(toPaise(received) - toPaise(counted)));
+
+type Followed = Pick<Dividend, "counted" | "state" | "difference">;
+
+/**
+ * Worth following up: counted, and either marked as not come or recorded
+ * with a different amount. The same rule the server's `followUp` tally uses.
+ */
+export const needsFollowUp = (dividend: Followed): boolean =>
+	dividend.counted && (dividend.state === "missing" || readGap(dividend.difference) !== null);
+
+/** What can be said about a dividend besides recording what reached the bank. */
+export type RowChoice = "arrived" | "missing" | "clear";
+
+/**
+ * The choices a row's menu offers beside "Record what reached the bank":
+ * nothing recorded → it arrived as announced, or it hasn't come; recorded →
+ * it hasn't come after all, or clear it; marked as not come → clear it. One
+ * added by hand is a record only, so only that record can change.
+ */
+export const rowChoices = (dividend: Pick<Dividend, "counted" | "state">): RowChoice[] => {
+	if (!dividend.counted) return [];
+	if (dividend.state === "open") return ["arrived", "missing"];
+	if (dividend.state === "received") return ["missing", "clear"];
+	return ["clear"];
 };
 
-/** Whether it is counted in the return: everything except what a person struck out. */
-export const isCounted = (dividend: Pick<Dividend, "state">): boolean => dividend.state !== "not_received";
-
-/** The total of the dividends that count, as the API would write it. */
-export const countedTotal = (dividends: readonly Pick<Dividend, "amount" | "state">[]): string =>
-	fromPaise(dividends.reduce((paise, d) => (isCounted(d) ? paise + toPaise(d.amount) : paise), 0));
+/** The amount a receipt starts from: what was recorded, else what returns count. */
+export const startingAmount = (dividend: Pick<Dividend, "amount" | "receivedAmount">): string =>
+	typedAmount(dividend.receivedAmount ?? dividend.amount);
 
 // ─── Financial years ────────────────────────────────────────────────────
 
@@ -97,24 +133,28 @@ export interface DividendYear<T> {
 	label: string;
 	/** Newest first. */
 	dividends: T[];
-	/** Counted in the return that year: expected and confirmed. */
+	/** Counted in returns that year. */
 	total: string;
-	toConfirm: number;
-	notReceived: number;
+	/** Nothing recorded yet. */
+	open: number;
+	/** Not come, or a different amount reached the bank. */
+	followUp: number;
 }
 
-type Dated = Pick<Dividend, "receivedOn" | "exDate" | "amount" | "state">;
+type Dated = Pick<Dividend, "exDate" | "amount" | "state" | "counted" | "difference">;
 
 /**
  * The dividends by financial year, newest year first and newest dividend
- * first within it. A dividend belongs to the year of the day it is counted
- * on — the ex-date until someone says when it arrived — so each year's
- * total is what that year's return carries.
+ * first within it. A dividend belongs to the year of its ex-date — the day
+ * returns count it on, whatever reached the bank and whenever — so each
+ * year's total is what that year's return carries.
  */
-export const groupByFinancialYear = <T extends Dated>(dividends: readonly T[]): DividendYear<T>[] => {
+export const groupByFinancialYear = <T extends Dated>(
+	dividends: readonly T[],
+): DividendYear<T>[] => {
 	const byYear = new Map<number, T[]>();
 	for (const dividend of dividends) {
-		const year = financialYearOf(dividend.receivedOn);
+		const year = financialYearOf(dividend.exDate);
 		const inYear = byYear.get(year);
 		if (inYear) inYear.push(dividend);
 		else byYear.set(year, [dividend]);
@@ -125,54 +165,30 @@ export const groupByFinancialYear = <T extends Dated>(dividends: readonly T[]): 
 			startYear,
 			label: financialYearLabel(startYear),
 			// A stable sort: ties stay in the order the server sent (newest first).
-			dividends: [...inYear].sort(
-				(a, b) => b.receivedOn.localeCompare(a.receivedOn) || b.exDate.localeCompare(a.exDate),
-			),
+			dividends: [...inYear].sort((a, b) => b.exDate.localeCompare(a.exDate)),
 			total: countedTotal(inYear),
-			toConfirm: inYear.filter((d) => d.state === "expected").length,
-			notReceived: inYear.filter((d) => d.state === "not_received").length,
+			open: inYear.filter((d) => d.counted && d.state === "open").length,
+			followUp: inYear.filter(needsFollowUp).length,
 		}));
 };
 
 // ─── How one dividend reads ─────────────────────────────────────────────
 
 /** The name to call a script by: its name, or its symbol when it has none. */
-export const scriptName = (script: { name: string; symbol: string }): string => script.name.trim() || script.symbol;
-
-type Described = Pick<Dividend, "state" | "source" | "exDate" | "receivedOn">;
-
-/**
- * A dividend's state in words: the label on its tag, and what goes with it —
- * the day it arrived when a person gave one other than the ex-date, or that
- * it is not counted when it never arrived.
- */
-export const stateWords = (dividend: Described): { tag: string; note: string | null } => {
-	const tag = D.state[dividend.state];
-	if (dividend.state === "not_received") return { tag, note: D.notCounted };
-	if (dividend.state === "confirmed" && dividend.source === "feed" && dividend.receivedOn !== dividend.exDate)
-		return { tag, note: D.arrived(formatDate(dividend.receivedOn)) };
-	return { tag, note: null };
-};
+export const scriptName = (script: { name: string; symbol: string }): string =>
+	script.name.trim() || script.symbol;
 
 /**
  * The quiet line under a script's name, as its parts: the ex-date and the
- * working, then the day it arrived when a person gave a different one.
- * Where a person said a different amount arrived, the working carries what
- * it came to, so the two figures are not mistaken for one. One a person
- * entered has only the day it arrived.
+ * working that make up what returns count. One a person entered has no
+ * working and is not counted, and says so.
  */
-export const dividendFacts = (dividend: Described & Working & Pick<Dividend, "amount">): string[] => {
-	if (dividend.source === "person") return [D.arrivedOn(formatDate(dividend.receivedOn))];
-	const sentence = sharesTimesPrice(dividend);
-	const worked = workedOutAmount(dividend);
-	const working =
-		sentence && worked && amountWasChanged(dividend) ? D.change.working(sentence, rupees(worked)) : sentence;
-	const { note } = stateWords(dividend);
-	return [
-		D.exDate(formatDate(dividend.exDate)),
-		...(working ? [working] : []),
-		...(dividend.state === "confirmed" && note ? [note] : []),
-	];
+export const dividendFacts = (
+	dividend: Working & Pick<Dividend, "exDate" | "counted">,
+): string[] => {
+	if (!dividend.counted) return [D.notCounted];
+	const working = sharesTimesPrice(dividend);
+	return [D.exDate(formatDate(dividend.exDate)), ...(working ? [working] : [])];
 };
 
 // ─── What a person types ────────────────────────────────────────────────
@@ -196,22 +212,14 @@ export const todayIso = (now: Date = new Date()): string => {
 	return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 };
 
-/** The scripts a dividend could have come from: held now first, then sold, each by name. */
-export const payingScripts = <H extends Pick<Holding, "instrumentId" | "name" | "symbol" | "sold">>(
-	holdings: readonly H[],
-): H[] =>
-	[...holdings].sort(
-		(a, b) => Number(a.sold) - Number(b.sold) || scriptName(a).localeCompare(scriptName(b), "en-IN"),
-	);
-
 interface RefusalLike {
 	status?: number;
-	data?: { fieldErrors?: { amount?: string[] } };
+	data?: { fieldErrors?: Record<string, string[] | undefined> };
 }
 
 /** Whether the server understood the request and said no — its message is then written for the person. */
 export const isRefusal = (error: unknown): boolean => (error as RefusalLike | null)?.status === 400;
 
-/** The server's own words about the amount, when that is what it refused. */
-export const amountRefusal = (error: unknown): string | undefined =>
-	(error as RefusalLike | null)?.data?.fieldErrors?.amount?.[0];
+/** The server's own words about one field, when that is what it refused. */
+export const fieldRefusal = (error: unknown, field: string): string | undefined =>
+	(error as RefusalLike | null)?.data?.fieldErrors?.[field]?.[0];

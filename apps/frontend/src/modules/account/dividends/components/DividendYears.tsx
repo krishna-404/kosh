@@ -1,8 +1,7 @@
 import { Typography } from "@connected-repo/ui-mui/data-display/Typography";
 import { Collapse } from "@connected-repo/ui-mui/feedback/Collapse";
-import { Button } from "@connected-repo/ui-mui/form/Button";
 import { ButtonBase } from "@connected-repo/ui-mui/form/ButtonBase";
-import { IconAdd, IconChevronDown, IconClock } from "@connected-repo/ui-mui/kosh/icons";
+import { IconAlert, IconChevronDown } from "@connected-repo/ui-mui/kosh/icons";
 import { Money } from "@connected-repo/ui-mui/kosh/Money";
 import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { Tag } from "@connected-repo/ui-mui/kosh/Tag";
@@ -29,16 +28,20 @@ const YearSection = ({ year, open, onToggle, handlers, compact, busy }: YearSect
 	const headingId = useId();
 	const listId = useId();
 	const withActions = handlers !== undefined;
-	const waiting = year.toConfirm > 0 ? [D.list.toConfirm(year.toConfirm)] : [];
-	const struck = year.notReceived > 0 ? [D.list.notReceived(year.notReceived)] : [];
+	const notRecorded = year.open > 0 ? [D.list.open(year.open)] : [];
+	const toFollow = year.followUp > 0 ? [D.list.followUp(year.followUp)] : [];
 	// On a phone the tag's words join this line instead of taking a line of their own.
-	const counts = [D.list.count(year.dividends.length), ...(compact ? waiting : []), ...struck];
+	const counts = [
+		D.list.count(year.dividends.length),
+		...notRecorded,
+		...(compact ? toFollow : []),
+	];
 	// Said in one piece, in a fixed order, however the heading is laid out.
 	const spoken = [
 		D.list.year(year.label),
 		D.list.count(year.dividends.length),
-		...waiting,
-		...struck,
+		...notRecorded,
+		...toFollow,
 		D.list.yearTotal(rupees(year.total)),
 	].join(", ");
 
@@ -67,11 +70,17 @@ const YearSection = ({ year, open, onToggle, handlers, compact, busy }: YearSect
 							bgcolor: theme.vars.palette.kosh.surface2,
 							transition: theme.transitions.create("background-color", { duration: 200 }),
 							"&:hover": { bgcolor: theme.vars.palette.kosh.accentSoft },
-							"&.Mui-focusVisible": { outline: `2px solid ${theme.vars.palette.kosh.accent}`, outlineOffset: -2 },
+							"&.Mui-focusVisible": {
+								outline: `2px solid ${theme.vars.palette.kosh.accent}`,
+								outlineOffset: -2,
+							},
 						}),
 					]}
 				>
-					<Box component="span" sx={{ gridArea: "name", display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
+					<Box
+						component="span"
+						sx={{ gridArea: "name", display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}
+					>
 						<Box
 							component="span"
 							aria-hidden
@@ -94,9 +103,9 @@ const YearSection = ({ year, open, onToggle, handlers, compact, busy }: YearSect
 					<Facts parts={counts} gridArea="facts" inset={26} />
 					{!compact && (
 						<Box component="span" sx={{ gridArea: "state", display: "flex" }}>
-							{year.toConfirm > 0 && (
-								<Tag tone="pending" icon={<IconClock />}>
-									{D.list.toConfirm(year.toConfirm)}
+							{year.followUp > 0 && (
+								<Tag tone="pending" icon={<IconAlert />}>
+									{D.list.followUp(year.followUp)}
 								</Tag>
 							)}
 						</Box>
@@ -118,7 +127,13 @@ const YearSection = ({ year, open, onToggle, handlers, compact, busy }: YearSect
 					})}
 				>
 					{year.dividends.map((dividend) => (
-						<DividendRow key={dividend.id} dividend={dividend} handlers={handlers} compact={compact} busy={busy} />
+						<DividendRow
+							key={dividend.id}
+							dividend={dividend}
+							handlers={handlers}
+							compact={compact}
+							busy={busy}
+						/>
 					))}
 				</Box>
 			</Collapse>
@@ -131,20 +146,32 @@ interface DividendYearsProps {
 	/** Which years are open, by the year they start in. */
 	isOpen: (startYear: number) => boolean;
 	onToggle: (startYear: number) => void;
-	/** Absent for someone who cannot answer. */
+	/** Absent for someone who cannot record. */
 	handlers?: RowHandlers;
-	onAdd?: () => void;
 	compact: boolean;
 	busy: boolean;
 }
 
 /**
  * Every dividend, newest first, a financial year at a time. The latest year
- * starts open and the earlier ones closed, each showing its total and how
- * many still wait — so forty rows read as four lines until one is opened.
+ * starts open and the earlier ones closed, each showing its total, how many
+ * are not recorded and how many to follow up — so forty rows read as four
+ * lines until one is opened.
  */
-export const DividendYears = ({ years, isOpen, onToggle, handlers, onAdd, compact, busy }: DividendYearsProps) => (
-	<SectionCard title={D.list.title} subtitle={D.list.subtitle} padding="none" sx={{ overflow: "hidden" }}>
+export const DividendYears = ({
+	years,
+	isOpen,
+	onToggle,
+	handlers,
+	compact,
+	busy,
+}: DividendYearsProps) => (
+	<SectionCard
+		title={D.list.title}
+		subtitle={D.list.subtitle}
+		padding="none"
+		sx={{ overflow: "hidden" }}
+	>
 		<Box sx={{ mt: 0.75 }}>
 			{years.map((year) => (
 				<YearSection
@@ -158,31 +185,5 @@ export const DividendYears = ({ years, isOpen, onToggle, handlers, onAdd, compac
 				/>
 			))}
 		</Box>
-		{onAdd && (
-			<Box
-				sx={(theme) => ({
-					display: "flex",
-					flexWrap: "wrap",
-					alignItems: "center",
-					justifyContent: "space-between",
-					columnGap: 2,
-					rowGap: 1,
-					px: { xs: 2, md: 2.5 },
-					py: 1.5,
-					borderTop: `1px solid ${theme.vars.palette.kosh.line}`,
-				})}
-			>
-				<Typography variant="body2">{D.add.prompt}</Typography>
-				<Button
-					variant="outlined"
-					startIcon={<IconAdd />}
-					onClick={onAdd}
-					disabled={busy}
-					sx={{ width: { xs: "100%", sm: "auto" } }}
-				>
-					{D.add.open}
-				</Button>
-			</Box>
-		)}
 	</SectionCard>
 );

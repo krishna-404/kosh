@@ -46,7 +46,7 @@ export const useMarketStatus = () => useQuery(orpc.money.market.queryOptions());
 
 /**
  * After anything that changes what the figures are built from — an upload,
- * an undo, an answer, a split applied, a dividend confirmed, a fee set —
+ * an undo, an answer, a fee set —
  * refetch every figure on screen, the questions, the uploads, dividends,
  * fees and the lists that carry values.
  */

@@ -2,30 +2,30 @@ import type { Dividend } from "@connected-repo/zod-schemas/kosh/income.zod";
 import { DIVIDENDS as D } from "@frontend/copy/dividends.copy";
 import { describe, expect, it } from "vitest";
 import {
-	amountRefusal,
-	amountWasChanged,
 	countedTotal,
 	dividendFacts,
+	fieldRefusal,
 	financialYearLabel,
 	financialYearOf,
 	fromPaise,
+	gapBetween,
 	groupByFinancialYear,
-	isCounted,
 	isDay,
 	isRefusal,
+	needsFollowUp,
 	paiseShown,
 	parseAmount,
-	payingScripts,
 	perShare,
+	readGap,
+	rowChoices,
 	rupees,
 	scriptName,
 	shareCount,
 	sharesTimesPrice,
-	stateWords,
+	startingAmount,
 	todayIso,
 	toPaise,
 	typedAmount,
-	workedOutAmount,
 } from "./dividends.utils";
 
 const dividend = (over: Partial<Dividend> = {}): Dividend => ({
@@ -34,11 +34,15 @@ const dividend = (over: Partial<Dividend> = {}): Dividend => ({
 	symbol: "KONKAN",
 	name: "Konkan Foods",
 	exDate: "2026-11-04",
-	receivedOn: "2026-11-04",
 	quantity: "1284",
 	amountPerShare: "5",
 	amount: "6420.00",
-	state: "expected",
+	counted: true,
+	state: "open",
+	receivedOn: null,
+	receivedAmount: null,
+	bankReference: null,
+	difference: null,
 	source: "feed",
 	announcement: "Dividend - Rs 5 Per Share",
 	...over,
@@ -86,61 +90,104 @@ describe("amounts", () => {
 describe("the working: N shares × ₹P", () => {
 	it("reads as the board writes it", () => {
 		expect(sharesTimesPrice(dividend())).toBe("1,284 shares × ₹5.00");
-		expect(sharesTimesPrice(dividend({ quantity: "229", amountPerShare: "7.85" }))).toBe("229 shares × ₹7.85");
+		expect(sharesTimesPrice(dividend({ quantity: "229", amountPerShare: "7.85" }))).toBe(
+			"229 shares × ₹7.85",
+		);
 	});
 
 	it("says one share, not one shares", () => {
-		expect(sharesTimesPrice(dividend({ quantity: "1", amountPerShare: "26" }))).toBe("1 share × ₹26.00");
+		expect(sharesTimesPrice(dividend({ quantity: "1", amountPerShare: "26" }))).toBe(
+			"1 share × ₹26.00",
+		);
 	});
 
 	it("keeps part-shares", () => {
-		expect(sharesTimesPrice(dividend({ quantity: "0.5", amountPerShare: "10" }))).toBe("0.5 shares × ₹10.00");
+		expect(sharesTimesPrice(dividend({ quantity: "0.5", amountPerShare: "10" }))).toBe(
+			"0.5 shares × ₹10.00",
+		);
 	});
 
 	it("has nothing to say for one a person entered", () => {
-		expect(sharesTimesPrice(dividend({ source: "person", quantity: "0", amountPerShare: "0" }))).toBeNull();
-		expect(workedOutAmount(dividend({ source: "person", quantity: "0", amountPerShare: "0" }))).toBeNull();
-	});
-
-	it("multiplies out to what the server worked out, to the paisa", () => {
-		expect(workedOutAmount(dividend())).toBe("6420.00");
-		// 170 × 17.35 is 2949.4999… in floating point.
-		expect(workedOutAmount(dividend({ quantity: "170", amountPerShare: "17.35" }))).toBe("2949.50");
-		expect(workedOutAmount(dividend({ quantity: "229", amountPerShare: "6.25" }))).toBe("1431.25");
-	});
-
-	it("notices when a person said a different amount arrived", () => {
-		expect(amountWasChanged(dividend({ state: "confirmed" }))).toBe(false);
-		expect(amountWasChanged(dividend({ state: "confirmed", amount: "5778.00" }))).toBe(true);
-		// Only an answer changes it; Kosh's own working is never "changed".
-		expect(amountWasChanged(dividend({ state: "expected", amount: "5778.00" }))).toBe(false);
-		expect(amountWasChanged(dividend({ state: "confirmed", source: "person", quantity: "0", amount: "500.00" }))).toBe(
-			false,
-		);
+		expect(
+			sharesTimesPrice(dividend({ source: "person", quantity: "0", amountPerShare: "0" })),
+		).toBeNull();
 	});
 });
 
 describe("totals", () => {
-	it("counts expected and confirmed, and leaves out what never arrived", () => {
-		expect(isCounted({ state: "expected" })).toBe(true);
-		expect(isCounted({ state: "confirmed" })).toBe(true);
-		expect(isCounted({ state: "not_received" })).toBe(false);
+	it("adds what returns count, whatever reached the bank, and leaves out one added by hand", () => {
 		expect(
 			countedTotal([
-				{ amount: "910.00", state: "expected" },
-				{ amount: "1488.50", state: "confirmed" },
-				{ amount: "5000.00", state: "not_received" },
+				{ amount: "910.00", counted: true },
+				{ amount: "1488.50", counted: true },
+				{ amount: "5000.00", counted: false },
 			]),
 		).toBe("2398.50");
 	});
 
 	it("does not drift over many small amounts", () => {
-		const many = Array.from({ length: 300 }, () => ({ amount: "0.10", state: "expected" as const }));
+		const many = Array.from({ length: 300 }, () => ({ amount: "0.10", counted: true }));
 		expect(countedTotal(many)).toBe("30.00");
 	});
 
 	it("is zero for none", () => {
 		expect(countedTotal([])).toBe("0.00");
+	});
+});
+
+describe("what reached the bank, against what was announced", () => {
+	it("reads a signed difference as how much, and which way", () => {
+		expect(readGap("-642.00")).toEqual({ amount: "642.00", less: true });
+		expect(readGap("50.5")).toEqual({ amount: "50.50", less: false });
+	});
+
+	it("has no gap when nothing is recorded, or when it matches to the paisa", () => {
+		expect(readGap(null)).toBeNull();
+		expect(readGap("0.00")).toBeNull();
+		expect(readGap("-0.001")).toBeNull();
+	});
+
+	it("compares what is being typed with what returns count", () => {
+		expect(gapBetween("5778", "6420.00")).toEqual({ amount: "642.00", less: true });
+		expect(gapBetween("6420.5", "6420.00")).toEqual({ amount: "0.50", less: false });
+		expect(gapBetween("6420", "6420.00")).toBeNull();
+	});
+
+	it("follows up one that hasn't come, or came to a different amount", () => {
+		expect(needsFollowUp(dividend())).toBe(false);
+		expect(
+			needsFollowUp(dividend({ state: "received", receivedAmount: "6420.00", difference: "0.00" })),
+		).toBe(false);
+		expect(
+			needsFollowUp(
+				dividend({ state: "received", receivedAmount: "5778.00", difference: "-642.00" }),
+			),
+		).toBe(true);
+		expect(needsFollowUp(dividend({ state: "missing" }))).toBe(true);
+		// One added by hand is a record only: nothing about it is owed.
+		expect(needsFollowUp(dividend({ counted: false, source: "person", state: "missing" }))).toBe(
+			false,
+		);
+	});
+
+	it("starts a receipt from what was recorded, else from what returns count", () => {
+		expect(startingAmount(dividend())).toBe("6420");
+		expect(startingAmount(dividend({ state: "received", receivedAmount: "5778.00" }))).toBe("5778");
+		expect(startingAmount(dividend({ amount: "1488.50" }))).toBe("1488.50");
+	});
+});
+
+describe("what a row's menu offers", () => {
+	it("follows what is recorded", () => {
+		expect(rowChoices(dividend())).toEqual(["arrived", "missing"]);
+		expect(rowChoices(dividend({ state: "received" }))).toEqual(["missing", "clear"]);
+		expect(rowChoices(dividend({ state: "missing" }))).toEqual(["clear"]);
+	});
+
+	it("offers nothing more for one added by hand: only its record can change", () => {
+		expect(rowChoices(dividend({ counted: false, source: "person", state: "received" }))).toEqual(
+			[],
+		);
 	});
 });
 
@@ -161,40 +208,65 @@ describe("financial years (April to March)", () => {
 
 	it("groups newest year first, newest dividend first, with each year's total and counts", () => {
 		const years = groupByFinancialYear([
-			dividend({ id: "a", exDate: "2026-11-03", receivedOn: "2026-11-03", amount: "910.00" }),
-			dividend({ id: "b", exDate: "2026-05-15", receivedOn: "2026-05-15", amount: "2949.50", state: "confirmed" }),
-			dividend({ id: "c", exDate: "2026-02-04", receivedOn: "2026-02-04", amount: "1488.50" }),
-			dividend({ id: "d", exDate: "2025-05-28", receivedOn: "2025-05-28", amount: "1797.65", state: "not_received" }),
-			dividend({ id: "e", exDate: "2024-06-04", receivedOn: "2024-06-04", amount: "1717.50", state: "confirmed" }),
+			dividend({ id: "a", exDate: "2026-11-03", amount: "910.00" }),
+			dividend({
+				id: "b",
+				exDate: "2026-05-15",
+				amount: "2949.50",
+				state: "received",
+				receivedAmount: "2654.55",
+				difference: "-294.95",
+			}),
+			dividend({ id: "c", exDate: "2026-02-04", amount: "1488.50" }),
+			dividend({ id: "d", exDate: "2025-05-28", amount: "1797.65", state: "missing" }),
+			dividend({
+				id: "e",
+				exDate: "2024-06-04",
+				amount: "1717.50",
+				state: "received",
+				difference: "0.00",
+			}),
+			dividend({
+				id: "f",
+				exDate: "2024-05-01",
+				amount: "500.00",
+				counted: false,
+				source: "person",
+			}),
 		]);
 		expect(years.map((y) => y.label)).toEqual(["2026–27", "2025–26", "2024–25"]);
 		expect(years.map((y) => y.startYear)).toEqual([2026, 2025, 2024]);
-		expect(years.map((y) => y.dividends.map((d) => d.id))).toEqual([["a", "b"], ["c", "d"], ["e"]]);
-		expect(years.map((y) => y.total)).toEqual(["3859.50", "1488.50", "1717.50"]);
-		expect(years.map((y) => y.toConfirm)).toEqual([1, 1, 0]);
-		expect(years.map((y) => y.notReceived)).toEqual([0, 1, 0]);
+		expect(years.map((y) => y.dividends.map((d) => d.id))).toEqual([
+			["a", "b"],
+			["c", "d"],
+			["e", "f"],
+		]);
+		// Every counted one counts in full — hasn't come and less-than-announced alike.
+		expect(years.map((y) => y.total)).toEqual(["3859.50", "3286.15", "1717.50"]);
+		expect(years.map((y) => y.open)).toEqual([1, 1, 0]);
+		expect(years.map((y) => y.followUp)).toEqual([1, 1, 0]);
 	});
 
-	it("files a dividend under the day it is counted on, not its ex-date", () => {
-		// Ex-date in March, arrived in April: it is the next year's income.
+	it("files a dividend under its ex-date, whenever it reached the bank", () => {
+		// Ex-date in March, arrived in April: still the year it went ex.
 		const years = groupByFinancialYear([
-			dividend({ id: "late", exDate: "2026-03-27", receivedOn: "2026-04-09", state: "confirmed" }),
-			dividend({ id: "march", exDate: "2026-03-20", receivedOn: "2026-03-20" }),
+			dividend({ id: "late", exDate: "2026-03-27", state: "received", receivedOn: "2026-04-09" }),
+			dividend({ id: "april", exDate: "2026-04-02" }),
 		]);
 		expect(years.map((y) => [y.label, y.dividends.map((d) => d.id)])).toEqual([
-			["2026–27", ["late"]],
-			["2025–26", ["march"]],
+			["2026–27", ["april"]],
+			["2025–26", ["late"]],
 		]);
 	});
 
-	it("orders within a year by the day counted, then the ex-date, and otherwise as the server sent them", () => {
+	it("orders within a year by the ex-date, and otherwise as the server sent them", () => {
 		const years = groupByFinancialYear([
-			dividend({ id: "first", exDate: "2026-06-05", receivedOn: "2026-06-05" }),
-			dividend({ id: "second", exDate: "2026-06-05", receivedOn: "2026-06-05" }),
-			dividend({ id: "arrived-late", exDate: "2026-05-01", receivedOn: "2026-07-01", state: "confirmed" }),
-			dividend({ id: "older-ex", exDate: "2026-05-20", receivedOn: "2026-06-05", state: "confirmed" }),
+			dividend({ id: "first", exDate: "2026-06-05" }),
+			dividend({ id: "second", exDate: "2026-06-05" }),
+			dividend({ id: "older", exDate: "2026-05-20" }),
+			dividend({ id: "newest", exDate: "2026-07-01" }),
 		]);
-		expect(years[0]?.dividends.map((d) => d.id)).toEqual(["arrived-late", "first", "second", "older-ex"]);
+		expect(years[0]?.dividends.map((d) => d.id)).toEqual(["newest", "first", "second", "older"]);
 	});
 
 	it("has no years for no dividends", () => {
@@ -202,75 +274,41 @@ describe("financial years (April to March)", () => {
 	});
 });
 
-describe("the state, in words", () => {
-	it("to confirm", () => {
-		expect(stateWords(dividend())).toEqual({ tag: "To confirm", note: null });
-	});
-
-	it("confirmed as worked out says no more", () => {
-		expect(stateWords(dividend({ state: "confirmed" }))).toEqual({ tag: "Confirmed", note: null });
-	});
-
-	it("confirmed, with the day it arrived when that is not the ex-date", () => {
-		expect(stateWords(dividend({ state: "confirmed", receivedOn: "2026-11-20" }))).toEqual({
-			tag: "Confirmed",
-			note: "arrived 20 Nov 2026",
-		});
-	});
-
-	it("not received, and so not counted", () => {
-		expect(stateWords(dividend({ state: "not_received" }))).toEqual({ tag: "Not received", note: "not counted" });
-		// Even when a day had been given before it was struck out.
-		expect(stateWords(dividend({ state: "not_received", receivedOn: "2026-11-20" }))).toEqual({
-			tag: "Not received",
-			note: "not counted",
-		});
-	});
-
-	it("one added by hand is confirmed; its day is its own line, not a note", () => {
-		expect(stateWords(dividend({ state: "confirmed", source: "person", receivedOn: "2026-11-05" }))).toEqual({
-			tag: "Confirmed",
-			note: null,
-		});
-	});
-
+describe("how a dividend reads", () => {
 	it("has a label for every state", () => {
-		expect(D.state).toEqual({ expected: "To confirm", confirmed: "Confirmed", not_received: "Not received" });
+		expect(D.state).toEqual({
+			open: "Not recorded",
+			received: "Reached the bank",
+			missing: "Hasn’t come",
+		});
 	});
-});
 
-describe("the line under a script's name", () => {
-	it("gives the ex-date and the working", () => {
+	it("gives the ex-date and the working under a script's name", () => {
 		expect(dividendFacts(dividend())).toEqual(["Ex-date 4 Nov 2026", "1,284 shares × ₹5.00"]);
 	});
 
-	it("adds the day it arrived only when a person gave a different one", () => {
-		expect(dividendFacts(dividend({ state: "confirmed" }))).toEqual(["Ex-date 4 Nov 2026", "1,284 shares × ₹5.00"]);
-		expect(dividendFacts(dividend({ state: "confirmed", receivedOn: "2026-11-20" }))).toEqual([
-			"Ex-date 4 Nov 2026",
-			"1,284 shares × ₹5.00",
-			"arrived 20 Nov 2026",
-		]);
+	it("keeps the same line whatever was recorded: returns count the announcement", () => {
+		const recorded = dividend({
+			state: "received",
+			receivedOn: "2026-11-20",
+			receivedAmount: "5778.00",
+		});
+		expect(dividendFacts(recorded)).toEqual(dividendFacts(dividend()));
+		expect(dividendFacts(dividend({ state: "missing" }))).toEqual(dividendFacts(dividend()));
 	});
 
-	it("says what the working came to when a person said a different amount arrived", () => {
-		expect(dividendFacts(dividend({ state: "confirmed", amount: "5778.00", receivedOn: "2026-11-20" }))).toEqual([
-			"Ex-date 4 Nov 2026",
-			"1,284 shares × ₹5.00 = ₹6,420",
-			"arrived 20 Nov 2026",
-		]);
-	});
-
-	it("keeps the working, and adds nothing, for one that never arrived", () => {
-		expect(dividendFacts(dividend({ state: "not_received" }))).toEqual(["Ex-date 4 Nov 2026", "1,284 shares × ₹5.00"]);
-	});
-
-	it("has only the day it arrived for one a person entered", () => {
+	it("says one added by hand is not counted", () => {
 		expect(
 			dividendFacts(
-				dividend({ source: "person", state: "confirmed", quantity: "0", amountPerShare: "0", receivedOn: "2026-11-05" }),
+				dividend({
+					source: "person",
+					counted: false,
+					quantity: "0",
+					amountPerShare: "0",
+					state: "received",
+				}),
 			),
-		).toEqual(["Arrived 5 Nov 2026"]);
+		).toEqual(["Not counted in returns"]);
 	});
 });
 
@@ -303,12 +341,18 @@ describe("what a person types", () => {
 		expect(todayIso(new Date(2026, 0, 9))).toBe("2026-01-09");
 	});
 
-	it("finds the server's words about the amount", () => {
-		expect(amountRefusal({ data: { fieldErrors: { amount: ["An amount in rupees, like 6420 or 6420.50"] } } })).toBe(
+	it("finds the server's words about one field", () => {
+		const refused = {
+			data: { fieldErrors: { receivedAmount: ["An amount in rupees, like 6420 or 6420.50"] } },
+		};
+		expect(fieldRefusal(refused, "receivedAmount")).toBe(
 			"An amount in rupees, like 6420 or 6420.50",
 		);
-		expect(amountRefusal({ message: "That date hasn’t come yet." })).toBeUndefined();
-		expect(amountRefusal(null)).toBeUndefined();
+		expect(fieldRefusal(refused, "bankReference")).toBeUndefined();
+		expect(
+			fieldRefusal({ message: "That date hasn’t come yet." }, "receivedAmount"),
+		).toBeUndefined();
+		expect(fieldRefusal(null, "receivedAmount")).toBeUndefined();
 	});
 
 	it("tells a refusal from a failure", () => {
@@ -319,19 +363,9 @@ describe("what a person types", () => {
 	});
 });
 
-describe("scripts a dividend could have come from", () => {
+describe("scripts", () => {
 	it("calls a script by its name, or its symbol when it has none", () => {
 		expect(scriptName({ name: "Konkan Foods", symbol: "KONKAN" })).toBe("Konkan Foods");
 		expect(scriptName({ name: " ", symbol: "KONKAN" })).toBe("KONKAN");
-	});
-
-	it("lists what is held first, then what was sold, each by name", () => {
-		const scripts = payingScripts([
-			{ instrumentId: "1", name: "Wipro", symbol: "WIPRO", sold: false },
-			{ instrumentId: "2", name: "Asian Paints", symbol: "ASIANPAINT", sold: true },
-			{ instrumentId: "3", name: "Infosys", symbol: "INFY", sold: false },
-			{ instrumentId: "4", name: "", symbol: "ABB", sold: true },
-		]);
-		expect(scripts.map((s) => s.instrumentId)).toEqual(["3", "1", "4", "2"]);
 	});
 });

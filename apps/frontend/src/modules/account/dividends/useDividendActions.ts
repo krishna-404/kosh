@@ -9,31 +9,34 @@ import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { countedTotal, rupees, scriptName } from "./dividends.utils";
 
-/** What a person says arrived: the amount as the server takes it, and the day. */
-export interface DividendAnswer {
-	amount: string;
+/** What reached the bank, as the server takes it. */
+export interface DividendReceipt {
+	receivedAmount: string;
 	receivedOn: string;
+	bankReference?: string;
 }
 
 /** How a call from a dialog ended — the dialog shows the refusal itself, in the server's words. */
 export type Outcome = { ok: true } | { ok: false; error: unknown };
 
 /**
- * Everything the panel can change. Each call refreshes the figures and says
- * what happened in a snackbar; where the server can put things back exactly
- * as they were, the snackbar offers Undo.
+ * Everything the panel can record. None of it changes returns (they count
+ * the announcement); each call still refreshes every figure and list, and
+ * says what happened in a snackbar. Where the dividend had nothing recorded
+ * before, the snackbar offers Undo — clearing puts it back exactly.
  */
 interface DividendActions {
 	/** Something is being saved: every button waits for it. */
 	busy: boolean;
-	/** "Confirm all as expected": every dividend still on Kosh's working. */
-	confirmAll: (waiting: readonly Dividend[]) => Promise<boolean>;
-	confirm: (dividend: Dividend) => Promise<boolean>;
-	notReceived: (dividend: Dividend) => Promise<boolean>;
-	/** Back to Kosh's working — or, for one a person added, out of the list. */
-	undo: (dividend: Dividend) => Promise<boolean>;
-	change: (dividend: Dividend, answer: DividendAnswer) => Promise<Outcome>;
-	record: (script: { instrumentId: string; name: string }, answer: DividendAnswer) => Promise<Outcome>;
+	/** "Mark all as arrived as announced": every one not recorded yet. */
+	markAllArrived: (open: readonly Dividend[]) => Promise<boolean>;
+	/** This one arrived as announced. */
+	arrived: (dividend: Dividend) => Promise<boolean>;
+	/** "It hasn't come" — to follow up. */
+	missing: (dividend: Dividend) => Promise<boolean>;
+	/** Clear what was recorded: back to not recorded. */
+	clear: (dividend: Dividend) => Promise<boolean>;
+	receipt: (dividend: Dividend, receipt: DividendReceipt) => Promise<Outcome>;
 }
 
 /**
@@ -46,14 +49,15 @@ export const useDividendActions = (accountId: string): DividendActions => {
 	const refresh = useRefreshMoney();
 	const [inFlight, setInFlight] = useState(0);
 
-	const confirm = useMutation(orpc.dividends.confirm.mutationOptions());
-	const change = useMutation(orpc.dividends.change.mutationOptions());
-	const notReceived = useMutation(orpc.dividends.notReceived.mutationOptions());
+	const received = useMutation(orpc.dividends.received.mutationOptions());
+	const receipt = useMutation(orpc.dividends.receipt.mutationOptions());
+	const missing = useMutation(orpc.dividends.missing.mutationOptions());
 	const reopen = useMutation(orpc.dividends.reopen.mutationOptions());
-	const record = useMutation(orpc.dividends.record.mutationOptions());
 
-	/** Do it, then refresh every figure that depends on dividends. */
-	const attempt = async <T>(work: () => Promise<T>): Promise<{ ok: true; result: T } | { ok: false; error: unknown }> => {
+	/** Do it, then refresh every figure and list that shows dividends. */
+	const attempt = async <T>(
+		work: () => Promise<T>,
+	): Promise<{ ok: true; result: T } | { ok: false; error: unknown }> => {
 		setInFlight((n) => n + 1);
 		try {
 			const result = await work();
@@ -79,12 +83,20 @@ export const useDividendActions = (accountId: string): DividendActions => {
 		return outcome.ok;
 	};
 
-	/** A snackbar whose Undo puts one dividend back to Kosh's working (or takes an added one out). */
-	const undoable = (message: string, dividendId: string, undone: string = D.snack.undone): Snack => ({
-		message,
-		actionLabel: D.act.undo,
-		onAction: () => void run(() => reopen.mutateAsync({ dividendId }), () => undone, D.undoFailed),
-	});
+	/** A snackbar whose Undo clears one dividend again — offered only where it had nothing recorded before. */
+	const undoable = (message: string, dividend: Dividend): Snack | string =>
+		dividend.state !== "open"
+			? message
+			: {
+					message,
+					actionLabel: D.act.undo,
+					onAction: () =>
+						void run(
+							() => reopen.mutateAsync({ dividendId: dividend.id }),
+							() => D.snack.undone,
+							D.undoFailed,
+						),
+				};
 
 	/** One after another, so a failure part-way leaves the rest as they were; returns how many could not be undone. */
 	const reopenEach = async (dividendIds: readonly string[]): Promise<number> => {
@@ -102,75 +114,70 @@ export const useDividendActions = (accountId: string): DividendActions => {
 	return {
 		busy: inFlight > 0,
 
-		confirmAll: (waiting) =>
+		markAllArrived: (open) =>
 			run(
-				() => confirm.mutateAsync({ accountId }),
-				({ confirmed }) => {
-					// Someone else may have answered some in the meantime; then the list on
-					// screen is not what was confirmed, and its total and ids are not offered.
-					const asShown = confirmed === waiting.length && confirmed > 0;
-					const message = D.snack.confirmedAll(confirmed, asShown ? rupees(countedTotal(waiting)) : null);
+				() => received.mutateAsync({ accountId }),
+				({ marked }) => {
+					// Someone else may have recorded some in the meantime; then the list on
+					// screen is not what was marked, and its total and ids are not offered.
+					const asShown = marked === open.length && marked > 0;
+					const message = D.snack.allArrived(marked, asShown ? rupees(countedTotal(open)) : null);
 					if (!asShown) return message;
-					const ids = waiting.map((d) => d.id);
+					const ids = open.map((d) => d.id);
 					return {
 						message,
 						actionLabel: D.act.undo,
 						onAction: () =>
 							void run(
 								() => reopenEach(ids),
-								(failed) => (failed === 0 ? D.snack.undoneAll(ids.length) : D.snack.undoneSome(failed)),
+								(failed) =>
+									failed === 0 ? D.snack.undoneAll(ids.length) : D.snack.undoneSome(failed),
 								D.undoFailed,
 							),
 					};
 				},
-				D.confirmFailed,
+				D.markFailed,
 			),
 
-		confirm: (dividend) =>
+		arrived: (dividend) =>
 			run(
-				() => confirm.mutateAsync({ accountId, dividendIds: [dividend.id] }),
-				({ confirmed }) =>
-					confirmed === 0
-						? D.snack.alreadyAnswered(scriptName(dividend))
-						: undoable(D.snack.confirmed(scriptName(dividend), rupees(dividend.amount)), dividend.id),
-				D.confirmFailed,
+				() => received.mutateAsync({ accountId, dividendIds: [dividend.id] }),
+				({ marked }) =>
+					marked === 0
+						? D.snack.alreadyRecorded(scriptName(dividend))
+						: undoable(D.snack.arrived(scriptName(dividend), rupees(dividend.amount)), dividend),
+				D.markFailed,
 			),
 
-		notReceived: (dividend) =>
+		missing: (dividend) =>
 			run(
-				() => notReceived.mutateAsync({ dividendId: dividend.id }),
-				() => {
-					const message = D.snack.never(scriptName(dividend), rupees(dividend.amount));
-					// Undo is exact only from Kosh's own working; an earlier answer is undone from its row.
-					return dividend.state === "expected" ? undoable(message, dividend.id) : message;
-				},
-				D.neverFailed,
+				() => missing.mutateAsync({ dividendId: dividend.id }),
+				() => undoable(D.snack.missing(scriptName(dividend)), dividend),
+				D.missingFailed,
 			),
 
-		undo: (dividend) =>
+		clear: (dividend) =>
 			run(
 				() => reopen.mutateAsync({ dividendId: dividend.id }),
-				() =>
-					dividend.source === "person"
-						? D.snack.removed(scriptName(dividend), rupees(dividend.amount))
-						: D.snack.reopened(scriptName(dividend)),
-				D.undoFailed,
+				() => D.snack.cleared(scriptName(dividend)),
+				D.clearFailed,
 			),
 
-		change: async (dividend, answer) => {
-			const outcome = await attempt(() => change.mutateAsync({ dividendId: dividend.id, ...answer }));
-			if (!outcome.ok) return outcome;
-			const message = D.snack.changed(scriptName(dividend), rupees(answer.amount), formatDate(answer.receivedOn));
-			snack(dividend.state === "expected" && dividend.source === "feed" ? undoable(message, dividend.id) : message);
-			return { ok: true };
-		},
-
-		record: async (script, answer) => {
+		receipt: async (dividend, answer) => {
 			const outcome = await attempt(() =>
-				record.mutateAsync({ accountId, instrumentId: script.instrumentId, ...answer }),
+				receipt.mutateAsync({ dividendId: dividend.id, ...answer }),
 			);
 			if (!outcome.ok) return outcome;
-			snack(undoable(D.snack.added(script.name, rupees(answer.amount)), outcome.result.id, D.snack.undoneAdded));
+			snack(
+				undoable(
+					D.snack.recorded(
+						scriptName(dividend),
+						rupees(answer.receivedAmount),
+						formatDate(answer.receivedOn),
+					),
+					dividend,
+				),
+			);
 			return { ok: true };
 		},
 	};

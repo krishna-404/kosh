@@ -4,7 +4,13 @@ import { Button } from "@connected-repo/ui-mui/form/Button";
 import { formatDate } from "@connected-repo/ui-mui/format/date";
 import { Banner } from "@connected-repo/ui-mui/kosh/Banner";
 import { EmptyState, SpotIcon } from "@connected-repo/ui-mui/kosh/EmptyState";
-import { IconAdd, IconBank, IconCheck, IconClose, IconEdit, IconUndo } from "@connected-repo/ui-mui/kosh/icons";
+import {
+	IconAlert,
+	IconBank,
+	IconCheck,
+	IconEdit,
+	IconUndo,
+} from "@connected-repo/ui-mui/kosh/icons";
 import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { useMediaQuery, useTheme } from "@connected-repo/ui-mui/theme/useTheme";
@@ -15,18 +21,17 @@ import { errorWords } from "@frontend/modules/access/people.utils";
 import { orpc } from "@frontend/utils/orpc.tanstack.client";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useMemo, useState } from "react";
-import { ChangeDividendDialog } from "./components/ChangeDividendDialog";
 import type { RowHandlers } from "./components/DividendRow";
 import { DividendsSummary } from "./components/DividendsSummary";
 import { DividendYears } from "./components/DividendYears";
-import { RecordDividendDialog } from "./components/RecordDividendDialog";
+import { ReceiptDialog } from "./components/ReceiptDialog";
 import {
 	dividendFacts,
-	financialYearOf,
 	groupByFinancialYear,
+	type RowChoice,
+	rowChoices,
 	rupees,
 	scriptName,
-	workedOutAmount,
 } from "./dividends.utils";
 import { useDividendActions } from "./useDividendActions";
 
@@ -34,15 +39,20 @@ interface DividendsPanelProps {
 	accountId: string;
 }
 
-/** What this is, before any figure: why Kosh works dividends out, from when they count, and before which tax. */
+/**
+ * What this is, before any figure: why Kosh works dividends out, and the
+ * rule — returns count the announcement on the ex-date; what reached the
+ * bank is a record, kept to follow up a difference. Said once, here.
+ */
 const Lead = ({ canAnswer }: { canAnswer: boolean }) => (
 	<Box sx={{ display: "flex", alignItems: "flex-start", gap: 1.75, maxWidth: 820 }}>
 		<SpotIcon size="sm" sx={{ display: { xs: "none", sm: "grid" } }}>
 			<IconBank />
 		</SpotIcon>
-		<Typography color="text.secondary" sx={{ minWidth: 0 }}>
-			{`${D.lead.why} ${D.lead.counted(canAnswer)} ${D.lead.tax}`}
-		</Typography>
+		<Box sx={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 0.75 }}>
+			<Typography color="text.secondary">{D.lead.why}</Typography>
+			<Typography color="text.primary">{D.lead.rule(canAnswer)}</Typography>
+		</Box>
 	</Box>
 );
 
@@ -59,10 +69,11 @@ const Column = ({ children, busy }: { children: ReactNode; busy?: boolean }) => 
 
 /**
  * One account's dividends. A dividend is paid to the holder's bank, so no
- * statement shows it: Kosh works out what was due and counts it from the
- * ex-date as its best guess. Here a person confirms that, says what really
- * arrived and when, or strikes out one that never came — and can undo any
- * of it. Someone who can only view sees everything and no buttons.
+ * statement shows it: Kosh works out what was due from the announcement and
+ * counts it on the ex-date — final. Here a person records what reached the
+ * bank (amount, day, the bank's reference), marks one that hasn't come, or
+ * clears what they recorded; none of it changes returns. Someone who can
+ * only view sees everything and no buttons.
  */
 export const DividendsPanel = ({ accountId }: DividendsPanelProps) => (
 	// One instance per account, so an open menu or dialog never outlives the account it was about.
@@ -79,16 +90,14 @@ const AccountDividends = ({ accountId }: DividendsPanelProps) => {
 	const years = useMemo(() => groupByFinancialYear(list.data?.dividends ?? []), [list.data]);
 	// Years opened or closed by hand; until then only the latest is open.
 	const [toggled, setToggled] = useState<Record<number, boolean>>({});
-	const isOpen = (startYear: number): boolean => toggled[startYear] ?? startYear === years[0]?.startYear;
-	const showYearOf = (date: string) => setToggled((was) => ({ ...was, [financialYearOf(date)]: true }));
+	const isOpen = (startYear: number): boolean =>
+		toggled[startYear] ?? startYear === years[0]?.startYear;
 
 	// What each overlay is about stays while it closes; `turn` gives a reopened dialog a clean form.
 	const [menu, setMenu] = useState<{ anchor: HTMLElement; dividend: Dividend } | null>(null);
 	const [menuOpen, setMenuOpen] = useState(false);
-	const [changing, setChanging] = useState<{ dividend: Dividend; turn: number } | null>(null);
-	const [changeOpen, setChangeOpen] = useState(false);
-	const [addTurn, setAddTurn] = useState(0);
-	const [addOpen, setAddOpen] = useState(false);
+	const [recording, setRecording] = useState<{ dividend: Dividend; turn: number } | null>(null);
+	const [receiptOpen, setReceiptOpen] = useState(false);
 
 	if (list.data === undefined) {
 		if (list.isError)
@@ -118,19 +127,14 @@ const AccountDividends = ({ accountId }: DividendsPanelProps) => {
 	}
 
 	const { canAnswer, dividends } = list.data;
-	const openAdd = () => {
-		setAddTurn((turn) => turn + 1);
-		setAddOpen(true);
-	};
-	const openChange = (dividend: Dividend) => {
-		setChanging((was) => ({ dividend, turn: (was?.turn ?? 0) + 1 }));
-		setChangeOpen(true);
+	const openReceipt = (dividend: Dividend) => {
+		setRecording((was) => ({ dividend, turn: (was?.turn ?? 0) + 1 }));
+		setReceiptOpen(true);
 	};
 
 	const handlers: RowHandlers | undefined = canAnswer
 		? {
-				onConfirm: (dividend) => void actions.confirm(dividend),
-				onUndo: (dividend) => void actions.undo(dividend),
+				onRecord: openReceipt,
 				onMenu: (anchor, dividend) => {
 					setMenu({ anchor, dividend });
 					setMenuOpen(true);
@@ -138,49 +142,42 @@ const AccountDividends = ({ accountId }: DividendsPanelProps) => {
 			}
 		: undefined;
 
-	/** Everything a row's menu offers; on desktop the one plain answer is a button in the row instead. */
+	/** Everything a row's menu offers; on desktop recording what reached the bank is a button in the row instead. */
 	const menuActions = (dividend: Dividend): MenuAction[] => {
-		const worked = workedOutAmount(dividend);
-		const confirm: MenuAction = {
-			key: "confirm",
-			label: D.act.confirmAmount(rupees(dividend.amount)),
-			hint: D.act.confirmHint,
-			icon: <IconCheck />,
-			onSelect: () => void actions.confirm(dividend),
-		};
-		const undo: MenuAction = {
-			key: "undo",
-			label: D.act.undo,
-			hint:
-				dividend.source === "person"
-					? D.act.undoAdded
-					: worked
-						? D.act.undoHint(rupees(worked), formatDate(dividend.exDate))
-						: undefined,
-			icon: <IconUndo />,
-			onSelect: () => void actions.undo(dividend),
-		};
-		const different: MenuAction = {
-			key: "different",
-			label: dividend.state === "expected" ? D.act.different : D.act.changeAgain,
-			hint: D.act.differentHint,
+		const record: MenuAction = {
+			key: "record",
+			label: dividend.state === "received" ? D.act.changeFull : D.act.recordFull,
+			hint: D.act.recordHint,
 			icon: <IconEdit />,
 			// Once the menu has handed focus back to its button — so the dialog can take it,
 			// and return it there when it closes.
-			onSelect: () => window.setTimeout(() => openChange(dividend), 0),
+			onSelect: () => window.setTimeout(() => openReceipt(dividend), 0),
 		};
-		const never: MenuAction = {
-			key: "never",
-			label: D.act.never,
-			hint: D.act.neverHint,
-			icon: <IconClose />,
-			onSelect: () => void actions.notReceived(dividend),
+		const choices: Record<RowChoice, MenuAction> = {
+			arrived: {
+				key: "arrived",
+				label: D.act.asAnnounced(rupees(dividend.amount)),
+				hint: D.act.asAnnouncedHint,
+				icon: <IconCheck />,
+				onSelect: () => void actions.arrived(dividend),
+			},
+			missing: {
+				key: "missing",
+				label: D.act.missing,
+				hint: D.act.missingHint,
+				icon: <IconAlert />,
+				onSelect: () => void actions.missing(dividend),
+			},
+			clear: {
+				key: "clear",
+				label: D.act.clear,
+				hint: D.act.clearHint,
+				icon: <IconUndo />,
+				onSelect: () => void actions.clear(dividend),
+			},
 		};
-		const more =
-			dividend.state === "not_received" ? [] : dividend.source === "person" ? [different] : [different, never];
-		if (!compact) return more;
-		// The plain answer first, as the button in a desktop row is.
-		return [dividend.state === "expected" ? confirm : undo, ...more];
+		const more = rowChoices(dividend).map((choice) => choices[choice]);
+		return compact ? [record, ...more] : more;
 	};
 
 	return (
@@ -189,18 +186,8 @@ const AccountDividends = ({ accountId }: DividendsPanelProps) => {
 
 			{dividends.length === 0 ? (
 				<SectionCard>
-					<EmptyState
-						icon={<IconBank />}
-						title={D.none.title}
-						actions={
-							canAnswer ? (
-								<Button variant="outlined" startIcon={<IconAdd />} onClick={openAdd}>
-									{D.add.open}
-								</Button>
-							) : undefined
-						}
-					>
-						{canAnswer ? D.none.body : `${D.none.body} ${D.whoCanAnswer}`}
+					<EmptyState icon={<IconBank />} title={D.none.title}>
+						{D.none.body}
 					</EmptyState>
 				</SectionCard>
 			) : (
@@ -208,16 +195,22 @@ const AccountDividends = ({ accountId }: DividendsPanelProps) => {
 					<DividendsSummary
 						data={list.data}
 						busy={actions.busy}
-						onConfirmAll={
-							canAnswer ? () => void actions.confirmAll(dividends.filter((d) => d.state === "expected")) : undefined
+						onMarkAll={
+							canAnswer
+								? () =>
+										void actions.markAllArrived(
+											dividends.filter((d) => d.counted && d.state === "open"),
+										)
+								: undefined
 						}
 					/>
 					<DividendYears
 						years={years}
 						isOpen={isOpen}
-						onToggle={(startYear) => setToggled((was) => ({ ...was, [startYear]: !isOpen(startYear) }))}
+						onToggle={(startYear) =>
+							setToggled((was) => ({ ...was, [startYear]: !isOpen(startYear) }))
+						}
 						handlers={handlers}
-						onAdd={canAnswer ? openAdd : undefined}
 						compact={compact}
 						busy={actions.busy}
 					/>
@@ -230,36 +223,20 @@ const AccountDividends = ({ accountId }: DividendsPanelProps) => {
 					onClose={() => setMenuOpen(false)}
 					title={D.act.menu(scriptName(menu.dividend), formatDate(menu.dividend.exDate))}
 					sheetTitle={`${scriptName(menu.dividend)} · ${rupees(menu.dividend.amount)}`}
-					sheetSubtitle={dividendFacts(menu.dividend).join(" · ")}
+					sheetSubtitle={[...dividendFacts(menu.dividend), D.state[menu.dividend.state]].join(
+						" · ",
+					)}
 					doneLabel={D.act.done}
 					actions={menuActions(menu.dividend)}
 				/>
 			)}
-			{canAnswer && changing && (
-				<ChangeDividendDialog
-					key={`${changing.dividend.id}:${changing.turn}`}
-					open={changeOpen}
-					dividend={changing.dividend}
-					onClose={() => setChangeOpen(false)}
-					onSave={async (dividend, answer) => {
-						const outcome = await actions.change(dividend, answer);
-						// It may now be counted in another year: make sure it is in view.
-						if (outcome.ok) showYearOf(answer.receivedOn);
-						return outcome;
-					}}
-				/>
-			)}
-			{canAnswer && addTurn > 0 && (
-				<RecordDividendDialog
-					key={addTurn}
-					open={addOpen}
-					accountId={accountId}
-					onClose={() => setAddOpen(false)}
-					onSave={async (script, answer) => {
-						const outcome = await actions.record(script, answer);
-						if (outcome.ok) showYearOf(answer.receivedOn);
-						return outcome;
-					}}
+			{canAnswer && recording && (
+				<ReceiptDialog
+					key={`${recording.dividend.id}:${recording.turn}`}
+					open={receiptOpen}
+					dividend={recording.dividend}
+					onClose={() => setReceiptOpen(false)}
+					onSave={actions.receipt}
 				/>
 			)}
 		</Column>

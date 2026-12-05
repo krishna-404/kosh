@@ -45,7 +45,8 @@ export const CashFlowsTab = ({ info }: { info: AccountInfo }) => {
 					options={[
 						{ value: "money", label: ACCOUNT.cash.viewMoney },
 						{ value: "trades", label: ACCOUNT.cash.viewTrades },
-						// Dividends never reach the broker's ledger; they are worked out and confirmed here.
+						// Dividends never reach the broker's ledger: worked out here from the
+						// announcements, with what reached the bank beside them.
 						{ value: "dividends", label: ACCOUNT.cash.viewDividends },
 					]}
 				/>
