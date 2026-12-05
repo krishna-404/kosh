@@ -6,14 +6,15 @@ import { IconCopy } from "@connected-repo/ui-mui/kosh/icons";
 import { ResponsiveDialog } from "@connected-repo/ui-mui/kosh/ResponsiveDialog";
 import { useSnack } from "@connected-repo/ui-mui/kosh/SnackProvider";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
-import { dhanAppSaveZod } from "@connected-repo/zod-schemas/kosh/connections.zod";
-import { DHAN } from "@frontend/copy/connections.copy";
+import { appSaveForBrokerZod, type ConnectableBroker } from "@connected-repo/zod-schemas/kosh/connections.zod";
+import { connectionWords } from "@frontend/copy/connections.copy";
 import { errorWords } from "@frontend/modules/access/people.utils";
 import { orpc } from "@frontend/utils/orpc.tanstack.client";
 import { useMutation } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useId, useState } from "react";
 
-interface DhanSetupDialogProps {
+interface ApiKeySetupDialogProps {
+	broker: ConnectableBroker;
 	open: boolean;
 	onClose: () => void;
 	accountId: string;
@@ -26,16 +27,18 @@ type Field = "clientId" | "apiKey" | "apiSecret";
 const EMPTY = { clientId: "", apiKey: "", apiSecret: "" };
 
 /**
- * Connect a Dhan account: how to make the API key on Dhan (with the exact
- * redirect URL to paste), then the client id, key and secret. Saving goes
- * straight on to Dhan's login page; Dhan sends the browser back to
- * /accounts/:id/dhan when the person has logged in.
+ * Connect an account to its broker's API: how to make the API key at the
+ * broker (with the exact redirect URL to paste), then the client id, key and
+ * secret, checked against that broker's rules. Saving goes straight on to
+ * the broker's login page; the broker sends the browser back to
+ * /accounts/:id/connect when the person has logged in.
  */
-export const DhanSetupDialog = ({ open, onClose, accountId, redirectUrl, clientId }: DhanSetupDialogProps) => {
+export const ApiKeySetupDialog = ({ broker, open, onClose, accountId, redirectUrl, clientId }: ApiKeySetupDialogProps) => {
+	const words = connectionWords(broker);
 	const formId = useId();
 	const snack = useSnack();
-	const save = useMutation(orpc.connections.dhanSave.mutationOptions());
-	const start = useMutation(orpc.connections.dhanStartLogin.mutationOptions());
+	const save = useMutation(orpc.connections.save.mutationOptions());
+	const start = useMutation(orpc.connections.startLogin.mutationOptions());
 	const [form, setForm] = useState({ ...EMPTY, clientId: clientId ?? "" });
 	const [problems, setProblems] = useState<Partial<Record<Field, string>>>({});
 	const [failure, setFailure] = useState<string | null>(null);
@@ -56,15 +59,15 @@ export const DhanSetupDialog = ({ open, onClose, accountId, redirectUrl, clientI
 	const copy = async () => {
 		try {
 			await navigator.clipboard.writeText(redirectUrl);
-			snack(DHAN.setup.copied);
+			snack(words.setup.copied);
 		} catch {
-			snack(DHAN.setup.copyFailed);
+			snack(words.setup.copyFailed);
 		}
 	};
 
 	const submit = async (event: FormEvent) => {
 		event.preventDefault();
-		const parsed = dhanAppSaveZod.safeParse({ accountId, ...form });
+		const parsed = appSaveForBrokerZod(broker).safeParse({ accountId, ...form });
 		if (!parsed.success) {
 			const next: Partial<Record<Field, string>> = {};
 			for (const issue of parsed.error.issues) {
@@ -83,7 +86,7 @@ export const DhanSetupDialog = ({ open, onClose, accountId, redirectUrl, clientI
 			const { loginUrl } = await start.mutateAsync({ accountId });
 			window.location.assign(loginUrl);
 		} catch (error) {
-			setFailure(errorWords(error, DHAN.setup.failed));
+			setFailure(errorWords(error, words.setup.failed));
 		}
 	};
 
@@ -107,15 +110,15 @@ export const DhanSetupDialog = ({ open, onClose, accountId, redirectUrl, clientI
 		<ResponsiveDialog
 			open={open}
 			onClose={onClose}
-			title={DHAN.setup.title}
-			subtitle={DHAN.setup.subtitle}
+			title={words.setup.title}
+			subtitle={words.setup.subtitle}
 			actions={
 				<>
 					<Button variant="text" onClick={onClose} disabled={busy}>
-						{DHAN.setup.cancel}
+						{words.setup.cancel}
 					</Button>
 					<Button type="submit" form={formId} variant="contained" size="large" disabled={busy}>
-						{busy ? DHAN.setup.saving : DHAN.setup.submit}
+						{busy ? words.setup.saving : words.setup.submit}
 					</Button>
 				</>
 			}
@@ -129,10 +132,10 @@ export const DhanSetupDialog = ({ open, onClose, accountId, redirectUrl, clientI
 			>
 				<Box>
 					<Typography component="h3" sx={{ fontWeight: 700, mb: 0.75 }}>
-						{DHAN.setup.step1Title}
+						{words.setup.step1Title}
 					</Typography>
 					<Box component="ol" sx={{ m: 0, pl: 2.5, display: "flex", flexDirection: "column", gap: 0.5 }}>
-						{DHAN.setup.step1.map((step) => (
+						{words.setup.step1.map((step) => (
 							<Typography component="li" variant="body2" key={step}>
 								{step}
 							</Typography>
@@ -141,23 +144,23 @@ export const DhanSetupDialog = ({ open, onClose, accountId, redirectUrl, clientI
 				</Box>
 				<Box sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}>
 					<TextField
-						label={DHAN.setup.redirectLabel}
+						label={words.setup.redirectLabel}
 						value={redirectUrl}
 						slotProps={{ htmlInput: { readOnly: true, spellCheck: false } }}
 						onFocus={(event) => event.target.select()}
 						fullWidth
 					/>
 					<Button variant="outlined" startIcon={<IconCopy />} onClick={() => void copy()} sx={{ mt: 0.5 }}>
-						{DHAN.setup.copy}
+						{words.setup.copy}
 					</Button>
 				</Box>
 
 				<Typography component="h3" sx={{ fontWeight: 700 }}>
-					{DHAN.setup.step2Title}
+					{words.setup.step2Title}
 				</Typography>
-				{field("clientId", DHAN.setup.clientId, DHAN.setup.clientIdHelper)}
-				{field("apiKey", DHAN.setup.apiKey)}
-				{field("apiSecret", DHAN.setup.apiSecret, DHAN.setup.secretHelper, true)}
+				{field("clientId", words.setup.clientId, words.setup.clientIdHelper)}
+				{field("apiKey", words.setup.apiKey)}
+				{field("apiSecret", words.setup.apiSecret, words.setup.secretHelper, true)}
 				{failure && <Banner tone="bad">{failure}</Banner>}
 			</Box>
 		</ResponsiveDialog>

@@ -1,5 +1,5 @@
-import type { CashFlowClassification, ChargeType } from "@connected-repo/zod-schemas/enums.zod";
-import type { ZerodhaLedgerLine } from "./ledger.js";
+
+import type { LedgerClassification, LedgerLine } from "../rows.js";
 
 /**
  * Rule engine mapping a Zerodha ledger line → Kosh cash-flow classification.
@@ -11,18 +11,6 @@ import type { ZerodhaLedgerLine } from "./ledger.js";
  * into user prompts. NEVER add a catch-all guess: a wrongly classified flow
  * silently corrupts XIRR, an unclassified one just asks the user.
  */
-export interface LedgerClassification {
-	classification: CashFlowClassification | null;
-	confidence: "high" | "low";
-	chargeType?: ChargeType;
-	/** Broker/bank reference ids captured from the narration, for dedupe. */
-	reference?: string;
-	/** Trading symbol named by the narration (e.g. DP charges). */
-	symbol?: string;
-	/** Which rule fired — versioned audit trail for the classification event. */
-	rule: string;
-}
-
 interface Rule {
 	name: string;
 	voucherType: string;
@@ -98,7 +86,7 @@ const RULES: Rule[] = [
 	},
 ];
 
-export function classifyZerodhaLedgerLine(line: ZerodhaLedgerLine): LedgerClassification {
+export function classifyZerodhaLedgerLine(line: LedgerLine): LedgerClassification {
 	for (const rule of RULES) {
 		if (line.voucherType !== rule.voucherType) continue;
 		const m = line.particulars.match(rule.pattern);

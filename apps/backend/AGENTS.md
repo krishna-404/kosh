@@ -18,8 +18,8 @@
 **Current Status**: Server side of phases 2–7 is in: sharing, statements and questions, market data, returns, splits and bonuses, dividends, fees, and Kosh's own statement layout for any broker.
 **Where things live** (`src/modules/`):
 - `portfolio` — people, accounts, groups, access (`access.portfolio.service.ts` is the only place levels are decided), the directory, activity.
-- `imports` — preview / apply / undo of statements; `questions` — what Kosh could not work out, and the answers.
-- `connections` — an account read from its broker's API (Dhan): sealed API key/secret/token, the consent login, and a sync that feeds `imports`' analysers and `applyAnalysis` (docs/kosh/04-data-ingestion.md §1.6). `cron_jobs/broker_sync.cron.ts` syncs each evening and tries to renew logins. Tests fake Dhan with `setDhanFetchForTests`.
+- `imports` — statements in: `recognise` (file → kind) → an analyser per kind (`tradebook` / `ledger` / `holdings`, source-agnostic) → `apply` (one transaction) · `uploads` (list, undo). `questions` — what Kosh could not work out, and the answers.
+- `connections` — accounts read from a broker's API, any broker behind `BrokerConnector` (see [its AGENTS.md](src/modules/connections/AGENTS.md)); `cron_jobs/broker_sync.cron.ts` syncs each evening and renews logins.
 - `market-data` — downloads (stored verbatim in `provider_payloads`), closes, the sync.
 - `metrics` — the per-account day-by-day series (in memory, keyed by `ledgerVersion:pricesVersion:today`) and everything computed from it: returns, holdings, groups compared, what-if.
 - `corporate-actions`, `dividends`, `fees` — each registers itself with the series (`setQuantityFactorSource`, `setDividendSource`, `setFeeSource`) rather than being imported by it.

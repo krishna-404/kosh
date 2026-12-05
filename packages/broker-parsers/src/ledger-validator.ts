@@ -1,6 +1,6 @@
-import { dec6, dec6ToString } from "../decimal6.js";
-import type { RowError } from "../types.js";
-import type { ZerodhaLedgerLine, ZerodhaLedgerMeta } from "./ledger.js";
+import { dec6, dec6ToString } from "./decimal6.js";
+import type { LedgerLine, LedgerMeta } from "./rows.js";
+import type { RowError } from "./types.js";
 
 /**
  * The ledger balance-reproduction gate: replay every line from the opening
@@ -18,9 +18,9 @@ export interface LedgerValidationResult {
 	warnings: RowError[];
 }
 
-export function validateZerodhaLedgerBalances(
-	rows: ZerodhaLedgerLine[],
-	meta: ZerodhaLedgerMeta,
+export function validateLedgerBalances(
+	rows: LedgerLine[],
+	meta: LedgerMeta,
 ): LedgerValidationResult {
 	const errors: RowError[] = [];
 	const warnings: RowError[] = [];

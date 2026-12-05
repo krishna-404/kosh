@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseCsv } from "../csv.js";
 import { detectStatement } from "../detect.js";
-import { validateZerodhaLedgerBalances } from "../zerodha/ledger-validator.js";
+import { validateLedgerBalances } from "../ledger-validator.js";
 import {
 	parseTemplateCash,
 	parseTemplateTrades,
@@ -83,17 +83,17 @@ describe("Kosh's own layout", () => {
 			["2024-09-20", "10000.000000", "0.000000", "external_withdrawal"],
 		]);
 		expect(parsed.meta).toMatchObject({ openingBalance: "0.000000", closingBalance: "24813.600000" });
-		expect(validateZerodhaLedgerBalances(parsed.rows, parsed.meta).errors).toEqual([]);
+		expect(validateLedgerBalances(parsed.rows, parsed.meta).errors).toEqual([]);
 	});
 
 	it("starts from whatever was already in the account, and catches a balance that does not follow", () => {
 		const later = parseTemplateCash(table("date,description,money in,money out,balance\n2025-01-05,More from my bank,\"1,000\",,25813.60\n2025-01-09,Something,,13.60,25800"));
 		expect(later.meta.openingBalance).toBe("24813.600000");
 		expect(later.rows.map((r) => r.what)).toEqual([null, null]); // no "what": each will be asked about
-		expect(validateZerodhaLedgerBalances(later.rows, later.meta).errors).toEqual([]);
+		expect(validateLedgerBalances(later.rows, later.meta).errors).toEqual([]);
 
 		const wrong = parseTemplateCash(table("date,description,money in,money out,balance\n2025-01-05,A,1000,,1000\n2025-01-09,B,,100,950"));
-		expect(validateZerodhaLedgerBalances(wrong.rows, wrong.meta).errors).toHaveLength(1);
+		expect(validateLedgerBalances(wrong.rows, wrong.meta).errors).toHaveLength(1);
 
 		const bad = parseTemplateCash(table("date,description,money in,money out,balance\n2025-01-05,A,1000,500,1000\n2025-01-06,B,,,10\n2025-01-07,,5,,15\n2025-01-08,C,5,,"));
 		expect(bad.errors.map((e) => e.row)).toEqual([1, 2, 3, 4]);

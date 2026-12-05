@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { validateLedgerBalances } from "../ledger-validator.js";
 import { parseZerodhaLedger } from "./ledger.js";
 import { classifyZerodhaLedgerLine } from "./ledger-classifier.js";
-import { validateZerodhaLedgerBalances } from "./ledger-validator.js";
 
 const FIXTURE = readFileSync(new URL("./__fixtures__/ledger.csv", import.meta.url), "utf8");
 
@@ -94,10 +94,10 @@ describe("classifyZerodhaLedgerLine", () => {
 	});
 });
 
-describe("validateZerodhaLedgerBalances", () => {
+describe("validateLedgerBalances", () => {
 	it("reproduces the running balance exactly on the fixture", () => {
 		const res = parseZerodhaLedger(FIXTURE);
-		const v = validateZerodhaLedgerBalances(res.rows, res.meta);
+		const v = validateLedgerBalances(res.rows, res.meta);
 		expect(v.errors).toEqual([]);
 		expect(v.ok).toBe(true);
 		expect(v.warnings).toEqual([]);
@@ -106,7 +106,7 @@ describe("validateZerodhaLedgerBalances", () => {
 	it("fails the whole file on a single tampered balance", () => {
 		const tampered = FIXTURE.replace("49985.310000", "49985.310001");
 		const res = parseZerodhaLedger(tampered);
-		const v = validateZerodhaLedgerBalances(res.rows, res.meta);
+		const v = validateLedgerBalances(res.rows, res.meta);
 		expect(v.ok).toBe(false);
 		expect(v.errors[0]?.code).toBe("balance_mismatch");
 		expect(v.errors[0]?.message).toContain("DP Charges");
@@ -117,7 +117,7 @@ describe("validateZerodhaLedgerBalances", () => {
 			.filter((l) => !l.startsWith("Funds added using NEFT"))
 			.join("\n");
 		const res = parseZerodhaLedger(withoutDeposit);
-		const v = validateZerodhaLedgerBalances(res.rows, res.meta);
+		const v = validateLedgerBalances(res.rows, res.meta);
 		expect(v.ok).toBe(false);
 	});
 
@@ -126,7 +126,7 @@ describe("validateZerodhaLedgerBalances", () => {
 			.filter((l) => !l.startsWith("Opening Balance"))
 			.join("\n");
 		const res = parseZerodhaLedger(noOpening);
-		const v = validateZerodhaLedgerBalances(res.rows, res.meta);
+		const v = validateLedgerBalances(res.rows, res.meta);
 		expect(v.ok).toBe(false);
 		expect(v.errors[0]?.message).toContain("Opening Balance");
 	});
@@ -142,7 +142,7 @@ describe("validateZerodhaLedgerBalances", () => {
 			"Closing Balance,,,,,,15.000000",
 		].join("\n");
 		const res = parseZerodhaLedger(tiny);
-		const v = validateZerodhaLedgerBalances(res.rows, res.meta);
+		const v = validateLedgerBalances(res.rows, res.meta);
 		expect(v.ok).toBe(true);
 		expect(v.warnings).toHaveLength(1);
 	});

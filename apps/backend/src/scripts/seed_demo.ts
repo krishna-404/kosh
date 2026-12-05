@@ -16,8 +16,11 @@
  */
 import { db } from "@backend/db/db";
 import { requestContext } from "@backend/lib/request-context";
-import { applyStatement } from "@backend/modules/imports/services/import.service";
-import { bhavcopyUrls, parseBhavcopy } from "@backend/modules/market-data/lib/bhavcopy.market";
+import { applyStatement } from "@backend/modules/imports/services/apply.imports.service";
+import {
+	bhavcopyUrls,
+	parseBhavcopy,
+} from "@backend/modules/market-data/lib/bhavcopy.market";
 import { fetchMarketFile } from "@backend/modules/market-data/services/fetcher.market";
 import { syncMarketData } from "@backend/modules/market-data/services/sync.market.service";
 import { loadAccess } from "@backend/modules/portfolio/services/access.portfolio.service";
@@ -55,7 +58,11 @@ type Step =
 	| { on: string; do: "sell"; symbol: Symbol; fraction: number };
 
 interface Plan {
-	holder: { name: string | null; kind: "login" | "no_login" | "huf"; isMe: boolean };
+	holder: {
+		name: string | null;
+		kind: "login" | "no_login" | "huf";
+		isMe: boolean;
+	};
 	account: string;
 	steps: Step[];
 }
@@ -121,7 +128,9 @@ async function closesOn(date: string): Promise<Map<string, number> | null> {
 	for (const url of bhavcopyUrls(date)) {
 		const file = await fetchMarketFile(url);
 		if (file.status !== 200) continue;
-		const closes = new Map(parseBhavcopy(file.bytes).map((row) => [row.isin, Number(row.close)]));
+		const closes = new Map(
+			parseBhavcopy(file.bytes).map((row) => [row.isin, Number(row.close)]),
+		);
 		closesByDay.set(date, closes);
 		return closes;
 	}
@@ -130,8 +139,11 @@ async function closesOn(date: string): Promise<Map<string, number> | null> {
 
 const DAY_MS = 86_400_000;
 const addDays = (date: string, days: number): string =>
-	new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
-const isWeekend = (date: string): boolean => [0, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay());
+	new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS)
+		.toISOString()
+		.slice(0, 10);
+const isWeekend = (date: string): boolean =>
+	[0, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay());
 
 /** The first market day on or after `date`. */
 async function marketDay(date: string): Promise<string> {
@@ -150,12 +162,21 @@ interface Statements {
 	ledger: string;
 }
 
-async function writeStatements(plan: Plan, seedNo: number): Promise<Statements> {
+async function writeStatements(
+	plan: Plan,
+	seedNo: number,
+): Promise<Statements> {
 	const trades: string[] = [
 		"symbol,isin,trade_date,exchange,segment,series,trade_type,auction,quantity,price,trade_id,order_id,order_execution_time",
 	];
 	// Ledger entries, dated; sorted and given running balances at the end.
-	const entries: { date: string; text: string; voucher: string; debit: number; credit: number }[] = [];
+	const entries: {
+		date: string;
+		text: string;
+		voucher: string;
+		debit: number;
+		credit: number;
+	}[] = [];
 	const held = new Map<Symbol, number>();
 	let tradeNo = 1;
 	let settlementNo = 2_023_000 + seedNo * 1000;
@@ -187,9 +208,15 @@ async function writeStatements(plan: Plan, seedNo: number): Promise<Statements> 
 		const price = (await closesOn(day))?.get(ISIN[step.symbol]);
 		if (!price) throw new Error(`${step.symbol} has no close on ${day}`);
 		const have = held.get(step.symbol) ?? 0;
-		const quantity = step.do === "buy" ? Math.floor(step.spend / price) : Math.round(have * step.fraction);
+		const quantity =
+			step.do === "buy"
+				? Math.floor(step.spend / price)
+				: Math.round(have * step.fraction);
 		if (quantity <= 0) continue;
-		held.set(step.symbol, step.do === "buy" ? have + quantity : have - quantity);
+		held.set(
+			step.symbol,
+			step.do === "buy" ? have + quantity : have - quantity,
+		);
 		const id = `D${seedNo}${String(tradeNo++).padStart(5, "0")}`;
 		trades.push(
 			[
@@ -237,7 +264,11 @@ async function writeStatements(plan: Plan, seedNo: number): Promise<Statements> 
 
 	// The demat account's yearly charge, and one line Kosh will not recognise.
 	const first = plan.steps[0]?.on ?? "2023-04-03";
-	for (let year = Number(first.slice(0, 4)) + 1; year <= new Date().getUTCFullYear(); year++) {
+	for (
+		let year = Number(first.slice(0, 4)) + 1;
+		year <= new Date().getUTCFullYear();
+		year++
+	) {
 		const on = `${year}-04-15`;
 		if (on <= new Date().toISOString().slice(0, 10))
 			entries.push({
@@ -257,14 +288,30 @@ async function writeStatements(plan: Plan, seedNo: number): Promise<Statements> 
 	});
 
 	entries.sort((a, b) => a.date.localeCompare(b.date));
-	const lines = ["particulars,posting_date,cost_center,voucher_type,debit,credit,net_balance", "Opening Balance,,,,,,0.000000"];
+	const lines = [
+		"particulars,posting_date,cost_center,voucher_type,debit,credit,net_balance",
+		"Opening Balance,,,,,,0.000000",
+	];
 	let balance = 0;
 	for (const e of entries) {
 		balance = Math.round((balance + e.credit - e.debit) * 100) / 100;
-		lines.push([e.text, e.date, "NSE-EQ - Z", e.voucher, six(e.debit), six(e.credit), six(balance)].join(","));
+		lines.push(
+			[
+				e.text,
+				e.date,
+				"NSE-EQ - Z",
+				e.voucher,
+				six(e.debit),
+				six(e.credit),
+				six(balance),
+			].join(","),
+		);
 	}
 	lines.push(`Closing Balance,,,,,,${six(balance)}`);
-	if (balance < 0) throw new Error(`The plan for ${plan.holder.name ?? "the owner"} overdraws the account`);
+	if (balance < 0)
+		throw new Error(
+			`The plan for ${plan.holder.name ?? "the owner"} overdraws the account`,
+		);
 	return { tradebook: trades.join("\n"), ledger: lines.join("\n") };
 }
 
@@ -272,13 +319,22 @@ async function writeStatements(plan: Plan, seedNo: number): Promise<Statements> 
 
 async function main(): Promise<void> {
 	const email = arg("email");
-	if (!email) throw new Error("Say whose family this is: --email you@example.com");
-	const user = await db.users.whereSql`lower("email") = ${email.toLowerCase()}`.takeOptional();
-	if (!user) throw new Error(`No login with ${email}. Sign in to Kosh once with it, then run this again.`);
+	if (!email)
+		throw new Error("Say whose family this is: --email you@example.com");
+	const user = await db.users
+		.whereSql`lower("email") = ${email.toLowerCase()}`.takeOptional();
+	if (!user)
+		throw new Error(
+			`No login with ${email}. Sign in to Kosh once with it, then run this again.`,
+		);
 
-	const already = await db.accessGrants.where({ userId: user.id, revokedAt: null }).count();
+	const already = await db.accessGrants
+		.where({ userId: user.id, revokedAt: null })
+		.count();
 	if (already > 0 && !flag("force"))
-		throw new Error(`${email} already has accounts in Kosh. Use --force to add the demo family anyway.`);
+		throw new Error(
+			`${email} already has accounts in Kosh. Use --force to add the demo family anyway.`,
+		);
 
 	const firstName = (user.name ?? "Demo").split(/\s+/)[0] ?? "Demo";
 	console.info(`Building a demo family for ${user.name} (${email}) …`);
@@ -286,7 +342,8 @@ async function main(): Promise<void> {
 	// Every statement is written (and checked) before anything is saved, so a
 	// plan that does not add up leaves nothing half-made behind.
 	const written: Statements[] = [];
-	for (const [i, plan] of PLANS.entries()) written.push(await writeStatements(plan, i + 1));
+	for (const [i, plan] of PLANS.entries())
+		written.push(await writeStatements(plan, i + 1));
 
 	for (const [i, plan] of PLANS.entries()) {
 		const displayName = plan.holder.name ?? user.name ?? "Demo Owner";
@@ -302,7 +359,10 @@ async function main(): Promise<void> {
 			grantedByUserId: user.id,
 			seenAt: Date.now(),
 		});
-		const short = plan.holder.kind === "huf" ? "HUF" : (plan.holder.name?.split(/\s+/)[0] ?? firstName);
+		const short =
+			plan.holder.kind === "huf"
+				? "HUF"
+				: (plan.holder.name?.split(/\s+/)[0] ?? firstName);
 		const account = await db.brokerAccounts.create({
 			personId: holder.id,
 			broker: "zerodha",
@@ -324,11 +384,15 @@ async function main(): Promise<void> {
 					contentBase64: Buffer.from(text).toString("base64"),
 				}),
 			);
-			console.info(`  ${account.label}: ${fileName} — ${result.added} lines, ${result.questions} to ask about`);
+			console.info(
+				`  ${account.label}: ${fileName} — ${result.added} lines, ${result.questions} to ask about`,
+			);
 		}
 	}
 
-	console.info("Fetching prices from NSE and AMFI (a few minutes the first time) …");
+	console.info(
+		"Fetching prices from NSE and AMFI (a few minutes the first time) …",
+	);
 	for (let round = 1; round <= 100; round++) {
 		const report = await syncMarketData({ maxDays: 150 });
 		console.info(

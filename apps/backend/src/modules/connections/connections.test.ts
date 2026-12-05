@@ -1,7 +1,7 @@
 import { db } from "@backend/db/db";
+import { setDhanFetchForTests } from "@backend/modules/connections/brokers/dhan/dhan.client";
 import { connectionsRouter } from "@backend/modules/connections/connections.router";
-import { setDhanFetchForTests } from "@backend/modules/connections/lib/dhan.client";
-import { windows } from "@backend/modules/connections/services/dhan.connections.service";
+import { windows } from "@backend/modules/connections/lib/windows.connections";
 import { importsRouter } from "@backend/modules/imports/imports.router";
 import { useFixedToday } from "@backend/modules/metrics/services/dates.metrics";
 import { accessRouter } from "@backend/modules/portfolio/access.router";
@@ -62,7 +62,15 @@ interface FakeDhan extends Book {
 	calls: string[];
 }
 
-const APPS = [APP, SUNITA_APP];
+// Anil's second Dhan account (his HUF's, say): another client, another key.
+const HUF_CLIENT = "1000000003";
+const HUF_APP = {
+	clientId: HUF_CLIENT,
+	apiKey: "dhan-key-HUF1",
+	apiSecret: "huf-secret-private",
+};
+
+const APPS = [APP, SUNITA_APP, HUF_APP];
 
 const fill = (
 	date: string,
@@ -148,7 +156,7 @@ function fakeDhan(state: FakeDhan) {
 				const who = state.loginAs ?? app.clientId;
 				return json({
 					dhanClientId: who,
-					dhanClientName: who === CLIENT ? "ANIL DEMO" : "SUNITA DEMO",
+					dhanClientName: who === SUNITA_CLIENT ? "SUNITA DEMO" : "ANIL DEMO",
 					accessToken: `dhan-access-token-${who}`,
 					expiryTime: "2099-01-01T09:00:00.000",
 				});
@@ -337,21 +345,21 @@ describe("Dhan connection", () => {
 	});
 
 	async function connect() {
-		await anil.connections.dhanSave({ accountId: dhan, ...APP });
-		const { loginUrl } = await anil.connections.dhanStartLogin({
+		await anil.connections.save({ accountId: dhan, ...APP });
+		const { loginUrl } = await anil.connections.startLogin({
 			accountId: dhan,
 		});
 		expect(loginUrl).toBe(
 			"https://auth.dhan.co/login/consentApp-login?consentAppId=consent-1",
 		);
-		return anil.connections.dhanFinishLogin({
+		return anil.connections.finishLogin({
 			accountId: dhan,
 			tokenId: "token-from-redirect",
 		});
 	}
 
 	it("is offered on Dhan accounts only, with the redirect URL to give Dhan", async () => {
-		const status = await anil.connections.dhanStatus({ accountId: dhan });
+		const status = await anil.connections.status({ accountId: dhan });
 		expect(status).toMatchObject({
 			available: true,
 			state: "not_set_up",
@@ -359,7 +367,7 @@ describe("Dhan connection", () => {
 			canSync: true,
 		});
 		expect(status.redirectUrl).toBe(
-			`http://localhost:5174/accounts/${dhan}/dhan`,
+			`http://localhost:5174/accounts/${dhan}/connect`,
 		);
 
 		const zerodha = (
@@ -370,10 +378,10 @@ describe("Dhan connection", () => {
 			})
 		).id;
 		expect(
-			(await anil.connections.dhanStatus({ accountId: zerodha })).available,
+			(await anil.connections.status({ accountId: zerodha })).available,
 		).toBe(false);
 		await expect(
-			anil.connections.dhanSave({ accountId: zerodha, ...APP }),
+			anil.connections.save({ accountId: zerodha, ...APP }),
 		).rejects.toMatchObject({ status: 400 });
 	});
 
@@ -388,7 +396,7 @@ describe("Dhan connection", () => {
 			expect(sealed).toMatch(/^v1:/);
 			expect(sealed).not.toContain("dhan-");
 		}
-		const status = await anil.connections.dhanStatus({ accountId: dhan });
+		const status = await anil.connections.status({ accountId: dhan });
 		expect(status).toMatchObject({
 			state: "connected",
 			clientId: CLIENT,
@@ -416,30 +424,31 @@ describe("Dhan connection", () => {
 		});
 
 		await expect(
-			ramesh.connections.dhanSave({ accountId: dhan, ...APP }),
+			ramesh.connections.save({ accountId: dhan, ...APP }),
 		).rejects.toMatchObject({ status: 403 });
 		await expect(
-			stranger.connections.dhanStatus({ accountId: dhan }),
+			stranger.connections.status({ accountId: dhan }),
 		).rejects.toMatchObject({ status: 404 });
 		await expect(
-			stranger.connections.dhanSave({ accountId: dhan, ...APP }),
+			stranger.connections.save({ accountId: dhan, ...APP }),
 		).rejects.toMatchObject({ status: 404 });
 
 		await connect();
 		await expect(
-			ramesh.connections.dhanStartLogin({ accountId: dhan }),
+			ramesh.connections.startLogin({ accountId: dhan }),
 		).rejects.toMatchObject({ status: 403 });
 		await expect(
-			ramesh.connections.dhanDisconnect({ accountId: dhan }),
+			ramesh.connections.disconnect({ accountId: dhan }),
 		).rejects.toMatchObject({ status: 403 });
-		expect(
-			await priya.connections.dhanStatus({ accountId: dhan }),
-		).toMatchObject({ canManage: false, canSync: false });
+		expect(await priya.connections.status({ accountId: dhan })).toMatchObject({
+			canManage: false,
+			canSync: false,
+		});
 		await expect(
-			priya.connections.dhanSync({ accountId: dhan }),
+			priya.connections.sync({ accountId: dhan }),
 		).rejects.toMatchObject({ status: 403 });
 
-		const result = await ramesh.connections.dhanSync({ accountId: dhan });
+		const result = await ramesh.connections.sync({ accountId: dhan });
 		expect(result.ok).toBe(true);
 	});
 
@@ -450,11 +459,11 @@ describe("Dhan connection", () => {
 			email: sunita.email,
 			level: "owner",
 		});
-		await anil.connections.dhanSave({ accountId: dhan, ...APP });
-		await anil.connections.dhanStartLogin({ accountId: dhan });
+		await anil.connections.save({ accountId: dhan, ...APP });
+		await anil.connections.startLogin({ accountId: dhan });
 
 		await expect(
-			sunita.connections.dhanFinishLogin({
+			sunita.connections.finishLogin({
 				accountId: dhan,
 				tokenId: "token-from-redirect",
 			}),
@@ -462,31 +471,31 @@ describe("Dhan connection", () => {
 
 		state.loginAs = "2000000002";
 		await expect(
-			anil.connections.dhanFinishLogin({
+			anil.connections.finishLogin({
 				accountId: dhan,
 				tokenId: "token-from-redirect",
 			}),
 		).rejects.toMatchObject({ data: { code: "wrong_client" } });
-		expect((await anil.connections.dhanStatus({ accountId: dhan })).state).toBe(
+		expect((await anil.connections.status({ accountId: dhan })).state).toBe(
 			"needs_login",
 		);
 
 		// A wrong secret: Dhan refuses to start a login.
-		await anil.connections.dhanSave({
+		await anil.connections.save({
 			accountId: dhan,
 			...APP,
 			apiSecret: "wrong-secret",
 		});
 		await expect(
-			anil.connections.dhanStartLogin({ accountId: dhan }),
+			anil.connections.startLogin({ accountId: dhan }),
 		).rejects.toMatchObject({
-			data: { code: "dhan_login" },
+			data: { code: "broker_login" },
 		});
 	});
 
 	it("brings in trades, the ledger and holdings like statements, and adds nothing the second time", async () => {
 		await connect();
-		const result = await anil.connections.dhanSync({ accountId: dhan });
+		const result = await anil.connections.sync({ accountId: dhan });
 		expect(result).toMatchObject({
 			ok: true,
 			from: "2020-01-01",
@@ -548,7 +557,7 @@ describe("Dhan connection", () => {
 			JSON.parse(Buffer.from(stored.content).toString()).trades,
 		).toHaveLength(4);
 
-		const status = await anil.connections.dhanStatus({ accountId: dhan });
+		const status = await anil.connections.status({ accountId: dhan });
 		expect(status).toMatchObject({
 			syncedThrough: "2026-12-05",
 			syncing: false,
@@ -557,7 +566,7 @@ describe("Dhan connection", () => {
 
 		// Next sync reads from a week before the last, and finds nothing new.
 		state.calls = [];
-		const again = await anil.connections.dhanSync({ accountId: dhan });
+		const again = await anil.connections.sync({ accountId: dhan });
 		expect(again).toMatchObject({
 			ok: true,
 			from: "2026-11-28",
@@ -570,7 +579,7 @@ describe("Dhan connection", () => {
 		expect(await db.importBatches.where({ accountId: dhan }).count()).toBe(3);
 	});
 
-	it("connects each family member's own Dhan account to their own Kosh account, side by side", async () => {
+	it("connects any number of accounts, at one broker or several, for each family member, from one login", async () => {
 		const sunitaId = (
 			await anil.portfolio.createPerson({ displayName: "Sunita" })
 		).id;
@@ -604,10 +613,10 @@ describe("Dhan connection", () => {
 		};
 
 		await connect();
-		await anil.connections.dhanSave({ accountId: sunitaDhan, ...SUNITA_APP });
-		await anil.connections.dhanStartLogin({ accountId: sunitaDhan });
+		await anil.connections.save({ accountId: sunitaDhan, ...SUNITA_APP });
+		await anil.connections.startLogin({ accountId: sunitaDhan });
 		expect(
-			await anil.connections.dhanFinishLogin({
+			await anil.connections.finishLogin({
 				accountId: sunitaDhan,
 				tokenId: "her-token",
 			}),
@@ -615,8 +624,8 @@ describe("Dhan connection", () => {
 			loggedInAs: "SUNITA DEMO",
 		});
 
-		const mine = await anil.connections.dhanSync({ accountId: dhan });
-		const hers = await anil.connections.dhanSync({ accountId: sunitaDhan });
+		const mine = await anil.connections.sync({ accountId: dhan });
+		const hers = await anil.connections.sync({ accountId: sunitaDhan });
 		expect(mine).toMatchObject({ ok: true, trades: { added: 2 } });
 		expect(hers).toMatchObject({
 			ok: true,
@@ -630,12 +639,57 @@ describe("Dhan connection", () => {
 			await db.trades.where({ accountId: sunitaDhan, isLive: true }).count(),
 		).toBe(1);
 		expect(
-			await anil.connections.dhanStatus({ accountId: sunitaDhan }),
+			await anil.connections.status({ accountId: sunitaDhan }),
 		).toMatchObject({
 			clientId: SUNITA_CLIENT,
 			apiKeyEnding: "WXYZ",
 			state: "connected",
 		});
+
+		// A second Dhan account for Anil himself, and a Zerodha one beside them.
+		state.others[HUF_CLIENT] = { fills: [], ledger: [], holdings: [] };
+		const huf = (
+			await anil.portfolio.createAccount({
+				personId: holderId,
+				broker: "dhan",
+				label: "Anil HUF Dhan",
+			})
+		).id;
+		const zerodha = (
+			await anil.portfolio.createAccount({
+				personId: holderId,
+				broker: "zerodha",
+				label: "Anil Zerodha",
+			})
+		).id;
+		await anil.connections.save({ accountId: huf, ...HUF_APP });
+		await anil.connections.startLogin({ accountId: huf });
+		await anil.connections.finishLogin({
+			accountId: huf,
+			tokenId: "huf-token",
+		});
+		expect(await anil.connections.sync({ accountId: huf })).toMatchObject({
+			ok: true,
+			message: "Nothing new from Dhan.",
+		});
+
+		const all = await Promise.all(
+			[dhan, sunitaDhan, huf, zerodha].map((accountId) =>
+				anil.connections.status({ accountId }),
+			),
+		);
+		expect(
+			all.map((c) => [c.broker, c.available, c.state, c.clientId]),
+		).toEqual([
+			["dhan", true, "connected", CLIENT],
+			["dhan", true, "connected", SUNITA_CLIENT],
+			["dhan", true, "connected", HUF_CLIENT],
+			// Zerodha has no connector yet: its statements are uploaded.
+			["zerodha", false, "not_set_up", null],
+		]);
+		await expect(
+			anil.connections.save({ accountId: zerodha, ...APP }),
+		).rejects.toMatchObject({ status: 400 });
 	});
 
 	it("won't connect one Dhan client to two Kosh accounts, which would bring everything in twice", async () => {
@@ -648,7 +702,7 @@ describe("Dhan connection", () => {
 			})
 		).id;
 		await expect(
-			anil.connections.dhanSave({ accountId: again, ...APP }),
+			anil.connections.save({ accountId: again, ...APP }),
 		).rejects.toMatchObject({
 			status: 409,
 			data: { code: "client_elsewhere" },
@@ -666,11 +720,11 @@ describe("Dhan connection", () => {
 				label: "Ramesh Dhan",
 			})
 		).id;
-		await ramesh.connections.dhanSave({ accountId: theirs, ...SUNITA_APP });
-		await ramesh.connections.dhanStartLogin({ accountId: theirs });
+		await ramesh.connections.save({ accountId: theirs, ...SUNITA_APP });
+		await ramesh.connections.startLogin({ accountId: theirs });
 		state.loginAs = CLIENT;
 		await expect(
-			ramesh.connections.dhanFinishLogin({
+			ramesh.connections.finishLogin({
 				accountId: theirs,
 				tokenId: "token-from-redirect",
 			}),
@@ -680,11 +734,11 @@ describe("Dhan connection", () => {
 
 		// Once the first is disconnected, the client can be connected elsewhere.
 		state.loginAs = null;
-		await anil.connections.dhanDisconnect({ accountId: dhan });
-		await anil.connections.dhanSave({ accountId: again, ...APP });
-		await anil.connections.dhanStartLogin({ accountId: again });
+		await anil.connections.disconnect({ accountId: dhan });
+		await anil.connections.save({ accountId: again, ...APP });
+		await anil.connections.startLogin({ accountId: again });
 		await expect(
-			anil.connections.dhanFinishLogin({
+			anil.connections.finishLogin({
 				accountId: again,
 				tokenId: "token-from-redirect",
 			}),
@@ -695,7 +749,7 @@ describe("Dhan connection", () => {
 
 	it("can be undone like an upload", async () => {
 		await connect();
-		await anil.connections.dhanSync({ accountId: dhan });
+		await anil.connections.sync({ accountId: dhan });
 		const batch = await db.importBatches
 			.where({ accountId: dhan, kind: "tradebook" })
 			.take();
@@ -708,45 +762,45 @@ describe("Dhan connection", () => {
 	it("leaves out a ledger that doesn't add up, keeps the rest, and tries it again next time", async () => {
 		await connect();
 		state.ledger.splice(1, 1); // a missing line breaks the running balance
-		const result = await anil.connections.dhanSync({ accountId: dhan });
+		const result = await anil.connections.sync({ accountId: dhan });
 		expect(result.ok).toBe(false);
 		expect(result.ledger?.problem).toMatch(/didn’t add up/);
 		expect(result.trades?.added).toBe(2);
 		expect(await db.rawLedgerLines.where({ accountId: dhan }).count()).toBe(0);
 		expect(
-			(await anil.connections.dhanStatus({ accountId: dhan })).syncedThrough,
+			(await anil.connections.status({ accountId: dhan })).syncedThrough,
 		).toBeNull();
 	});
 
 	it("asks for a new login when Dhan refuses the token", async () => {
 		await connect();
 		state.tokenGood = false;
-		const result = await anil.connections.dhanSync({ accountId: dhan });
+		const result = await anil.connections.sync({ accountId: dhan });
 		expect(result).toMatchObject({
 			ok: false,
 			message: expect.stringMatching(/log in to Dhan again/),
 		});
-		expect((await anil.connections.dhanStatus({ accountId: dhan })).state).toBe(
+		expect((await anil.connections.status({ accountId: dhan })).state).toBe(
 			"needs_login",
 		);
 		await expect(
-			anil.connections.dhanSync({ accountId: dhan }),
+			anil.connections.sync({ accountId: dhan }),
 		).rejects.toMatchObject({
-			data: { code: "dhan_login" },
+			data: { code: "broker_login" },
 		});
 	});
 
 	it("forgets the key and login on disconnect, keeping what was brought in", async () => {
 		await connect();
-		await anil.connections.dhanSync({ accountId: dhan });
-		await anil.connections.dhanDisconnect({ accountId: dhan });
+		await anil.connections.sync({ accountId: dhan });
+		await anil.connections.disconnect({ accountId: dhan });
 		const row = await db.brokerConnections.findBy({ accountId: dhan });
 		expect([
 			row.apiKeySealed,
 			row.apiSecretSealed,
 			row.accessTokenSealed,
 		]).toEqual([null, null, null]);
-		expect((await anil.connections.dhanStatus({ accountId: dhan })).state).toBe(
+		expect((await anil.connections.status({ accountId: dhan })).state).toBe(
 			"not_set_up",
 		);
 		expect(
@@ -757,12 +811,12 @@ describe("Dhan connection", () => {
 
 describe("Dhan sync windows", () => {
 	it("cover the span in year-long pieces, oldest first", () => {
-		expect(windows("2024-01-01", "2026-04-15")).toEqual([
+		expect(windows("2024-01-01", "2026-04-15", 365)).toEqual([
 			{ from: "2024-01-01", to: "2024-12-30" },
 			{ from: "2024-12-31", to: "2025-12-30" },
 			{ from: "2025-12-31", to: "2026-04-15" },
 		]);
-		expect(windows("2026-12-05", "2026-12-05")).toEqual([
+		expect(windows("2026-12-05", "2026-12-05", 365)).toEqual([
 			{ from: "2026-12-05", to: "2026-12-05" },
 		]);
 	});

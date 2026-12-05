@@ -33,6 +33,12 @@ Material-UI components + RHF wrappers
 
 📖 See [ui-mui/AGENTS.md](./ui-mui/AGENTS.md)
 
+### @connected-repo/broker-parsers
+Pure: a broker's file or API answer → the neutral rows in `rows.ts` (`TradeRow`, `LedgerLine`, `HoldingRow`), plus each broker's ledger classifier and the shared `ledger-validator.ts`. One folder per source (`zerodha/`, `dhan/`, `template/`). Fixtures are synthetic; real statements never enter the repo.
+
+### @connected-repo/corporate-actions
+Pure split/bonus adjustment and reconciliation maths.
+
 ## Adding Package
 
 1. Create: `packages/my-package/`

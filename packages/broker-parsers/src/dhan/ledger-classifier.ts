@@ -1,5 +1,4 @@
-import type { ZerodhaLedgerLine } from "../zerodha/ledger.js";
-import type { LedgerClassification } from "../zerodha/ledger-classifier.js";
+import type { LedgerClassification, LedgerLine } from "../rows.js";
 
 /**
  * Dhan ledger line → Kosh classification, by the line's kind (`voucherType`,
@@ -51,7 +50,7 @@ const RULES: Rule[] = [
 	},
 ];
 
-export function classifyDhanLedgerLine(line: ZerodhaLedgerLine): LedgerClassification {
+export function classifyDhanLedgerLine(line: LedgerLine): LedgerClassification {
 	const kind = line.voucherType.trim().replace(/\s+/g, " ");
 	const credit = Number(line.credit) > 0;
 	const debit = Number(line.debit) > 0;

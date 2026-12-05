@@ -1,4 +1,5 @@
 import { dec6, dec6ToString } from "../decimal6.js";
+import type { HoldingRow, HoldingsMeta } from "../rows.js";
 import { findHeaderRow, isBlankRow, normaliseCell, type Table } from "../table.js";
 import { isDecimalString, isValidDate, isValidIsin, type ParseResult, type RowError } from "../types.js";
 
@@ -21,26 +22,6 @@ import { isDecimalString, isValidDate, isValidIsin, type ParseResult, type RowEr
  *   Quantity Long Term | Quantity Pledged (Margin) | Quantity Pledged (Loan) |
  *   Average Price | Previous Closing Price | Unrealized P&L | Unrealized P&L Pct.
  */
-export interface ZerodhaHolding {
-	/** 1-based index among the data rows. */
-	row: number;
-	symbol: string;
-	isin: string | null;
-	/**
-	 * Everything held: available + discrepant + pledged. ("Long term" is a
-	 * part of available, not in addition to it.)
-	 */
-	quantity: string;
-	averagePrice: string | null;
-	/** The broker's own previous close, when the file gives one. */
-	previousClose: string | null;
-}
-
-export interface ZerodhaHoldingsMeta {
-	/** The date the statement is for, when the file states it. YYYY-MM-DD. */
-	asOf: string | null;
-}
-
 const REQUIRED = ["symbol", "isin", "quantity available", "average price"] as const;
 const EXTRA_QUANTITY = [
 	"quantity discrepant",
@@ -52,7 +33,7 @@ const AS_OF = /as on\s+(\d{4}-\d{2}-\d{2})/i;
 
 export function parseZerodhaHoldings(
 	table: Table,
-): ParseResult<ZerodhaHolding, ZerodhaHoldingsMeta> {
+): ParseResult<HoldingRow, HoldingsMeta> {
 	const errors: RowError[] = [];
 	const header = findHeaderRow(table, REQUIRED);
 	if (!header) {
@@ -77,7 +58,7 @@ export function parseZerodhaHoldings(
 		return index === undefined ? "" : (row[index] ?? "").trim();
 	};
 
-	const rows: ZerodhaHolding[] = [];
+	const rows: HoldingRow[] = [];
 	let n = 0;
 	for (const record of table.slice(header.rowIndex + 1)) {
 		if (isBlankRow(record)) continue;

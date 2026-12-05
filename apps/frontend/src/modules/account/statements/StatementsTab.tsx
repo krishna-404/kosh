@@ -4,10 +4,11 @@ import { IconFile } from "@connected-repo/ui-mui/kosh/icons";
 import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { useMediaQuery, useTheme } from "@connected-repo/ui-mui/theme/useTheme";
+import { isConnectableBroker } from "@connected-repo/zod-schemas/kosh/connections.zod";
 import { UPLOAD } from "@frontend/copy/statements.copy";
 import { useDirectory } from "@frontend/modules/access/people.queries";
 import { brokerNameOf } from "@frontend/modules/access/people.utils";
-import { DhanCard } from "@frontend/modules/account/connections/components/DhanCard";
+import { ConnectionCard } from "@frontend/modules/account/connections/components/ConnectionCard";
 import { useEffect, useRef } from "react";
 import { useSearchParams } from "react-router";
 import { AccountTodayCard } from "./components/AccountTodayCard";
@@ -127,8 +128,12 @@ export const StatementsTab = ({ accountId, canEdit }: StatementsTabProps) => {
 	);
 	const uploadsCard = <UploadsCard accountId={accountId} canEdit={canEdit} actions={actions} atFirst={phone ? 3 : 5} />;
 	const history = <HistoryCard accountId={accountId} />;
-	// A Dhan account can be kept up to date from Dhan itself instead of statements.
-	const dhan = account?.broker === "dhan" ? <DhanCard accountId={accountId} /> : null;
+	// An account at a connectable broker can be kept up to date from the broker itself.
+	const accountBroker = account?.broker;
+	const connection =
+		accountBroker && isConnectableBroker(accountBroker) ? (
+			<ConnectionCard accountId={accountId} broker={accountBroker} />
+		) : null;
 	const splits = <AppliedActionsCard accountId={accountId} canEdit={canEdit} actions={actions} />;
 	const dialog = canEdit && (
 		<UploadPreviewDialog flow={flow} broker={broker} onChooseAnother={() => area.current?.open()} />
@@ -140,7 +145,7 @@ export const StatementsTab = ({ accountId, canEdit }: StatementsTabProps) => {
 	if (!twoColumns)
 		return (
 			<Box sx={column}>
-				{dhan}
+				{connection}
 				{lead && uploadArea}
 				{nothingHere}
 				{questions}
@@ -164,7 +169,7 @@ export const StatementsTab = ({ accountId, canEdit }: StatementsTabProps) => {
 				{splits}
 			</Box>
 			<Box component="aside" sx={{ ...column, width: 360, flex: "none" }}>
-				{dhan}
+				{connection}
 				{!lead && uploadArea}
 				{uploadsCard}
 				<AccountTodayCard accountId={accountId} />

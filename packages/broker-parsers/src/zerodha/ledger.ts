@@ -1,5 +1,6 @@
 import { parseCsv } from "../csv.js";
 import { dec6 } from "../decimal6.js";
+import type { LedgerLine, LedgerMeta } from "../rows.js";
 import { isDecimalString, isValidDate, type ParseResult, type RowError } from "../types.js";
 
 /**
@@ -13,27 +14,6 @@ import { isDecimalString, isValidDate, type ParseResult, type RowError } from ".
  * dateless. They are anchors, not transactions: parsed into `meta`, excluded
  * from `rows`, and consumed by the balance-reproduction gate.
  */
-export interface ZerodhaLedgerLine {
-	/** 1-based data-row index in the file (anchors included in numbering). */
-	row: number;
-	particulars: string;
-	/** YYYY-MM-DD */
-	postingDate: string;
-	costCenter: string;
-	voucherType: string;
-	/** Decimal strings at the file's native 6dp precision. */
-	debit: string;
-	credit: string;
-	netBalance: string;
-}
-
-export interface ZerodhaLedgerMeta {
-	openingBalance: string | null;
-	closingBalance: string | null;
-	postingDateSpan: { from: string; to: string } | null;
-	voucherTypes: string[];
-}
-
 const EXPECTED_HEADER = [
 	"particulars",
 	"posting_date",
@@ -46,14 +26,14 @@ const EXPECTED_HEADER = [
 
 export function parseZerodhaLedger(
 	text: string,
-): ParseResult<ZerodhaLedgerLine, ZerodhaLedgerMeta> {
+): ParseResult<LedgerLine, LedgerMeta> {
 	const csv = parseCsv(text);
 	const errors: RowError[] = csv.errors.map((e) => ({
 		row: e.line,
 		code: "csv_syntax",
 		message: e.message,
 	}));
-	const emptyMeta: ZerodhaLedgerMeta = {
+	const emptyMeta: LedgerMeta = {
 		openingBalance: null,
 		closingBalance: null,
 		postingDateSpan: null,
@@ -73,7 +53,7 @@ export function parseZerodhaLedger(
 	const col = (record: string[], name: string): string =>
 		(record[idx.get(name) as number] ?? "").trim();
 
-	const rows: ZerodhaLedgerLine[] = [];
+	const rows: LedgerLine[] = [];
 	let openingBalance: string | null = null;
 	let closingBalance: string | null = null;
 

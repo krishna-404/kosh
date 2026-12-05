@@ -1,43 +1,64 @@
 import { z } from "zod";
+import { type Broker, brokerZod } from "../enums.zod.js";
 
 /**
- * Broker connections: an account kept up to date from the broker's own API
- * instead of downloaded statements. Today: Dhan (DhanHQ v2, "API key" login).
+ * Broker connections: an account kept up to date from its broker's own API
+ * instead of downloaded statements. One connection per broker account; a
+ * Kosh login can hold any number of accounts, at the same broker or at
+ * different ones, for any of its people — each connects on its own.
  *
- * Dhan's flow, for an individual (docs.dhanhq.co/api/v2/authentication):
- *   1. On web.dhan.co → Profile → DhanHQ Trading APIs, the account holder
- *      makes an API key with Kosh's redirect URL. Key and secret last 12 months.
- *   2. Kosh asks Dhan for a consent with the key and secret, and sends the
- *      browser to Dhan's login page.
- *   3. Dhan sends the browser back to the redirect URL with a tokenId, which
- *      Kosh exchanges for an access token. The token lasts about a day.
+ * Every broker here logs in the same way ("API key" apps for individuals):
+ *   1. The account holder makes an API key at the broker, giving Kosh's
+ *      redirect URL, and pastes the client id, key and secret into Kosh.
+ *   2. Kosh starts a login with the key; the browser goes to the broker.
+ *   3. The broker sends the browser back to the redirect URL with a token
+ *      id, which Kosh exchanges for an access token.
  *   4. While the token lasts, Kosh reads holdings, trade history and the
  *      ledger, and puts them in like an uploaded statement.
  *
- * Secrets never cross the wire back to the browser.
+ * What differs per broker lives in the backend's connector for it
+ * (`modules/connections/brokers/<broker>/`). Secrets never cross the wire
+ * back to the browser.
  */
 
-/** Dhan's client id: digits, as shown on Dhan's profile page. */
-export const dhanClientIdZod = z
-	.string()
-	.trim()
-	.regex(/^\d{4,20}$/, "Your Dhan client ID is the number on your Dhan profile page.");
+/** Brokers whose accounts can be connected. Both sides read this one list. */
+export const CONNECTABLE_BROKERS = ["dhan"] as const satisfies readonly Broker[];
+export type ConnectableBroker = (typeof CONNECTABLE_BROKERS)[number];
+export const isConnectableBroker = (broker: string): broker is ConnectableBroker =>
+	(CONNECTABLE_BROKERS as readonly string[]).includes(broker);
 
-export const dhanAppSaveZod = z.object({
-	accountId: z.string(),
-	clientId: dhanClientIdZod,
-	apiKey: z.string().trim().min(4, "Paste the API key Dhan showed you.").max(400),
-	apiSecret: z.string().trim().min(4, "Paste the API secret Dhan showed you.").max(400),
-});
-export type DhanAppSave = z.infer<typeof dhanAppSaveZod>;
+/** How each broker's client id looks, and what to say when it doesn't. */
+export const CLIENT_ID_RULES: Record<ConnectableBroker, { pattern: RegExp; message: string }> = {
+	dhan: {
+		pattern: /^\d{4,20}$/,
+		message: "Your Dhan client ID is the number on your Dhan profile page.",
+	},
+};
 
-export const dhanLoginFinishZod = z.object({
-	accountId: z.string(),
+const accountIdZod = z.string();
+
+export const appSaveZod = z
+	.object({
+		accountId: accountIdZod,
+		clientId: z.string().trim().min(1, "Enter your client ID.").max(40),
+		apiKey: z.string().trim().min(4, "Paste the API key your broker showed you.").max(400),
+		apiSecret: z.string().trim().min(4, "Paste the API secret your broker showed you.").max(400),
+	});
+export type AppSave = z.infer<typeof appSaveZod>;
+
+/** The same, checked against one broker's client id rule — for forms that know the broker. */
+export const appSaveForBrokerZod = (broker: ConnectableBroker) =>
+	appSaveZod.extend({
+		clientId: z.string().trim().regex(CLIENT_ID_RULES[broker].pattern, CLIENT_ID_RULES[broker].message),
+	});
+
+export const loginFinishZod = z.object({
+	accountId: accountIdZod,
 	tokenId: z.string().trim().min(4).max(400),
 });
 
-export const dhanSyncInputZod = z.object({
-	accountId: z.string(),
+export const syncInputZod = z.object({
+	accountId: accountIdZod,
 	/** First sync only: how far back to read. Later syncs carry on from the last one. */
 	from: z.iso.date().optional(),
 });
@@ -61,7 +82,11 @@ export const syncResultZod = z.object({
 	trades: syncPartZod.nullable(),
 	ledger: syncPartZod.nullable(),
 	holdings: syncPartZod.nullable(),
-	/** Fills Kosh does not track (futures and options, commodities, currency), by Dhan segment. */
+	/**
+	 * Rows Kosh left out, by kind: the broker's segment for fills it does not
+	 * track (futures and options, commodities, currency), and `SHARE_CREDIT`
+	 * for shares credited without a trade (bonus, split, allotment, transfer in).
+	 */
 	skipped: z.record(z.string(), z.number().int()),
 });
 export type SyncResult = z.infer<typeof syncResultZod>;
@@ -70,29 +95,30 @@ export const CONNECTION_STATES = ["not_set_up", "needs_login", "connected"] as c
 export const connectionStateZod = z.enum(CONNECTION_STATES);
 export type ConnectionState = z.infer<typeof connectionStateZod>;
 
-export const dhanConnectionZod = z.object({
-	accountId: z.string(),
-	/** Only Dhan accounts can be connected. */
+export const connectionZod = z.object({
+	accountId: accountIdZod,
+	broker: brokerZod,
+	/** Whether this account's broker can be connected at all. */
 	available: z.boolean(),
 	state: connectionStateZod,
-	/** Paste this into Dhan's "Redirect URL" box when making the API key. */
+	/** Paste this into the broker's "Redirect URL" box when making the API key. */
 	redirectUrl: z.string(),
 	clientId: z.string().nullable(),
 	/** Last four characters of the API key, to tell keys apart. */
 	apiKeyEnding: z.string().nullable(),
-	/** When the key was saved in Kosh — Dhan's keys last 12 months from when they were made. */
+	/** When the key was saved in Kosh — brokers' keys run out a set time after they were made. */
 	appSavedAt: z.number().nullable(),
-	/** The name Dhan gave for the login, after a login. */
+	/** The name the broker gave for the login, after a login. */
 	loggedInAs: z.string().nullable(),
 	tokenExpiresAt: z.number().nullable(),
 	syncing: z.boolean(),
 	lastSyncAt: z.number().nullable(),
 	lastSync: syncResultZod.nullable(),
-	/** Everything up to this day has been read from Dhan. */
+	/** Everything up to this day has been read from the broker. */
 	syncedThrough: z.iso.date().nullable(),
 	/** Owners set up, log in and disconnect. */
 	canManage: z.boolean(),
 	/** Anyone who can edit can sync while the login lasts. */
 	canSync: z.boolean(),
 });
-export type DhanConnection = z.infer<typeof dhanConnectionZod>;
+export type Connection = z.infer<typeof connectionZod>;

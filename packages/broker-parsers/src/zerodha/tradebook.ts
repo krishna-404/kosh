@@ -1,5 +1,6 @@
-import type { Exchange, TradeSide } from "@connected-repo/zod-schemas/enums.zod";
+import type { Exchange, } from "@connected-repo/zod-schemas/enums.zod";
 import { parseCsv } from "../csv.js";
+import type { TradebookMeta, TradeRow } from "../rows.js";
 import { isDecimalString, isValidDate, isValidIsin, type ParseResult, type RowError } from "../types.js";
 
 /**
@@ -12,36 +13,6 @@ import { isDecimalString, isValidDate, isValidIsin, type ParseResult, type RowEr
  * One row per FILL; `trade_id` is the dedupe key, `order_id` groups fills.
  * The file carries NO charges — those attach later from the ledger.
  */
-export interface ZerodhaTrade {
-	symbol: string;
-	/**
-	 * Null when the file leaves the column blank — observed on real exports
-	 * for fresh listings/SME scrips. The row is still a valid trade; the
-	 * import pipeline's referential tier resolves the instrument by symbol
-	 * or raises a mapping prompt. Only a MALFORMED non-empty ISIN is a row
-	 * error.
-	 */
-	isin: string | null;
-	/** YYYY-MM-DD */
-	tradeDate: string;
-	exchange: Exchange;
-	segment: string;
-	series: string;
-	side: TradeSide;
-	auction: boolean;
-	/** Decimal strings — never floats; DB stores NUMERIC. */
-	quantity: string;
-	price: string;
-	brokerTradeId: string;
-	brokerOrderId: string;
-	/**
-	 * Verbatim `order_execution_time` (YYYY-MM-DDTHH:MM:SS, exchange-local
-	 * IST, no offset in the file). Timezone attribution happens at ingest
-	 * against the exchange calendar — not here.
-	 */
-	executedAt: string | null;
-}
-
 const EXPECTED_HEADER = [
 	"symbol",
 	"isin",
@@ -58,14 +29,9 @@ const EXPECTED_HEADER = [
 	"order_execution_time",
 ];
 
-export interface ZerodhaTradebookMeta {
-	tradeDateSpan: { from: string; to: string } | null;
-	segments: string[];
-}
-
 export function parseZerodhaTradebook(
 	text: string,
-): ParseResult<ZerodhaTrade, ZerodhaTradebookMeta> {
+): ParseResult<TradeRow, TradebookMeta> {
 	const csv = parseCsv(text);
 	const errors: RowError[] = csv.errors.map((e) => ({
 		row: e.line,
@@ -88,7 +54,7 @@ export function parseZerodhaTradebook(
 	const col = (record: string[], name: string): string =>
 		(record[idx.get(name) as number] ?? "").trim();
 
-	const rows: ZerodhaTrade[] = [];
+	const rows: TradeRow[] = [];
 	csv.records.forEach((record, i) => {
 		const row = i + 1;
 		const fail = (code: RowError["code"], message: string) =>

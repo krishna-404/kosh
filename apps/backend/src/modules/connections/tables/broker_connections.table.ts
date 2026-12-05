@@ -3,7 +3,9 @@ import { getRequestContext } from "@backend/lib/request-context";
 import type { SyncResult } from "@connected-repo/zod-schemas/kosh/connections.zod";
 
 /**
- * An account's link to its broker's API (today: Dhan). One row per account.
+ * An account's link to its broker's API, for any connectable broker
+ * (`brokers/registry.connections.ts`). One row per account; a person or a
+ * login can have any number of accounts, so any number of connections.
  *
  * The holder's API key, secret and the day's access token are stored sealed
  * (lib/secret_box.ts) and never leave the server. Disconnecting blanks them;
@@ -22,7 +24,7 @@ export class BrokerConnectionTable extends BaseTable {
 			})
 			.unique(),
 		broker: t.brokerEnum(),
-		/** The broker's id for the account holder (Dhan client id). */
+		/** The broker's id for the account holder (e.g. Dhan's client id). */
 		clientId: t.string(40).nullable(),
 		apiKeySealed: t.text().nullable(),
 		apiSecretSealed: t.text().nullable(),

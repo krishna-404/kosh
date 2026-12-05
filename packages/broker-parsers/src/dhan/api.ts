@@ -1,8 +1,13 @@
 import { dec6, dec6ToString } from "../decimal6.js";
+import type {
+	HoldingRow,
+	HoldingsMeta,
+	LedgerLine,
+	LedgerMeta,
+	TradebookMeta,
+	TradeRow,
+} from "../rows.js";
 import { isValidDate, isValidIsin, type ParseResult, type RowError } from "../types.js";
-import type { ZerodhaHolding, ZerodhaHoldingsMeta } from "../zerodha/holdings.js";
-import type { ZerodhaLedgerLine, ZerodhaLedgerMeta } from "../zerodha/ledger.js";
-import type { ZerodhaTrade, ZerodhaTradebookMeta } from "../zerodha/tradebook.js";
 
 /**
  * Dhan's API answers (DhanHQ v2, docs.dhanhq.co) → the same normalised rows
@@ -73,14 +78,14 @@ export interface DhanHoldingJson {
 }
 
 /** Dhan's trade, with the charges it reports on it (kept beside the row, not booked: the ledger carries them). */
-export interface DhanTrade extends ZerodhaTrade {
+export interface DhanTrade extends TradeRow {
 	securityId: string | null;
 	productType: string | null;
 	/** Sum of the charges Dhan lists on the fill, as a decimal string. */
 	charges: string;
 }
 
-export interface DhanTradesMeta extends ZerodhaTradebookMeta {
+export interface DhanTradesMeta extends TradebookMeta {
 	/** Fills Kosh does not track (futures and options, currency, commodities), by segment. */
 	skipped: Record<string, number>;
 }
@@ -327,7 +332,7 @@ function chains(lines: readonly Line[]): boolean {
  */
 export function normaliseDhanLedger(
 	json: readonly DhanLedgerJson[],
-): ParseResult<ZerodhaLedgerLine, ZerodhaLedgerMeta> {
+): ParseResult<LedgerLine, LedgerMeta> {
 	const errors: RowError[] = [];
 	let lines: Line[] = [];
 	let stated: { opening: string | null; closing: string | null } = { opening: null, closing: null };
@@ -392,7 +397,7 @@ export function normaliseDhanLedger(
 		stated.opening ??
 		(first ? dec6ToString(dec6(first.balance) + dec6(first.debit) - dec6(first.credit)) : null);
 
-	const rows: ZerodhaLedgerLine[] = lines.map((l, i) => ({
+	const rows: LedgerLine[] = lines.map((l, i) => ({
 		row: i + 1,
 		particulars: l.narration,
 		postingDate: l.date,
@@ -427,8 +432,8 @@ export function normaliseDhanLedger(
 export function normaliseDhanHoldings(
 	json: readonly DhanHoldingJson[],
 	asOf: string,
-): ParseResult<ZerodhaHolding, ZerodhaHoldingsMeta> {
-	const rows: ZerodhaHolding[] = [];
+): ParseResult<HoldingRow, HoldingsMeta> {
+	const rows: HoldingRow[] = [];
 	const errors: RowError[] = [];
 	for (const [i, h] of json.entries()) {
 		const row = i + 1;

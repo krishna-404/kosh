@@ -9,59 +9,43 @@ import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { useSnack } from "@connected-repo/ui-mui/kosh/SnackProvider";
 import { Tag } from "@connected-repo/ui-mui/kosh/Tag";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
-import type { SyncResult } from "@connected-repo/zod-schemas/kosh/connections.zod";
-import { DHAN } from "@frontend/copy/connections.copy";
+import type { ConnectableBroker } from "@connected-repo/zod-schemas/kosh/connections.zod";
+import { type ConnectionWords, connectionWords } from "@frontend/copy/connections.copy";
 import { errorWords } from "@frontend/modules/access/people.utils";
-import { useRefreshMoney } from "@frontend/modules/money/money.queries";
 import { orpc } from "@frontend/utils/orpc.tanstack.client";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { creditCount, dhanTag, skippedCount, syncAdded } from "../connections.utils";
-import { DhanSetupDialog } from "./DhanSetupDialog";
+import { useConnection, useConnectionSync } from "../connections.queries";
+import { connectionTag, creditCount, skippedCount } from "../connections.utils";
+import { ApiKeySetupDialog } from "./ApiKeySetupDialog";
 
-const TAG = {
-	syncing: { tone: "pending", icon: <IconRefresh />, label: DHAN.tagSyncing },
-	connected: { tone: "new", icon: <IconCheck />, label: DHAN.tagConnected },
-	needs_login: { tone: "pending", icon: <IconAlert />, label: DHAN.tagNeedsLogin },
-} as const;
+const tags = (words: ConnectionWords) =>
+	({
+		syncing: { tone: "pending", icon: <IconRefresh />, label: words.tagSyncing },
+		connected: { tone: "new", icon: <IconCheck />, label: words.tagConnected },
+		needs_login: { tone: "pending", icon: <IconAlert />, label: words.tagNeedsLogin },
+	}) as const;
 
 /** The day Dhan's login runs out, in words: "Today 9:00 am". */
 const until = (ms: number) => formatWhen(ms);
 
-/** Run a sync and say what it did. Shared by the card and the page Dhan returns to. */
-export const useDhanSync = (accountId: string) => {
-	const client = useQueryClient();
-	const refresh = useRefreshMoney();
-	const sync = useMutation(orpc.connections.dhanSync.mutationOptions());
-	const status = orpc.connections.dhanStatus.queryOptions({ input: { accountId } });
-	return {
-		pending: sync.isPending,
-		run: async (): Promise<SyncResult> => {
-			try {
-				const result = await sync.mutateAsync({ accountId });
-				if (syncAdded(result) > 0) await refresh();
-				return result;
-			} finally {
-				await client.invalidateQueries({ queryKey: status.queryKey });
-			}
-		},
-	};
-};
-
 /**
- * "Connected to Dhan" on a Dhan account's Statements tab: set up the API key
- * (owners), log in to Dhan when the day's login has run out (owners), sync
- * now (anyone who can edit), and what the last sync brought in. Its uploads
- * show in the Uploads card like any statement, and undo the same way.
+ * "Connected to <broker>" on a connectable account's Statements tab, for any
+ * broker: set up the API key (owners), log in when the login has run out
+ * (owners), sync now (anyone who can edit), and what the last sync brought
+ * in. Its uploads show in the Uploads card like any statement, and undo the
+ * same way. One card per account; a login can have any number of them.
  */
-export const DhanCard = ({ accountId }: { accountId: string }) => {
+export const ConnectionCard = ({ accountId, broker }: { accountId: string; broker: ConnectableBroker }) => {
 	const snack = useSnack();
 	const client = useQueryClient();
-	const statusQuery = orpc.connections.dhanStatus.queryOptions({ input: { accountId } });
-	const status = useQuery(statusQuery);
-	const sync = useDhanSync(accountId);
-	const start = useMutation(orpc.connections.dhanStartLogin.mutationOptions());
-	const disconnect = useMutation(orpc.connections.dhanDisconnect.mutationOptions());
+	const words = connectionWords(broker);
+	const TAG = tags(words);
+	const statusQuery = orpc.connections.status.queryOptions({ input: { accountId } });
+	const status = useConnection(accountId);
+	const sync = useConnectionSync(accountId);
+	const start = useMutation(orpc.connections.startLogin.mutationOptions());
+	const disconnect = useMutation(orpc.connections.disconnect.mutationOptions());
 	const [setupOpen, setSetupOpen] = useState(false);
 	const [confirming, setConfirming] = useState(false);
 
@@ -74,7 +58,7 @@ export const DhanCard = ({ accountId }: { accountId: string }) => {
 			const { loginUrl } = await start.mutateAsync({ accountId });
 			window.location.assign(loginUrl);
 		} catch (error) {
-			snack(errorWords(error, DHAN.failed));
+			snack(errorWords(error, words.failed));
 		}
 	};
 	const syncNow = async () => {
@@ -82,7 +66,7 @@ export const DhanCard = ({ accountId }: { accountId: string }) => {
 			const result = await sync.run();
 			snack(result.message);
 		} catch (error) {
-			snack(errorWords(error, DHAN.failed));
+			snack(errorWords(error, words.failed));
 		}
 	};
 	const forget = async () => {
@@ -90,19 +74,20 @@ export const DhanCard = ({ accountId }: { accountId: string }) => {
 			await disconnect.mutateAsync({ accountId });
 			await client.invalidateQueries({ queryKey: statusQuery.queryKey });
 			setConfirming(false);
-			snack(DHAN.confirmDisconnect.done);
+			snack(words.confirmDisconnect.done);
 		} catch (error) {
-			snack(errorWords(error, DHAN.failed));
+			snack(errorWords(error, words.failed));
 		}
 	};
 
-	const tag = dhanTag(c);
+	const tag = connectionTag(c);
 	const syncing = c.syncing || sync.pending;
 	const skipped = skippedCount(c.lastSync);
 	const credits = creditCount(c.lastSync);
 
 	const setup = (
-		<DhanSetupDialog
+		<ApiKeySetupDialog
+			broker={broker}
 			open={setupOpen}
 			onClose={() => setSetupOpen(false)}
 			accountId={accountId}
@@ -113,16 +98,16 @@ export const DhanCard = ({ accountId }: { accountId: string }) => {
 
 	if (c.state === "not_set_up")
 		return (
-			<SectionCard title={DHAN.titleOff}>
-				<Typography variant="body2">{DHAN.intro}</Typography>
+			<SectionCard title={words.titleOff}>
+				<Typography variant="body2">{words.intro}</Typography>
 				<Box sx={{ mt: 1.5 }}>
 					{c.canManage ? (
 						<Button variant="contained" startIcon={<IconLink />} onClick={() => setSetupOpen(true)}>
-							{DHAN.setUp}
+							{words.setUp}
 						</Button>
 					) : (
 						<Typography variant="body2" sx={{ color: "text.secondary" }}>
-							{DHAN.notOwner}
+							{words.notOwner}
 						</Typography>
 					)}
 				</Box>
@@ -131,17 +116,17 @@ export const DhanCard = ({ accountId }: { accountId: string }) => {
 		);
 
 	const lines = [
-		c.clientId ? DHAN.clientLine(c.clientId, c.apiKeyEnding) : null,
-		c.state === "connected" && c.tokenExpiresAt ? DHAN.loggedInUntil(c.loggedInAs, until(c.tokenExpiresAt)) : null,
-		c.syncedThrough ? DHAN.syncedThrough(formatDate(c.syncedThrough)) : null,
-		c.lastSyncAt ? DHAN.lastSync(formatWhen(c.lastSyncAt)) : null,
-		c.state === "connected" ? DHAN.everyEvening : null,
-		c.appSavedAt && c.canManage ? DHAN.keyAge(formatWhen(c.appSavedAt)) : null,
+		c.clientId ? words.clientLine(c.clientId, c.apiKeyEnding) : null,
+		c.state === "connected" && c.tokenExpiresAt ? words.loggedInUntil(c.loggedInAs, until(c.tokenExpiresAt)) : null,
+		c.syncedThrough ? words.syncedThrough(formatDate(c.syncedThrough)) : null,
+		c.lastSyncAt ? words.lastSync(formatWhen(c.lastSyncAt)) : null,
+		c.state === "connected" ? words.everyEvening : null,
+		c.appSavedAt && c.canManage ? words.keyAge(formatWhen(c.appSavedAt)) : null,
 	].filter((line): line is string => line !== null);
 
 	return (
 		<SectionCard
-			title={DHAN.title}
+			title={words.title}
 			action={
 				tag && (
 					<Tag tone={TAG[syncing ? "syncing" : tag].tone} icon={TAG[syncing ? "syncing" : tag].icon}>
@@ -152,7 +137,7 @@ export const DhanCard = ({ accountId }: { accountId: string }) => {
 		>
 			<Box sx={{ display: "flex", flexDirection: "column", gap: 1.25 }}>
 				{c.state === "needs_login" && (
-					<Banner tone="warn">{c.canManage ? DHAN.needsLogin : DHAN.needsLoginNotOwner}</Banner>
+					<Banner tone="warn">{c.canManage ? words.needsLogin : words.needsLoginNotOwner}</Banner>
 				)}
 				{c.lastSync && !c.lastSync.ok && <Banner tone="bad">{c.lastSync.message}</Banner>}
 				{c.lastSync?.ok && (
@@ -167,17 +152,19 @@ export const DhanCard = ({ accountId }: { accountId: string }) => {
 				))}
 				{skipped > 0 && (
 					<Typography variant="body2" sx={{ color: "text.secondary" }}>
-						{DHAN.skipped(skipped)}
+						{words.skipped(skipped)}
 					</Typography>
 				)}
 				{credits > 0 && (
 					<Typography variant="body2" sx={{ color: "text.secondary" }}>
-						{DHAN.credits(credits)}
+						{words.credits(credits)}
 					</Typography>
 				)}
-				<Typography variant="body2" sx={{ color: "text.secondary" }}>
-					{DHAN.notFromDhan}
-				</Typography>
+				{words.notFromBroker && (
+					<Typography variant="body2" sx={{ color: "text.secondary" }}>
+						{words.notFromBroker}
+					</Typography>
+				)}
 				<Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 0.5 }}>
 					{c.state === "connected" && c.canSync && (
 						<Button
@@ -186,21 +173,21 @@ export const DhanCard = ({ accountId }: { accountId: string }) => {
 							onClick={() => void syncNow()}
 							disabled={syncing}
 						>
-							{syncing ? DHAN.syncing : c.syncedThrough ? DHAN.sync : DHAN.firstSync}
+							{syncing ? words.syncing : c.syncedThrough ? words.sync : words.firstSync}
 						</Button>
 					)}
 					{c.state === "needs_login" && c.canManage && (
 						<Button variant="contained" startIcon={<IconLink />} onClick={() => void logIn()} disabled={start.isPending}>
-							{start.isPending ? DHAN.loggingIn : DHAN.logIn}
+							{start.isPending ? words.loggingIn : words.logIn}
 						</Button>
 					)}
 					{c.canManage && (
 						<>
 							<Button variant="text" onClick={() => setSetupOpen(true)} disabled={syncing}>
-								{DHAN.changeKey}
+								{words.changeKey}
 							</Button>
 							<Button variant="text" onClick={() => setConfirming(true)} disabled={syncing}>
-								{DHAN.disconnect}
+								{words.disconnect}
 							</Button>
 						</>
 					)}
@@ -209,14 +196,14 @@ export const DhanCard = ({ accountId }: { accountId: string }) => {
 			{setup}
 			<ConfirmDialog
 				open={confirming}
-				title={DHAN.confirmDisconnect.title}
-				confirmLabel={DHAN.confirmDisconnect.confirm}
+				title={words.confirmDisconnect.title}
+				confirmLabel={words.confirmDisconnect.confirm}
 				tone="danger"
 				busy={disconnect.isPending}
 				onConfirm={() => void forget()}
 				onCancel={() => setConfirming(false)}
 			>
-				{DHAN.confirmDisconnect.body}
+				{words.confirmDisconnect.body}
 			</ConfirmDialog>
 		</SectionCard>
 	);

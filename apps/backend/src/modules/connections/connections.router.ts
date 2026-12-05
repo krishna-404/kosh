@@ -1,73 +1,71 @@
 import { rpcPortfolioProcedure } from "@backend/procedures/protected.procedure";
 import {
-	dhanAppSaveZod,
-	dhanConnectionZod,
-	dhanLoginFinishZod,
-	dhanSyncInputZod,
+	appSaveZod,
+	connectionZod,
+	loginFinishZod,
+	syncInputZod,
 	syncResultZod,
 } from "@connected-repo/zod-schemas/kosh/connections.zod";
 import { z } from "zod";
-import {
-	disconnectDhan,
-	finishDhanLogin,
-	getDhanConnection,
-	saveDhanApp,
-	startDhanLogin,
-	syncDhan,
-} from "./services/dhan.connections.service";
+import { finishLogin, startLogin } from "./services/login.connections.service";
+import { disconnect, saveApp } from "./services/setup.connections.service";
+import { getConnection } from "./services/status.connections.service";
+import { syncAccount } from "./services/sync.connections.service";
 
-// An account kept up to date from Dhan's API. Looking needs view; setting
+// An account kept up to date from its broker's API, for any connectable
+// broker (the account's broker decides which). Looking needs view; setting
 // up, logging in and disconnecting need owner (the key can trade on the
-// holder's behalf, even though Kosh only reads); syncing needs edit.
+// holder's behalf, even though Kosh only reads); syncing needs edit. Each
+// service checks its own level.
 
 const account = z.object({ accountId: z.string() });
 const ok = z.object({ ok: z.literal(true) });
 
-const dhanStatus = rpcPortfolioProcedure
+const status = rpcPortfolioProcedure
 	.input(account)
-	.output(dhanConnectionZod)
-	.handler(({ input }) => getDhanConnection(input.accountId));
+	.output(connectionZod)
+	.handler(({ input }) => getConnection(input.accountId));
 
-const dhanSave = rpcPortfolioProcedure
-	.input(dhanAppSaveZod)
+const save = rpcPortfolioProcedure
+	.input(appSaveZod)
 	.output(ok)
 	.handler(async ({ input }) => {
-		await saveDhanApp(input);
+		await saveApp(input);
 		return { ok: true as const };
 	});
 
-const dhanStartLogin = rpcPortfolioProcedure
+const startLoginProcedure = rpcPortfolioProcedure
 	.input(account)
 	.output(z.object({ loginUrl: z.string() }))
-	.handler(({ input }) => startDhanLogin(input.accountId));
+	.handler(({ input }) => startLogin(input.accountId));
 
-const dhanFinishLogin = rpcPortfolioProcedure
-	.input(dhanLoginFinishZod)
+const finishLoginProcedure = rpcPortfolioProcedure
+	.input(loginFinishZod)
 	.output(
 		z.object({ loggedInAs: z.string().nullable(), tokenExpiresAt: z.number() }),
 	)
-	.handler(({ input }) => finishDhanLogin(input));
+	.handler(({ input }) => finishLogin(input));
 
-const dhanSync = rpcPortfolioProcedure
-	.input(dhanSyncInputZod)
+const sync = rpcPortfolioProcedure
+	.input(syncInputZod)
 	.output(syncResultZod)
 	.handler(({ input, context: { user } }) =>
-		syncDhan(input, { id: user.id, name: user.name }),
+		syncAccount(input, { id: user.id, name: user.name }),
 	);
 
-const dhanDisconnect = rpcPortfolioProcedure
+const disconnectProcedure = rpcPortfolioProcedure
 	.input(account)
 	.output(ok)
 	.handler(async ({ input }) => {
-		await disconnectDhan(input.accountId);
+		await disconnect(input.accountId);
 		return { ok: true as const };
 	});
 
 export const connectionsRouter = {
-	dhanStatus,
-	dhanSave,
-	dhanStartLogin,
-	dhanFinishLogin,
-	dhanSync,
-	dhanDisconnect,
+	status,
+	save,
+	startLogin: startLoginProcedure,
+	finishLogin: finishLoginProcedure,
+	sync,
+	disconnect: disconnectProcedure,
 };

@@ -3,6 +3,11 @@ import type {
 	DhanLedgerJson,
 	DhanTradeJson,
 } from "@connected-repo/broker-parsers/dhan/api";
+import {
+	type BrokerApp,
+	BrokerError,
+	type BrokerToken,
+} from "../broker.connector";
 
 /**
  * The few DhanHQ v2 calls Kosh makes (docs.dhanhq.co/api/v2). All of them
@@ -39,19 +44,6 @@ export function setDhanFetchForTests(fake: DhanFetch | null): void {
 		: (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** Dhan said no. `login` means the token or the key is no longer good: log in again. */
-export class DhanError extends Error {
-	constructor(
-		message: string,
-		readonly status: number,
-		readonly code: string | null,
-		readonly login: boolean,
-	) {
-		super(message);
-		this.name = "DhanError";
-	}
-}
-
 // Dhan's error codes that mean "the credentials are no good" (annexure:
 // DH-901 invalid authentication, DH-902 no access, DH-808 auth failed…).
 const LOGIN_CODES = new Set(["DH-901", "DH-902", "DH-808", "DH-807", "DH-809"]);
@@ -65,7 +57,7 @@ async function call<T>(url: string, init: RequestInit): Promise<T> {
 			signal: AbortSignal.timeout(TIMEOUT_MS),
 		});
 	} catch (error) {
-		throw new DhanError(
+		throw new BrokerError(
 			`Kosh couldn’t reach Dhan (${error instanceof Error ? error.message : "network error"}).`,
 			0,
 			null,
@@ -87,7 +79,7 @@ async function call<T>(url: string, init: RequestInit): Promise<T> {
 			str(record.message) ??
 			str(record.remarks) ??
 			`Dhan answered ${response.status}.`;
-		throw new DhanError(
+		throw new BrokerError(
 			message,
 			response.status,
 			code,
@@ -113,14 +105,8 @@ function list<T>(body: unknown): T[] {
 
 // ─── Login ──────────────────────────────────────────────────────────────
 
-export interface DhanApp {
-	clientId: string;
-	apiKey: string;
-	apiSecret: string;
-}
-
 /** Step 1: a consent session for this app. Dhan allows 25 a day per client. */
-export async function generateConsent(app: DhanApp): Promise<string> {
+export async function generateConsent(app: BrokerApp): Promise<string> {
 	const body = await call<Record<string, unknown>>(
 		`${DHAN_AUTH}/app/generate-consent?client_id=${encodeURIComponent(app.clientId)}`,
 		{
@@ -130,7 +116,7 @@ export async function generateConsent(app: DhanApp): Promise<string> {
 	);
 	const id = str(body?.consentAppId);
 	if (!id)
-		throw new DhanError(
+		throw new BrokerError(
 			"Dhan didn’t start a login. Check the API key and secret.",
 			200,
 			null,
@@ -142,14 +128,6 @@ export async function generateConsent(app: DhanApp): Promise<string> {
 /** Step 2: where the browser goes to log in to Dhan. */
 export const dhanLoginUrl = (consentId: string) =>
 	`${DHAN_AUTH}/login/consentApp-login?consentAppId=${encodeURIComponent(consentId)}`;
-
-export interface DhanToken {
-	clientId: string;
-	name: string | null;
-	accessToken: string;
-	/** Epoch ms. */
-	expiresAt: number;
-}
 
 /** Dhan writes expiry as local India time without an offset ("2025-01-01T09:00:00.000"). */
 export function parseDhanExpiry(value: unknown, now = Date.now()): number {
@@ -178,11 +156,11 @@ export function jwtExpiry(accessToken: string): number | null {
 	}
 }
 
-function token(body: Record<string, unknown> | null): DhanToken {
+function token(body: Record<string, unknown> | null): BrokerToken {
 	const accessToken = str(body?.accessToken);
 	const clientId = str(body?.dhanClientId);
 	if (!accessToken || !clientId)
-		throw new DhanError(
+		throw new BrokerError(
 			"Dhan didn’t give Kosh a login. Try logging in again.",
 			200,
 			null,
@@ -197,9 +175,9 @@ function token(body: Record<string, unknown> | null): DhanToken {
 
 /** Step 3: the tokenId from the redirect → the day's access token. */
 export async function consumeConsent(
-	app: DhanApp,
+	app: BrokerApp,
 	tokenId: string,
-): Promise<DhanToken> {
+): Promise<BrokerToken> {
 	return token(
 		await call<Record<string, unknown>>(
 			`${DHAN_AUTH}/app/consumeApp-consent?tokenId=${encodeURIComponent(tokenId)}`,
@@ -219,7 +197,7 @@ export async function consumeConsent(
 export async function renewToken(
 	clientId: string,
 	accessToken: string,
-): Promise<DhanToken> {
+): Promise<BrokerToken> {
 	return token(
 		await call<Record<string, unknown>>(`${DHAN_API}/RenewToken`, {
 			method: "GET",
@@ -252,7 +230,11 @@ async function readList<T>(
 			}),
 		);
 	} catch (error) {
-		if (error instanceof DhanError && !error.login && EMPTY.test(error.message))
+		if (
+			error instanceof BrokerError &&
+			!error.login &&
+			EMPTY.test(error.message)
+		)
 			return [];
 		throw error;
 	}

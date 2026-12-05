@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateZerodhaLedgerBalances } from "../zerodha/ledger-validator.js";
+import { validateLedgerBalances } from "../ledger-validator.js";
 import {
 	dhanDate,
 	dhanNumber,
@@ -177,7 +177,7 @@ describe("normaliseDhanLedger", () => {
 			["2026-11-25", "Monthly Settlement"],
 		]);
 		expect(res.rows[0]?.particulars).toBe("Money added to your Trading Account");
-		expect(validateZerodhaLedgerBalances(res.rows, res.meta).ok).toBe(true);
+		expect(validateLedgerBalances(res.rows, res.meta).ok).toBe(true);
 	});
 
 	it("takes the docs' layout too: oldest first, kind in voucherdesc, opening worked out", () => {
@@ -188,7 +188,7 @@ describe("normaliseDhanLedger", () => {
 		const res = normaliseDhanLedger(docs);
 		expect(res.meta.openingBalance).toBe("1000.000000");
 		expect(res.rows.map((r) => r.voucherType)).toEqual(["PAYIN", "PAYOUT"]);
-		expect(validateZerodhaLedgerBalances(res.rows, res.meta).ok).toBe(true);
+		expect(validateLedgerBalances(res.rows, res.meta).ok).toBe(true);
 		expect(res.rows.map((r) => classifyDhanLedgerLine(r).classification)).toEqual([
 			"external_deposit",
 			"external_withdrawal",
@@ -197,7 +197,7 @@ describe("normaliseDhanLedger", () => {
 
 	it("lets the balance check catch a missing line", () => {
 		const res = normaliseDhanLedger(real.filter((l) => l.narration !== "DP Transaction Charges"));
-		expect(validateZerodhaLedgerBalances(res.rows, res.meta).ok).toBe(false);
+		expect(validateLedgerBalances(res.rows, res.meta).ok).toBe(false);
 	});
 
 	it("classifies every kind a real Dhan ledger had, and only in the right direction", () => {

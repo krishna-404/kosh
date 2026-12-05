@@ -27,7 +27,7 @@ test('a Dhan account can be set up to sync from Dhan', async ({ browser }, testI
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText('Connect to Dhan')).toBeVisible();
   // The address to paste into Dhan's "Redirect URL" box — this account's own.
-  await expect(dialog.getByLabel(/Redirect URL/)).toHaveValue(new RegExp(`/accounts/${account.id}/dhan$`));
+  await expect(dialog.getByLabel(/Redirect URL/)).toHaveValue(new RegExp(`/accounts/${account.id}/connect$`));
   await expect(dialog.getByRole('button', { name: 'Copy' })).toBeVisible();
   await page.waitForTimeout(400); // let the dialog finish opening before the picture
   await page.screenshot({ path: testInfo.outputPath('dhan-setup.png'), fullPage: true });
@@ -35,14 +35,14 @@ test('a Dhan account can be set up to sync from Dhan', async ({ browser }, testI
   // Nothing typed: each field says what it needs, and nothing leaves for Dhan.
   await dialog.getByRole('button', { name: 'Save and log in to Dhan' }).click();
   await expect(dialog.getByText(/client ID is the number on your Dhan profile/)).toBeVisible();
-  await expect(dialog.getByText('Paste the API key Dhan showed you.')).toBeVisible();
+  await expect(dialog.getByText('Paste the API key your broker showed you.')).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/accounts/${account.id}`));
 
-  const status = await api<{ state: string; canManage: boolean }>(page, 'connections/dhanStatus', { accountId: account.id });
+  const status = await api<{ state: string; canManage: boolean }>(page, 'connections/status', { accountId: account.id });
   expect(status).toMatchObject({ state: 'not_set_up', canManage: true });
 
   // A page Dhan sends back to without a login says so, with a way back.
-  await page.goto(`/accounts/${account.id}/dhan`);
+  await page.goto(`/accounts/${account.id}/connect`);
   await expect(page.getByText(/Dhan didn’t send a login back/)).toBeVisible();
   await expect(page.getByRole('link', { name: 'Go to the account' })).toBeVisible();
 });

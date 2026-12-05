@@ -1,12 +1,12 @@
-import type { DhanConnection, SyncResult } from "@connected-repo/zod-schemas/kosh/connections.zod";
+import type { Connection, SyncResult } from "@connected-repo/zod-schemas/kosh/connections.zod";
 
 /** What the card's tag says: syncing beats everything, then whether the login still holds. */
-export type DhanTag = "syncing" | "connected" | "needs_login" | null;
+export type ConnectionTag = "syncing" | "connected" | "needs_login" | null;
 
-export const dhanTag = (c: Pick<DhanConnection, "state" | "syncing">): DhanTag =>
+export const connectionTag = (c: Pick<Connection, "state" | "syncing">): ConnectionTag =>
 	c.syncing ? "syncing" : c.state === "connected" ? "connected" : c.state === "needs_login" ? "needs_login" : null;
 
-/** Dhan's rows for shares that came without a trade (bonus, split, IPO allotment, transfer in). */
+/** A broker's rows for shares that came without a trade (bonus, split, IPO allotment, transfer in). */
 export const SHARE_CREDIT = "SHARE_CREDIT";
 
 /** How many trades Kosh left out (futures and options, commodities…). */
@@ -23,7 +23,7 @@ export const creditCount = (result: Pick<SyncResult, "skipped"> | null): number 
 export const syncAdded = (result: SyncResult): number =>
 	(result.trades?.added ?? 0) + (result.ledger?.added ?? 0) + (result.holdings?.added ?? 0);
 
-/** Dhan's redirect carries `?tokenId=` — sometimes after a trailing slash, sometimes with other words. */
+/** The broker's redirect carries `?tokenId=` — sometimes after a trailing slash, sometimes with other words. */
 export const tokenIdFrom = (search: string): string | null => {
 	const params = new URLSearchParams(search);
 	const value = params.get("tokenId") ?? params.get("tokenid") ?? params.get("token_id");

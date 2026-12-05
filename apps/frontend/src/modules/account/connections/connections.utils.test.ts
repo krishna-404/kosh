@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { creditCount, dhanTag, skippedCount, syncAdded, tokenIdFrom } from "./connections.utils";
+import { connectionTag, creditCount, skippedCount, syncAdded, tokenIdFrom } from "./connections.utils";
 
 const part = (added: number) => ({ added, duplicates: 0, questions: 0, problem: null });
 
 describe("Dhan connection words", () => {
 	it("tags syncing first, then the login", () => {
-		expect(dhanTag({ state: "connected", syncing: true })).toBe("syncing");
-		expect(dhanTag({ state: "connected", syncing: false })).toBe("connected");
-		expect(dhanTag({ state: "needs_login", syncing: false })).toBe("needs_login");
-		expect(dhanTag({ state: "not_set_up", syncing: false })).toBeNull();
+		expect(connectionTag({ state: "connected", syncing: true })).toBe("syncing");
+		expect(connectionTag({ state: "connected", syncing: false })).toBe("connected");
+		expect(connectionTag({ state: "needs_login", syncing: false })).toBe("needs_login");
+		expect(connectionTag({ state: "not_set_up", syncing: false })).toBeNull();
 	});
 
 	it("counts what was left out and what was added", () => {

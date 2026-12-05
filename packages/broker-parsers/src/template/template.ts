@@ -1,9 +1,8 @@
 import type { CashFlowClassification } from "@connected-repo/zod-schemas/enums.zod";
 import { dec6, dec6ToString } from "../decimal6.js";
+import type { LedgerLine, LedgerMeta, TradebookMeta, TradeRow } from "../rows.js";
 import { findHeaderRow, isBlankRow, type Table } from "../table.js";
 import { isDecimalString, isValidDate, isValidIsin, type ParseResult, type RowError } from "../types.js";
-import type { ZerodhaLedgerLine, ZerodhaLedgerMeta } from "../zerodha/ledger.js";
-import type { ZerodhaTrade, ZerodhaTradebookMeta } from "../zerodha/tradebook.js";
 
 /**
  * Kosh's own layout: two plain tables anyone can fill in from any broker's
@@ -72,7 +71,7 @@ function fingerprint(text: string): string {
 
 const SIDES: Record<string, "buy" | "sell"> = { buy: "buy", b: "buy", bought: "buy", purchase: "buy", sell: "sell", s: "sell", sold: "sell", sale: "sell", redeem: "sell" };
 
-export function parseTemplateTrades(table: Table): ParseResult<ZerodhaTrade, ZerodhaTradebookMeta> {
+export function parseTemplateTrades(table: Table): ParseResult<TradeRow, TradebookMeta> {
 	const header = findHeaderRow(table, TEMPLATE_TRADES_HEADER);
 	if (!header)
 		return {
@@ -81,7 +80,7 @@ export function parseTemplateTrades(table: Table): ParseResult<ZerodhaTrade, Zer
 			meta: { tradeDateSpan: null, segments: [] },
 		};
 	const col = (name: string) => header.columns.get(name);
-	const rows: ZerodhaTrade[] = [];
+	const rows: TradeRow[] = [];
 	const errors: RowError[] = [];
 	const seen = new Map<string, number>();
 
@@ -182,13 +181,13 @@ const WHAT: Record<string, CashFlowClassification> = {
 	settlement: "trade_settlement",
 };
 
-export interface TemplateCashLine extends ZerodhaLedgerLine {
+export interface TemplateCashLine extends LedgerLine {
 	/** From the "what" column; null when it is blank or not one Kosh knows — the line is then asked about. */
 	what: CashFlowClassification | null;
 }
 
-export function parseTemplateCash(table: Table): ParseResult<TemplateCashLine, ZerodhaLedgerMeta> {
-	const empty: ZerodhaLedgerMeta = { openingBalance: null, closingBalance: null, postingDateSpan: null, voucherTypes: [] };
+export function parseTemplateCash(table: Table): ParseResult<TemplateCashLine, LedgerMeta> {
+	const empty: LedgerMeta = { openingBalance: null, closingBalance: null, postingDateSpan: null, voucherTypes: [] };
 	const header = findHeaderRow(table, TEMPLATE_CASH_HEADER);
 	if (!header)
 		return {

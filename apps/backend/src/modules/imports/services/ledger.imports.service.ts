@@ -1,0 +1,142 @@
+import { db } from "@backend/db/db";
+import { validateLedgerBalances } from "@connected-repo/broker-parsers/ledger-validator";
+import type {
+	LedgerLine,
+	LedgerMeta,
+} from "@connected-repo/broker-parsers/rows";
+import type { ParseResult } from "@connected-repo/broker-parsers/types";
+import type { CashFlowClassification } from "@connected-repo/zod-schemas/enums.zod";
+import { type Analysis, chunks, toEpoch } from "../lib/analysis.imports";
+import { signedFlowAmount, toMoney } from "../lib/decimal.imports";
+import { ledgerLineHash } from "../lib/hash.imports";
+
+// A cash ledger — from any source — analysed: its running balance replayed
+// to the paisa, lines already in counted out, each new line classified by
+// the source's own rules (or left as a question); and writing the new lines
+// as raw rows, a classification event each and the cash flows.
+
+/** What Kosh takes a ledger line to be, when it is sure — and the rule that said so. */
+export type Classify<TLine> = (line: TLine) => {
+	classification: CashFlowClassification | null;
+	rule: string;
+};
+
+export async function analyzeLedger<TLine extends LedgerLine>(
+	accountId: string,
+	parsed: ParseResult<TLine, LedgerMeta>,
+	classify: Classify<TLine>,
+): Promise<Analysis> {
+	const errors = parsed.errors.map((e) => ({ row: e.row, message: e.message }));
+	// The lines must reproduce the statement's own running balance, to the paisa.
+	const balance = validateLedgerBalances(parsed.rows, parsed.meta);
+	for (const e of balance.errors)
+		errors.push({ row: e.row, message: e.message });
+
+	// Lines already in, counted — two identical lines on one day are two lines.
+	const existing = await db.rawLedgerLines
+		.where({ accountId, isLive: true })
+		.select("postedDate", "narration", "debit", "credit");
+	const inAlready = new Map<string, number>();
+	for (const l of existing) {
+		const hash = ledgerLineHash({ accountId, ...l });
+		inAlready.set(hash, (inAlready.get(hash) ?? 0) + 1);
+	}
+
+	const entries = parsed.rows.map((line) => {
+		const hash = ledgerLineHash({
+			accountId,
+			postedDate: line.postingDate,
+			narration: line.particulars,
+			debit: line.debit,
+			credit: line.credit,
+		});
+		const left = inAlready.get(hash) ?? 0;
+		if (left > 0) inAlready.set(hash, left - 1);
+		return { line, duplicate: left > 0, ...classify(line) };
+	});
+	const fresh = entries.filter((e) => !e.duplicate);
+	const questions = fresh.filter((e) => e.classification === null).length;
+
+	return {
+		summary: {
+			total: parsed.rows.length + parsed.errors.length,
+			new: fresh.length,
+			duplicate: entries.length - fresh.length,
+			error: errors.length,
+			questions,
+		},
+		span: parsed.meta.postingDateSpan,
+		errors,
+		rows: entries.map((e) => ({
+			ref: String(e.line.row),
+			date: e.line.postingDate,
+			text: e.line.particulars,
+			amount: signedFlowAmount(e.line.debit, e.line.credit),
+			status: e.duplicate
+				? "duplicate"
+				: e.classification === null
+					? "question"
+					: "new",
+		})),
+		problem: null,
+		meta: {
+			openingBalance: parsed.meta.openingBalance
+				? toMoney(parsed.meta.openingBalance)
+				: null,
+			closingBalance: parsed.meta.closingBalance
+				? toMoney(parsed.meta.closingBalance)
+				: null,
+		},
+		write: async (batchId) => {
+			for (const group of chunks(fresh)) {
+				const raws = await db.rawLedgerLines
+					.createMany(
+						group.map((e) => ({
+							batchId,
+							accountId,
+							postedDate: e.line.postingDate,
+							valueDate: null,
+							narration: e.line.particulars,
+							debit: e.line.debit,
+							credit: e.line.credit,
+							runningBalance: e.line.netBalance,
+							brokerVoucherId: null,
+							rawRow: { ...e.line } as Record<string, unknown>,
+							lineNo: e.line.row,
+						})),
+					)
+					.select("id");
+				const sure = group
+					.map((e, i) => ({ e, rawId: raws[i]?.id as string }))
+					.filter(({ e }) => e.classification !== null);
+				if (sure.length === 0) continue;
+				const events = await db.events
+					.createMany(
+						sure.map(({ e, rawId }) => ({
+							accountId,
+							kind: "cash_flow_classified" as const,
+							payload: { batchId, rawLedgerLineId: rawId, rule: e.rule },
+							actor: "system" as const,
+							occurredAt: toEpoch(e.line.postingDate),
+						})),
+					)
+					.select("id");
+				await db.cashFlows.createMany(
+					sure.map(({ e, rawId }, i) => {
+						const amount = signedFlowAmount(e.line.debit, e.line.credit);
+						return {
+							accountId,
+							flowDate: e.line.postingDate,
+							amount,
+							currency: "INR",
+							classification: e.classification as CashFlowClassification,
+							sourceLedgerLineId: rawId,
+							classifiedEventId: events[i]?.id as string,
+							inrAmount: amount,
+						};
+					}),
+				);
+			}
+		},
+	};
+}
