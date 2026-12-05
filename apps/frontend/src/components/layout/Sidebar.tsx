@@ -4,9 +4,10 @@ import { IconMore } from "@connected-repo/ui-mui/kosh/icons";
 import { KoshWordmark } from "@connected-repo/ui-mui/kosh/KoshMark";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { NovuInbox } from "@frontend/components/notifications/NovuInbox";
-import { navSections } from "@frontend/configs/nav.config";
+import { sectionsFor } from "@frontend/configs/nav.config";
 import { useSessionInfo } from "@frontend/contexts/UserContext";
 import { HOME } from "@frontend/copy/nav.copy";
+import { useCanReview } from "@frontend/modules/superadmin/review.queries";
 import { useState } from "react";
 import { Link } from "react-router";
 import { NavLinkItem } from "./NavLinkItem";
@@ -19,6 +20,8 @@ const SIDEBAR_WIDTH = 252;
 export const Sidebar = () => {
 	const { user } = useSessionInfo();
 	const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+	// Kosh's reviewers also see their desk.
+	const canReview = useCanReview().data?.canReview === true;
 
 	return (
 		<Box
@@ -61,7 +64,7 @@ export const Sidebar = () => {
 				<NovuInbox />
 			</Box>
 
-			{navSections.map((section, index) => (
+			{sectionsFor(canReview).map((section, index) => (
 				<Box key={section.title} sx={{ display: "flex", flexDirection: "column", gap: "3px" }}>
 					<Typography
 						variant="eyebrow"

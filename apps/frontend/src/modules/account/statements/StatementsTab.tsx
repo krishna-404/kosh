@@ -12,7 +12,7 @@ import { ConnectionCard } from "@frontend/modules/account/connections/components
 import { useEffect, useRef } from "react";
 import { useSearchParams } from "react-router";
 import { AccountTodayCard } from "./components/AccountTodayCard";
-import { AppliedActionsCard } from "./components/AppliedActionsCard";
+import { CorporateActionsCard } from "./components/CorporateActionsCard";
 import { HistoryCard } from "./components/HistoryCard";
 import { QuestionsSection } from "./components/QuestionsSection";
 import { UploadArea, type UploadAreaHandle } from "./components/UploadArea";
@@ -38,8 +38,9 @@ interface StatementsTabProps {
  * - Upload → see what Kosh read → add it → undo. Nothing is saved before the
  *   person says so, and nothing is ever deleted: an undone upload stays in
  *   the list, marked as undone.
- * - How complete the history is, the splits and bonuses applied, and what
- *   the account is worth today.
+ * - How complete the history is, the splits, bonuses and mergers that
+ *   touched it (decided by Kosh's team, shown read-only), and what the
+ *   account is worth today.
  *
  * Someone who can only view sees all of it, without the buttons.
  * Opened with `?upload=1`, the upload area comes into view with the focus.
@@ -134,7 +135,7 @@ export const StatementsTab = ({ accountId, canEdit }: StatementsTabProps) => {
 		accountBroker && isConnectableBroker(accountBroker) ? (
 			<ConnectionCard accountId={accountId} broker={accountBroker} />
 		) : null;
-	const splits = <AppliedActionsCard accountId={accountId} canEdit={canEdit} actions={actions} />;
+	const splits = <CorporateActionsCard accountId={accountId} />;
 	const dialog = canEdit && (
 		<UploadPreviewDialog flow={flow} broker={broker} onChooseAnother={() => area.current?.open()} />
 	);

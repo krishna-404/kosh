@@ -13,6 +13,9 @@ export const NAV = {
 	shared: "Shared with me",
 	access: "Who can see what",
 	activity: "Activity",
+	/** Kosh's own team: shown only to its reviewers. */
+	sectionTeam: "Kosh’s team",
+	reviewActions: "Corporate actions",
 	profile: "Profile and settings",
 	signOut: "Sign out",
 } as const;
@@ -25,6 +28,11 @@ export const ROUTES = {
 	shared: "/shared",
 	access: "/access",
 	activity: "/activity",
+	/**
+	 * The review desk. Under `/superadmin/`, never `/superadmin` itself: nginx
+	 * sends that exact path to the backend's superadmin MCP, not to the app.
+	 */
+	reviewActions: "/superadmin/actions",
 	profile: "/profile",
 	notifications: "/profile/notifications",
 } as const;

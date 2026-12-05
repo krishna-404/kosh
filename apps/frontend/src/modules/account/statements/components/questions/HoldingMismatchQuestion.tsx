@@ -1,14 +1,14 @@
 import { Typography } from "@connected-repo/ui-mui/data-display/Typography";
 import { Button } from "@connected-repo/ui-mui/form/Button";
-import { TextField } from "@connected-repo/ui-mui/form/TextField";
 import { formatDate } from "@connected-repo/ui-mui/format/date";
 import { IconAlert } from "@connected-repo/ui-mui/kosh/icons";
 import { ConfirmDialog } from "@connected-repo/ui-mui/kosh/ResponsiveDialog";
+import { Tag } from "@connected-repo/ui-mui/kosh/Tag";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import type { Question } from "@connected-repo/zod-schemas/kosh/statements.zod";
 import { QUESTIONS } from "@frontend/copy/statements.copy";
 import { type ReactNode, useState } from "react";
-import { formatQuantity, isUsableDay, parseRatio, timesWords } from "../../statements.utils";
+import { formatQuantity, timesWords } from "../../statements.utils";
 import type { StatementActions } from "../../useStatementActions";
 import { Num, QuestionCard, type QuestionFlow } from "../QuestionCard";
 
@@ -35,28 +35,22 @@ const Side = ({ label, quantity }: { label: string; quantity: string }) => (
 
 /**
  * The broker's holdings statement says one quantity, Kosh's working another.
- * Both are shown. When one is a clean multiple of the other, the likely
- * cause is a split or bonus Kosh does not know of — it can be recorded here,
- * with its ratio and day. Otherwise the person can tell Kosh to stop asking.
+ * Both are shown. Splits, bonuses and mergers are Kosh's team's to decide,
+ * for everyone who held the share: when one on this share is being checked,
+ * the person is told so and asked nothing. Otherwise they can say they know,
+ * and Kosh stops asking about this statement.
  */
-export const HoldingMismatchQuestion = ({ question, answerable, actions, flow, eyebrow, note }: HoldingMismatchQuestionProps) => {
-	// A split or bonus can only be recorded for a share Kosh has trades for.
-	const recordable = question.likelyFactor !== null && question.instrumentId !== null;
-	const [ratio, setRatio] = useState(question.likelyFactor === null ? "" : String(question.likelyFactor));
-	const [exDate, setExDate] = useState("");
-	const [missing, setMissing] = useState<{ ratio: boolean; date: boolean }>({ ratio: false, date: false });
+export const HoldingMismatchQuestion = ({
+	question,
+	answerable,
+	actions,
+	flow,
+	eyebrow,
+	note,
+}: HoldingMismatchQuestionProps) => {
 	const [confirming, setConfirming] = useState(false);
 	const [busy, setBusy] = useState(false);
 
-	const record = async () => {
-		const oneBecomes = parseRatio(ratio);
-		const dated = isUsableDay(exDate, question.asOf);
-		if (oneBecomes === null || !dated || question.instrumentId === null)
-			return setMissing({ ratio: oneBecomes === null, date: !dated });
-		setBusy(true);
-		await actions.recordSplit(question, { instrumentId: question.instrumentId, exDate, oneBecomes });
-		setBusy(false);
-	};
 	const dismiss = async () => {
 		setBusy(true);
 		await actions.dismissMismatch(question);
@@ -64,25 +58,31 @@ export const HoldingMismatchQuestion = ({ question, answerable, actions, flow, e
 		setConfirming(false);
 	};
 
+	const why = question.beingChecked
+		? QUESTIONS.mismatch.checking(question.symbol)
+		: question.likelyFactor !== null
+			? QUESTIONS.mismatch.likely(timesWords(question.likelyFactor))
+			: question.instrumentId === null
+				? `${QUESTIONS.mismatch.noTrades} ${QUESTIONS.mismatch.unknown}`
+				: QUESTIONS.mismatch.unknown;
+
 	return (
 		<QuestionCard
 			mark="≠"
 			title={QUESTIONS.mismatch.title(question.symbol)}
+			tag={
+				question.beingChecked ? (
+					<Tag tone="pending">{QUESTIONS.mismatch.checkingTag}</Tag>
+				) : undefined
+			}
 			eyebrow={eyebrow}
 			flow={flow}
 			note={note}
 			actions={
-				answerable ? (
-					<>
-						<Button variant={recordable ? "text" : "outlined"} onClick={() => setConfirming(true)} disabled={busy}>
-							{QUESTIONS.mismatch.dismiss}
-						</Button>
-						{recordable && (
-							<Button variant="contained" onClick={() => void record()} disabled={busy}>
-								{QUESTIONS.mismatch.record}
-							</Button>
-						)}
-					</>
+				answerable && !question.beingChecked ? (
+					<Button variant="outlined" onClick={() => setConfirming(true)} disabled={busy}>
+						{QUESTIONS.mismatch.dismiss}
+					</Button>
 				) : undefined
 			}
 		>
@@ -94,46 +94,13 @@ export const HoldingMismatchQuestion = ({ question, answerable, actions, flow, e
 					borderRadius: "12px",
 				})}
 			>
-				<Side label={QUESTIONS.mismatch.statementSays(formatDate(question.asOf))} quantity={question.reported} />
+				<Side
+					label={QUESTIONS.mismatch.statementSays(formatDate(question.asOf))}
+					quantity={question.reported}
+				/>
 				<Side label={QUESTIONS.mismatch.koshSays} quantity={question.expected} />
 			</Box>
-			<Typography variant="body2">
-				{question.likelyFactor !== null
-					? QUESTIONS.mismatch.likely(timesWords(question.likelyFactor))
-					: question.instrumentId === null
-						? `${QUESTIONS.mismatch.noTrades} ${QUESTIONS.mismatch.unknown}`
-						: QUESTIONS.mismatch.unknown}
-			</Typography>
-			{answerable && recordable && (
-				<Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5 }}>
-					<TextField
-						label={QUESTIONS.mismatch.ratioLabel}
-						value={ratio}
-						onChange={(event) => {
-							setRatio(event.target.value);
-							setMissing((was) => ({ ...was, ratio: false }));
-						}}
-						error={missing.ratio}
-						helperText={missing.ratio ? QUESTIONS.action.ratioInvalid : QUESTIONS.action.ratioHelper}
-						autoComplete="off"
-						slotProps={{ htmlInput: { inputMode: "decimal" } }}
-						sx={{ flex: "1 1 200px", maxWidth: 320 }}
-					/>
-					<TextField
-						label={QUESTIONS.mismatch.dateLabel}
-						type="date"
-						value={exDate}
-						onChange={(event) => {
-							setExDate(event.target.value);
-							setMissing((was) => ({ ...was, date: false }));
-						}}
-						error={missing.date}
-						helperText={missing.date ? QUESTIONS.mismatch.dateMissing(formatDate(question.asOf)) : QUESTIONS.mismatch.dateHelper}
-						slotProps={{ htmlInput: { max: question.asOf } }}
-						sx={{ flex: "1 1 200px", maxWidth: 320 }}
-					/>
-				</Box>
-			)}
+			<Typography variant="body2">{why}</Typography>
 			<ConfirmDialog
 				open={confirming}
 				icon={<IconAlert />}

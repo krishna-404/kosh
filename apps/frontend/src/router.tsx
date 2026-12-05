@@ -124,6 +124,11 @@ const routerObjectWithNavbar: ReactRouterWithNavbar[] = [
 						ROUTES.notifications,
 						() => import("@frontend/modules/profile/pages/NotificationPreferences.page"),
 					),
+					// Kosh's reviewers only (the page and the server both refuse anyone else).
+					page(
+						ROUTES.reviewActions,
+						() => import("@frontend/modules/superadmin/pages/CorporateActionsReview.page"),
+					),
 					...devPages,
 				],
 			},

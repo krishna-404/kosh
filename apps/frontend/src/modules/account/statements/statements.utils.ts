@@ -2,7 +2,6 @@ import { formatDate, formatDay, formatMonth, formatWhen } from "@connected-repo/
 import { formatMoney, groupIndian } from "@connected-repo/ui-mui/format/money";
 import type { Broker } from "@connected-repo/zod-schemas/enums.zod";
 import {
-	type AppliedAction,
 	type History,
 	LINE_ANSWERS,
 	type LineAnswer,
@@ -12,7 +11,7 @@ import {
 	type Upload,
 } from "@connected-repo/zod-schemas/kosh/statements.zod";
 import { BROKER_LABEL } from "@frontend/copy/levels.copy";
-import { HISTORY, QUESTIONS, SPLITS, UPLOAD, UPLOADS } from "@frontend/copy/statements.copy";
+import { HISTORY, QUESTIONS, UPLOAD, UPLOADS } from "@frontend/copy/statements.copy";
 
 /**
  * The thinking behind the "Statements and questions" tab that needs no
@@ -107,20 +106,6 @@ export const formatQuantity = (quantity: string | number): string => {
 	return n < 0 ? `−${body}` : body;
 };
 
-/** What a holding becomes when one share becomes `oneBecomes`. */
-export const quantityAfter = (before: string | number, oneBecomes: number): string =>
-	formatQuantity(Number(before) * oneBecomes);
-
-/** "51 became 102" — what a split or bonus did to a holding. */
-export const quantityChange = (before: string | number, after: string | number): string =>
-	SPLITS.became(formatQuantity(before), formatQuantity(after));
-
-/** A ratio typed by a person: a number above zero the server will take, or null. */
-export const parseRatio = (text: string): number | null => {
-	const n = Number(text.trim());
-	return text.trim() !== "" && Number.isFinite(n) && n > 0 && n <= 10_000 ? n : null;
-};
-
 /** "Bonus 1:1" → "1:1", for the tile beside the question. */
 export const ratioMark = (announcement: string): string | null =>
 	announcement.match(/\b(\d{1,3}\s*:\s*\d{1,3})\b/)?.[1]?.replace(/\s+/g, "") ?? null;
@@ -178,8 +163,6 @@ export const questionTitle = (question: Question): string => {
 			return QUESTIONS.isin.title;
 		case "transfer":
 			return QUESTIONS.transfer.title;
-		case "corporate_action":
-			return QUESTIONS.action.title(question.actionType);
 		case "holding_mismatch":
 			return QUESTIONS.mismatch.title(question.symbol);
 	}
@@ -389,18 +372,3 @@ export const historyChecklist = (history: History): HistoryItem[] => {
 /** Whether anything at all is in: a history with nothing has no verdict yet. */
 export const historyIsEmpty = (history: History): boolean =>
 	history.ledger === null && history.trades === null && history.holdings === null;
-
-// ─── Splits and bonuses ─────────────────────────────────────────────────
-
-/** "28 Oct 2024 · 51 became 102", or that it was left out of this account. */
-export const actionLine = (action: AppliedAction): string =>
-	action.state === "declined"
-		? SPLITS.declinedLine(formatDate(action.exDate))
-		: SPLITS.line(formatDate(action.exDate), quantityChange(action.quantityBefore, action.quantityAfter));
-
-/** Who stands behind it: Kosh from the exchange, or a person. */
-export const actionBy = (action: AppliedAction): string => {
-	if (action.state === "declined") return SPLITS.declinedBy(action.byName);
-	if (action.source === "person") return SPLITS.recordedBy(action.byName);
-	return action.by === "kosh" ? SPLITS.byKosh : SPLITS.byPerson(action.byName);
-};

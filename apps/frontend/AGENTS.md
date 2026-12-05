@@ -17,6 +17,10 @@ Better Auth, Sentry.
   limited to accounts the signed-in person can see, each with their level
   (`view` / `edit` / `owner`). The client sends no team or tenant id; it only
   hides actions the level does not allow.
+- **Corporate actions are decided centrally**: account screens only show them
+  (`corporateActions.forAccount`) and offer no apply/record/undo. Kosh's
+  reviewers decide on the desk at `/superadmin/actions` — see
+  `src/modules/superadmin/AGENTS.md`.
 - **PWA shell**: the service worker (see `src/sw/AGENTS.md`) exists for install,
   updates and push notifications only.
 - **Device, install and updates** (ported from MyPropInfo, ADR-019):

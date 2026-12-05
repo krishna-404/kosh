@@ -13,7 +13,6 @@ import { useQuestions } from "../statements.queries";
 import { orderQuestions } from "../statements.utils";
 import type { StatementActions } from "../useStatementActions";
 import type { QuestionFlow } from "./QuestionCard";
-import { CorporateActionQuestion } from "./questions/CorporateActionQuestion";
 import { HoldingMismatchQuestion } from "./questions/HoldingMismatchQuestion";
 import { LedgerLineQuestion } from "./questions/LedgerLineQuestion";
 import { MissingIsinQuestion } from "./questions/MissingIsinQuestion";
@@ -85,7 +84,9 @@ export const QuestionsSection = ({ accountId, canEdit, phone, hasUploads, action
 	const skip = (id: string) => setSkipped((was) => [...was.filter((other) => other !== id), id]);
 
 	const card = (question: Question, position: number): ReactNode => {
-		const answerable = canEdit && question.canAnswer;
+		// A share Kosh's team is checking an action on has nothing to answer yet: its card says so.
+		const told = question.kind === "holding_mismatch" && question.beingChecked;
+		const answerable = canEdit && question.canAnswer && !told;
 		const flow: QuestionFlow = { stepping, onSkip: total > 1 ? () => skip(question.id) : undefined };
 		const eyebrow = stepping ? (
 			<Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1 }}>
@@ -98,7 +99,12 @@ export const QuestionsSection = ({ accountId, canEdit, phone, hasUploads, action
 			<Tag sx={{ alignSelf: "flex-start" }}>{QUESTIONS.skipped}</Tag>
 		) : undefined;
 		// Said once in the banner for someone who can only look; said on the card when it is this question alone.
-		const note = answerable || !canEdit ? undefined : question.kind === "transfer" ? QUESTIONS.cannotAnswerBoth : QUESTIONS.cannotAnswer;
+		const note =
+			answerable || told || !canEdit
+				? undefined
+				: question.kind === "transfer"
+					? QUESTIONS.cannotAnswerBoth
+					: QUESTIONS.cannotAnswer;
 		const common = { answerable, actions, flow, eyebrow, note };
 
 		switch (question.kind) {
@@ -116,8 +122,6 @@ export const QuestionsSection = ({ accountId, canEdit, phone, hasUploads, action
 				return <MissingIsinQuestion question={question} {...common} />;
 			case "transfer":
 				return <TransferQuestion question={question} {...common} />;
-			case "corporate_action":
-				return <CorporateActionQuestion question={question} {...common} />;
 			case "holding_mismatch":
 				return <HoldingMismatchQuestion question={question} {...common} />;
 		}

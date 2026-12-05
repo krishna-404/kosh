@@ -11,7 +11,8 @@ import type {
  * square-bracket blanks on the board are the function arguments here.
  *
  * Amounts, dates and quantities arrive already formatted (see
- * `statements.utils.ts`), so this file is words only.
+ * `statements.utils.ts`), so this file is words only. Splits, bonuses and
+ * mergers have their own words, in `corporate_actions.copy.ts`.
  */
 
 const plural = (n: number, one: string, many: string): string => (n === 1 ? one : many);
@@ -139,64 +140,25 @@ export const QUESTIONS = {
 		apart: "Kept apart — they count as money taken out and money put in",
 	},
 
-	action: {
-		title: (actionType: string): string =>
-			actionType === "bonus"
-				? "Apply a bonus issue?"
-				: actionType === "split"
-					? "Apply a share split?"
-					: "Apply this change to the shares?",
-		/** "bonus" / "split" / "change" — for buttons and snackbars. */
-		noun: (actionType: string): string =>
-			actionType === "bonus" ? "bonus" : actionType === "split" ? "split" : "change",
-		announced: (symbol: string, announcement: string, date: string): string =>
-			`${symbol}: the exchange announced “${announcement}”, from ${date}.`,
-		/** One that was undone may have been recorded by a person, not announced: say only what it says. */
-		stated: (symbol: string, announcement: string, date: string): string =>
-			`${symbol}: “${announcement}”, from ${date}.`,
-		heldNow: (before: string, after: string): string =>
-			`This account held ${before}, so it now holds ${after}.`,
-		heldWould: (before: string, after: string): string =>
-			`This account held ${before}, so it would hold ${after}.`,
-		held: (before: string): string => `This account held ${before} on that day.`,
-		why: {
-			unclear: "Kosh couldn’t read the announcement with certainty, so it is asking instead of applying it.",
-			undone: "This was applied to the account and then undone, so Kosh is asking again.",
-		},
-		ratioLabel: "One share became",
-		ratioHelper: "2 for a 1:1 bonus · 5 for a split from ₹10 to ₹2 a share",
-		ratioMissing: "Kosh couldn’t read the ratio from the announcement. How many shares did one share become?",
-		ratioInvalid: "Give a number above zero, like 2 or 1.5.",
-		apply: (actionType: string): string =>
-			actionType === "bonus" ? "Apply bonus" : actionType === "split" ? "Apply split" : "Apply",
-		decline: "Not for this account",
-		applied: (actionType: string, symbol: string, before: string, after: string): string =>
-			`${actionType === "bonus" ? "Bonus" : actionType === "split" ? "Split" : "Change"} applied — ${symbol} went from ${before} to ${after}`,
-		appliedPlain: (symbol: string): string => `Applied to ${symbol}`,
-		declined: (symbol: string): string => `${symbol} left as it is for this account`,
-	},
-
 	mismatch: {
 		title: (symbol: string): string => `The holdings statement and Kosh disagree on ${symbol}`,
 		statementSays: (date: string): string => `Statement for ${date}`,
 		koshSays: "Kosh, from the trades",
 		noTrades: "Kosh has no trades for it, so it counts none.",
 		likely: (times: string): string =>
-			`The statement shows exactly ${times} what Kosh works out. The usual reason is a split or bonus that Kosh doesn’t know of.`,
+			`The statement shows exactly ${times} what Kosh works out — usually a split or bonus. Kosh’s team checks those for every share, from the exchange; once one is confirmed, this settles by itself.`,
 		unknown:
 			"A trade may be missing from the tradebooks uploaded so far, or shares came in or went out another way — a transfer, an IPO, a gift. Uploading the missing tradebook settles it.",
-		ratioLabel: "One share became",
-		dateLabel: "From which day",
-		dateHelper: "The ex-date: the first day the shares traded at the new count.",
-		dateMissing: (latest: string): string => `Give the day it took effect — ${latest} or earlier.`,
-		record: "Record a split or bonus",
-		dismiss: "Stop asking about this",
+		/** Kosh's team has a split, bonus or merger on this share under review: nothing to answer. */
+		checkingTag: "Being checked",
+		checking: (symbol: string): string =>
+			`Kosh’s team is checking a split, bonus or merger on ${symbol}. Once it’s decided, this may settle by itself — there’s nothing for you to do.`,
+		dismiss: "I know — stop asking",
 		confirmTitle: (symbol: string): string => `Stop asking about ${symbol}?`,
 		confirmBody: (symbol: string, expected: string, date: string): string =>
 			`Kosh keeps its own figure of ${expected} and won’t ask about ${symbol} again for the ${date} statement. This one can’t be undone here — a newer holdings statement is checked afresh.`,
 		confirm: "Stop asking",
 		keep: "Keep the question",
-		recorded: (symbol: string): string => `Split or bonus recorded for ${symbol}`,
 		dismissed: (symbol: string): string => `Kosh won’t ask about ${symbol} for this statement again`,
 	},
 } as const;
@@ -388,32 +350,6 @@ export const HISTORY = {
 	holdingsNote: "Kosh checks its own working against it, and asks when the two differ.",
 	noHoldings: "No holdings statement",
 	noHoldingsNote: "Not needed for returns. Upload one and Kosh checks its working against the broker’s.",
-} as const;
-
-export const SPLITS = {
-	title: "Splits and bonuses applied",
-	subtitle: "Each one changed how many shares this account holds from its day on.",
-	became: (before: string, after: string): string => `${before} became ${after}`,
-	line: (date: string, change: string): string => `${date} · ${change}`,
-	declinedLine: (date: string): string => `${date} · not applied to this account`,
-	byKosh: "Applied by Kosh from the exchange’s announcement",
-	byPerson: (name: string | null): string => (name ? `Applied by ${name}` : "Applied by someone who can edit"),
-	recordedBy: (name: string | null): string => (name ? `Recorded by ${name}` : "Recorded by someone who can edit"),
-	declinedBy: (name: string | null): string =>
-		name ? `${name} said it isn’t for this account` : "Marked as not for this account",
-	undo: "Undo",
-	undoLabel: (symbol: string): string => `Undo ${symbol}`,
-	confirmTitle: (symbol: string, noun: string): string => `Undo the ${symbol} ${noun}?`,
-	confirmBody: (before: string, date: string): string =>
-		`This account goes back to ${before} from ${date}, and returns are worked out again. Kosh then asks about it again, above.`,
-	confirmDeclinedTitle: (symbol: string, noun: string): string => `Ask about the ${symbol} ${noun} again?`,
-	confirmDeclinedBody: "It was marked as not for this account. Kosh will ask about it again, above.",
-	confirm: "Undo it",
-	confirmDeclined: "Ask again",
-	keep: "Keep",
-	undone: (symbol: string, noun: string): string => `${symbol} ${noun} undone — it’s a question again`,
-	undoFailed: "Couldn’t undo that. Nothing was changed.",
-	loadFailed: "Couldn’t load the splits and bonuses.",
 } as const;
 
 export const TODAY = {

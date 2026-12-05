@@ -13,9 +13,10 @@ import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { Divider } from "@connected-repo/ui-mui/layout/Divider";
 import { Menu } from "@connected-repo/ui-mui/navigation/Menu";
 import { type ThemeMode, useThemeMode } from "@connected-repo/ui-mui/theme/ThemeProvider";
-import { menuItems } from "@frontend/configs/nav.config";
+import { menuItemsFor } from "@frontend/configs/nav.config";
 import { useSessionInfo } from "@frontend/contexts/UserContext";
 import { NAV, ROUTES } from "@frontend/copy/nav.copy";
+import { useCanReview } from "@frontend/modules/superadmin/review.queries";
 import { signout } from "@frontend/utils/signout.utils";
 import { useNavigate } from "react-router";
 
@@ -43,6 +44,7 @@ export const UserMenu = ({
 	const navigate = useNavigate();
 	const { user } = useSessionInfo();
 	const { mode, setThemeMode } = useThemeMode();
+	const canReview = useCanReview().data?.canReview === true;
 
 	const go = (path: string) => {
 		onClose();
@@ -86,7 +88,7 @@ export const UserMenu = ({
 			</Box>
 			<Divider sx={{ my: 0.5 }} />
 			{withDestinations &&
-				menuItems.map((item) => (
+				menuItemsFor(canReview).map((item) => (
 					<MenuItem key={item.path} onClick={() => go(item.path)}>
 						{item.icon}
 						{item.label}

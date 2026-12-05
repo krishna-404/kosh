@@ -1,6 +1,5 @@
 import { formatDate, formatDay } from "@connected-repo/ui-mui/format/date";
 import {
-	type AppliedAction,
 	type History,
 	LINE_ANSWERS,
 	type Question,
@@ -13,14 +12,11 @@ import {
 	LINE_ANSWER_EFFECT,
 	LINE_ANSWER_LABEL,
 	QUESTIONS,
-	SPLITS,
 	UPLOAD,
 	UPLOADS,
 } from "@frontend/copy/statements.copy";
 import { describe, expect, it } from "vitest";
 import {
-	actionBy,
-	actionLine,
 	answersFor,
 	brokerLabelOf,
 	bytesToBase64,
@@ -38,12 +34,9 @@ import {
 	listWords,
 	MAX_FILE_BYTES,
 	orderQuestions,
-	parseRatio,
 	previewFacts,
 	previewHeadline,
 	problemWords,
-	quantityAfter,
-	quantityChange,
 	questionTitle,
 	ratioMark,
 	spanWords,
@@ -94,20 +87,6 @@ const QUESTION: { [K in Question["kind"]]: Extract<Question, { kind: K }> } = {
 		out: { flowId: "1", account: { id: "a2", label: "Sunita · Zerodha" }, date: "2024-01-05", amount: "-200000.00" },
 		in: { flowId: "2", account, date: "2024-01-08", amount: "200000.00" },
 	},
-	corporate_action: {
-		kind: "corporate_action",
-		id: "action:1:a1",
-		account,
-		canAnswer: true,
-		actionId: "1",
-		symbol: "SAHYADRI",
-		actionType: "bonus",
-		announcement: "Bonus 1:1",
-		exDate: "2026-10-30",
-		quantityBefore: "600",
-		quantityAfter: "1200",
-		why: "unclear",
-	},
 	holding_mismatch: {
 		kind: "holding_mismatch",
 		id: "mismatch:a1:KONKAN:2026-03-31",
@@ -119,6 +98,7 @@ const QUESTION: { [K in Question["kind"]]: Extract<Question, { kind: K }> } = {
 		expected: "120",
 		reported: "240",
 		likelyFactor: 2,
+		beingChecked: false,
 	},
 };
 
@@ -204,21 +184,6 @@ describe("amounts, quantities and dates", () => {
 		expect(formatQuantity("125000")).toBe("1,25,000");
 	});
 
-	it("says what a split or bonus did to a holding", () => {
-		expect(quantityChange("600", "1200")).toBe("600 became 1,200");
-		expect(quantityAfter("600", 2)).toBe("1,200");
-		expect(quantityAfter("75", 1.5)).toBe("112.5");
-		expect(QUESTIONS.action.heldNow(formatQuantity("600"), formatQuantity("1200"))).toBe(
-			"This account held 600, so it now holds 1,200.",
-		);
-	});
-
-	it("takes only a ratio the server would", () => {
-		expect(parseRatio("2")).toBe(2);
-		expect(parseRatio(" 1.5 ")).toBe(1.5);
-		for (const bad of ["", " ", "0", "-2", "abc", "1:1", "10001"]) expect(parseRatio(bad)).toBeNull();
-	});
-
 	it("reads the ratio out of the exchange's words", () => {
 		expect(ratioMark("Bonus 1:1")).toBe("1:1");
 		expect(ratioMark("Bonus issue 3 : 2")).toBe("3:2");
@@ -298,21 +263,14 @@ describe("the words for each kind of question", () => {
 		expect(questionTitle(QUESTION.opening_balance)).toBe("Where did the opening balance come from?");
 		expect(questionTitle(QUESTION.missing_isin)).toBe("Which share is this?");
 		expect(questionTitle(QUESTION.transfer)).toBe("Is this the same money?");
-		expect(questionTitle(QUESTION.corporate_action)).toBe("Apply a bonus issue?");
 		expect(questionTitle(QUESTION.holding_mismatch)).toBe("The holdings statement and Kosh disagree on KONKAN");
 	});
 
-	it("names a split, a bonus and anything else", () => {
-		const split = { ...QUESTION.corporate_action, actionType: "split" };
-		const other = { ...QUESTION.corporate_action, actionType: "other" };
-		expect(questionTitle(split)).toBe("Apply a share split?");
-		expect(questionTitle(other)).toBe("Apply this change to the shares?");
-		expect(QUESTIONS.action.apply("bonus")).toBe("Apply bonus");
-		expect(QUESTIONS.action.apply("split")).toBe("Apply split");
-		expect(QUESTIONS.action.apply("other")).toBe("Apply");
-		expect(QUESTIONS.action.applied("bonus", "SAHYADRI", "600", "1,200")).toBe(
-			"Bonus applied — SAHYADRI went from 600 to 1,200",
-		);
+	it("tells, rather than asks, when Kosh's team is checking an action on the share", () => {
+		const { symbol } = QUESTION.holding_mismatch;
+		expect(QUESTIONS.mismatch.checking(symbol)).toContain(`checking a split, bonus or merger on ${symbol}`);
+		expect(QUESTIONS.mismatch.checking(symbol)).toContain("nothing for you to do");
+		expect(QUESTIONS.mismatch.likely(timesWords(2))).toContain("exactly twice what Kosh works out");
 	});
 
 	it("describes a trade listed without an ISIN, and checks the ISIN typed for it", () => {
@@ -594,42 +552,5 @@ describe("how complete the history is", () => {
 			state: "ok",
 			title: "Holdings statement for 31 Mar 2026 · 23 lines",
 		});
-	});
-});
-
-describe("splits and bonuses applied", () => {
-	const applied: AppliedAction = {
-		applicationId: "ap1",
-		actionId: "ca1",
-		symbol: "RELIANCE",
-		actionType: "bonus",
-		announcement: "Bonus 1:1",
-		exDate: "2024-10-28",
-		state: "applied",
-		quantityBefore: "51",
-		quantityAfter: "102",
-		by: "kosh",
-		byName: null,
-		source: "exchange",
-		canUndo: true,
-	};
-
-	it("says the day and what it did to the quantity", () => {
-		expect(actionLine(applied)).toBe("28 Oct 2024 · 51 became 102");
-		expect(actionLine({ ...applied, state: "declined" })).toBe("28 Oct 2024 · not applied to this account");
-	});
-
-	it("says who stands behind it", () => {
-		expect(actionBy(applied)).toBe(SPLITS.byKosh);
-		expect(actionBy({ ...applied, by: "person", byName: "Ramesh Iyer" })).toBe("Applied by Ramesh Iyer");
-		expect(actionBy({ ...applied, by: "person", byName: "Ramesh Iyer", source: "person" })).toBe("Recorded by Ramesh Iyer");
-		expect(actionBy({ ...applied, state: "declined", by: "person", byName: "Anil Mehta" })).toBe(
-			"Anil Mehta said it isn’t for this account",
-		);
-	});
-
-	it("says what undoing puts back", () => {
-		expect(SPLITS.confirmTitle("RELIANCE", "bonus")).toBe("Undo the RELIANCE bonus?");
-		expect(SPLITS.confirmBody("51", "28 Oct 2024")).toContain("This account goes back to 51 from 28 Oct 2024");
 	});
 });

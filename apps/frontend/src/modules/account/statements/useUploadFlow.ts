@@ -2,10 +2,10 @@ import { useSnack } from "@connected-repo/ui-mui/kosh/SnackProvider";
 import type { StatementPreview } from "@connected-repo/zod-schemas/kosh/statements.zod";
 import { UPLOAD } from "@frontend/copy/statements.copy";
 import { errorWords } from "@frontend/modules/access/people.utils";
-import { useRefreshMoney } from "@frontend/modules/money/money.queries";
 import { orpc } from "@frontend/utils/orpc.tanstack.client";
 import { useMutation } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
+import { useRefreshStatements } from "./statements.queries";
 import { fileProblem, fileToBase64, isUsableDay } from "./statements.utils";
 import type { StatementActions } from "./useStatementActions";
 
@@ -52,7 +52,7 @@ export const useUploadFlow = (
 	onAdded?: (questions: number) => void,
 ): UploadFlow => {
 	const snack = useSnack();
-	const refresh = useRefreshMoney();
+	const refresh = useRefreshStatements();
 	const preview = useMutation(orpc.imports.preview.mutationOptions());
 	const applyStatement = useMutation(orpc.imports.apply.mutationOptions());
 

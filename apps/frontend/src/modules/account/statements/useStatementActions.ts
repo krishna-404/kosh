@@ -1,12 +1,12 @@
 import { formatDate } from "@connected-repo/ui-mui/format/date";
 import { type Snack, useSnack } from "@connected-repo/ui-mui/kosh/SnackProvider";
-import type { AppliedAction, LineAnswer, Question } from "@connected-repo/zod-schemas/kosh/statements.zod";
-import { QUESTIONS, SPLITS, UPLOADS } from "@frontend/copy/statements.copy";
+import type { LineAnswer, Question } from "@connected-repo/zod-schemas/kosh/statements.zod";
+import { QUESTIONS, UPLOADS } from "@frontend/copy/statements.copy";
 import { errorWords } from "@frontend/modules/access/people.utils";
-import { useRefreshMoney } from "@frontend/modules/money/money.queries";
 import { orpc } from "@frontend/utils/orpc.tanstack.client";
 import { useMutation } from "@tanstack/react-query";
-import { formatQuantity, ledgerMoney } from "./statements.utils";
+import { useRefreshStatements } from "./statements.queries";
+import { ledgerMoney } from "./statements.utils";
 
 type Of<K extends Question["kind"]> = Extract<Question, { kind: K }>;
 
@@ -27,14 +27,7 @@ export interface StatementActions {
 	explainOpening: (question: Of<"opening_balance">) => Promise<boolean>;
 	giveIsin: (question: Of<"missing_isin">, isin: string) => Promise<boolean>;
 	answerTransfer: (question: Of<"transfer">, same: boolean) => Promise<boolean>;
-	applyAction: (question: Of<"corporate_action">, oneBecomes?: number) => Promise<boolean>;
-	declineAction: (question: Of<"corporate_action">) => Promise<boolean>;
-	recordSplit: (
-		question: Of<"holding_mismatch">,
-		input: { instrumentId: string; exDate: string; oneBecomes: number },
-	) => Promise<boolean>;
 	dismissMismatch: (question: Of<"holding_mismatch">) => Promise<boolean>;
-	undoApplied: (action: AppliedAction) => Promise<boolean>;
 	undoUpload: (upload: UploadRef) => Promise<boolean>;
 }
 
@@ -45,7 +38,7 @@ export interface StatementActions {
  */
 export const useStatementActions = (): StatementActions => {
 	const snack = useSnack();
-	const refresh = useRefreshMoney();
+	const refresh = useRefreshStatements();
 
 	const answerLedgerLine = useMutation(orpc.questions.answerLedgerLine.mutationOptions());
 	const changeLedgerLine = useMutation(orpc.questions.changeLedgerLine.mutationOptions());
@@ -53,10 +46,6 @@ export const useStatementActions = (): StatementActions => {
 	const giveIsin = useMutation(orpc.questions.giveIsin.mutationOptions());
 	const transfer = useMutation(orpc.questions.transfer.mutationOptions());
 	const undoTransfer = useMutation(orpc.questions.undoTransfer.mutationOptions());
-	const applyCorporateAction = useMutation(orpc.questions.applyCorporateAction.mutationOptions());
-	const declineCorporateAction = useMutation(orpc.questions.declineCorporateAction.mutationOptions());
-	const recordCorporateAction = useMutation(orpc.questions.recordCorporateAction.mutationOptions());
-	const undoCorporateAction = useMutation(orpc.questions.undoCorporateAction.mutationOptions());
 	const dismissHoldingMismatch = useMutation(orpc.questions.dismissHoldingMismatch.mutationOptions());
 	const undoImport = useMutation(orpc.imports.undo.mutationOptions());
 
@@ -127,57 +116,6 @@ export const useStatementActions = (): StatementActions => {
 				QUESTIONS.answerFailed,
 			),
 
-		applyAction: (question, oneBecomes) =>
-			run(
-				() =>
-					applyCorporateAction.mutateAsync({
-						accountId: question.account.id,
-						actionId: question.actionId,
-						...(oneBecomes === undefined ? {} : { oneBecomes }),
-					}),
-				({ applicationId }) => {
-					const after =
-						question.quantityAfter ??
-						(oneBecomes === undefined ? null : String(Number(question.quantityBefore) * oneBecomes));
-					return undoable(
-						after === null
-							? QUESTIONS.action.appliedPlain(question.symbol)
-							: QUESTIONS.action.applied(
-									question.actionType,
-									question.symbol,
-									formatQuantity(question.quantityBefore),
-									formatQuantity(after),
-								),
-						() => undoCorporateAction.mutateAsync({ applicationId }),
-					);
-				},
-				QUESTIONS.answerFailed,
-			),
-
-		declineAction: (question) =>
-			run(
-				() =>
-					declineCorporateAction.mutateAsync({
-						accountId: question.account.id,
-						actionId: question.actionId,
-					}),
-				({ applicationId }) =>
-					undoable(QUESTIONS.action.declined(question.symbol), () =>
-						undoCorporateAction.mutateAsync({ applicationId }),
-					),
-				QUESTIONS.answerFailed,
-			),
-
-		recordSplit: (question, input) =>
-			run(
-				() => recordCorporateAction.mutateAsync({ accountId: question.account.id, ...input }),
-				({ applicationId }) =>
-					undoable(QUESTIONS.mismatch.recorded(question.symbol), () =>
-						undoCorporateAction.mutateAsync({ applicationId }),
-					),
-				QUESTIONS.answerFailed,
-			),
-
 		// Nor can a dismissal be taken back — the card asks before doing it.
 		dismissMismatch: (question) =>
 			run(
@@ -189,13 +127,6 @@ export const useStatementActions = (): StatementActions => {
 					}),
 				() => QUESTIONS.mismatch.dismissed(question.symbol),
 				QUESTIONS.answerFailed,
-			),
-
-		undoApplied: (action) =>
-			run(
-				() => undoCorporateAction.mutateAsync({ applicationId: action.applicationId }),
-				() => SPLITS.undone(action.symbol, QUESTIONS.action.noun(action.actionType)),
-				SPLITS.undoFailed,
 			),
 
 		undoUpload: (upload) =>

@@ -1,0 +1,14 @@
+import { useEffect, useState } from "react";
+
+/**
+ * The value, once it has stopped changing for `delayMs` — so a search sent
+ * from a text box goes when the typing pauses, not on every key.
+ */
+export const useDebounced = <T>(value: T, delayMs: number): T => {
+	const [settled, setSettled] = useState(value);
+	useEffect(() => {
+		const timer = setTimeout(() => setSettled(value), delayMs);
+		return () => clearTimeout(timer);
+	}, [value, delayMs]);
+	return settled;
+};
