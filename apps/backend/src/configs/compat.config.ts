@@ -12,9 +12,12 @@ import type { CompatShim } from "@connected-repo/zod-schemas/device/app_build";
 export const COMPAT_SHIMS: readonly CompatShim[] = [];
 
 /**
- * The oldest build the user app still serves (the commit time it names in
- * `x-app-build`); `null` serves every build. Raise it when a shim above is
- * removed, to that shim's `minimumBuildAfter`, or when a rename too wide for a
- * shim lands, to just before it.
+ * The oldest build the user app still serves (the time it names in
+ * `x-app-build`: when the frontend was built); `null` serves every build.
+ * Raise it when a shim above is removed, to that shim's `minimumBuildAfter`,
+ * or when a rename too wide for a shim lands, to that commit's time.
+ *
+ * Set to 1f80dfb (devices, installs, updates), the first build that names
+ * itself. Builds from before it send no `x-app-build` and are never refused.
  */
-export const MINIMUM_APP_BUILD: string | null = null;
+export const MINIMUM_APP_BUILD: string | null = "2026-12-05T15:54:50Z";
