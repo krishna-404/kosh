@@ -34,6 +34,22 @@ export function followSignOutInOtherTabs(): void {
 	};
 }
 
+/**
+ * Leave when the server has already ended every session (asking to delete
+ * the login does): nothing is asked of the server, which would refuse.
+ */
+export const leaveSignedOut = async () => {
+	useAsksStore.getState().reset();
+	queryClient.clear();
+	// The auth endpoint, not the app's: it clears the session cookie even
+	// though the session itself is already gone.
+	await authClient.signOut().catch(() => undefined);
+	const announcer = channel();
+	announcer?.postMessage(SIGNED_OUT);
+	announcer?.close();
+	redirectToLogin();
+};
+
 export const signout = async () => {
 	// Unlink this device from the account before the session goes away — after
 	// signOut() succeeds we've navigated away and the oRPC call would 401.

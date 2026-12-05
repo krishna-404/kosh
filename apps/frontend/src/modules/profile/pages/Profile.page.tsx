@@ -8,6 +8,7 @@ import { NotificationSettings } from "@frontend/components/notifications/Notific
 import { useSessionInfo } from "@frontend/contexts/UserContext";
 import { NAV } from "@frontend/copy/nav.copy";
 import { PROFILE } from "@frontend/copy/profile.copy";
+import { DeleteLoginCard } from "@frontend/modules/profile/components/DeleteLoginCard";
 import { FeedsCard } from "@frontend/modules/profile/components/FeedsCard";
 
 export default function ProfilePage() {
@@ -37,6 +38,8 @@ export default function ProfilePage() {
 			<NotificationSettings />
 
 			<FeedsCard />
+
+			{user.email && <DeleteLoginCard email={user.email} />}
 
 			<AppVersionLabel prefix="Kosh · " />
 		</Page>

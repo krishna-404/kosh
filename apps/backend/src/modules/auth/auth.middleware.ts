@@ -1,3 +1,4 @@
+import { db } from "@backend/db/db";
 import type { RpcContextWithHeaders } from "@backend/procedures/public.procedure";
 import { transformSessionAndUserData } from "@backend/utils/session.utils";
 import { type MiddlewareNextFn, ORPCError } from "@orpc/server";
@@ -25,6 +26,24 @@ export const rpcAuthMiddleware = async ({
 	}
 
 	const { session, user } = transformSessionAndUserData(sessionData);
+
+	// A session can outlive its row for the cookie cache's 5 minutes. Asking to
+	// delete the login ends every session, so it is checked here, fresh.
+	const leaving = await db.users
+		.where({ id: user.id })
+		.where({
+			OR: [
+				{ deletionRequestedAt: { not: null } },
+				{ deletedAt: { not: null } },
+			],
+		})
+		.exists();
+	if (leaving) {
+		throw new ORPCError("UNAUTHORIZED", {
+			status: 401,
+			message: "User is not authenticated",
+		});
+	}
 
 	// Set user context in Sentry for this request.
 	Sentry.setUser({

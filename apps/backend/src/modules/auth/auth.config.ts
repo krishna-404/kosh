@@ -7,6 +7,7 @@ import {
 	isTest,
 } from "@backend/configs/env.config";
 import { db } from "@backend/db/db";
+import { cancelDeletionOnSignIn } from "@backend/modules/users/services/deletion.users.service";
 import { logger } from "@backend/utils/logger.utils";
 import { themeSettingZod } from "@connected-repo/zod-schemas/enums.zod";
 import { zTimezone } from "@connected-repo/zod-schemas/zod_utils";
@@ -167,6 +168,14 @@ export const auth = betterAuth({
 		},
 	},
 	databaseHooks: {
+		// Signing in again within the grace period cancels a deletion.
+		session: {
+			create: {
+				after: async (session) => {
+					await cancelDeletionOnSignIn(session.userId);
+				},
+			},
+		},
 		account: {
 			create: {
 				before: async (account) => {

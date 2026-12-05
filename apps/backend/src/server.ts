@@ -14,6 +14,7 @@ import {
 } from "@backend/configs/env.config";
 import { startBrokerSyncCron } from "@backend/cron_jobs/broker_sync.cron";
 import { startMarketDataCron } from "@backend/cron_jobs/market_data.cron";
+import { startPurgeDeletionsCron } from "@backend/cron_jobs/purge_deletions.cron";
 import { startReconcileFcmTokensCron } from "@backend/cron_jobs/reconcile_fcm_tokens.cron";
 import { startEventBus } from "@backend/events/events.utils";
 import { syncNovuBridge } from "@backend/novu/bridge_sync";
@@ -156,6 +157,7 @@ try {
 
 	startMarketDataCron();
 	startBrokerSyncCron();
+	startPurgeDeletionsCron();
 
 	handleServerClose(server);
 } catch (err) {
