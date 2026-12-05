@@ -15,7 +15,7 @@
 
 ## 2. Active Task
 **Context**: Building Kosh phase by phase per `docs/kosh/06-build-plan.md` (its table says where each phase stands).
-**Current Status**: Server side of phases 2–7 is in: sharing, statements and questions, market data, returns, splits and bonuses, dividends, fees, and Kosh's own statement layout for any broker.
+**Current Status**: Server side of phases 2–7 is in: sharing, statements and questions, market data, returns, corporate actions (central, two sources), dividends, fees, and Kosh's own statement layout for any broker.
 **Where things live** (`src/modules/`):
 - `portfolio` — people, accounts, groups, access (`access.portfolio.service.ts` is the only place levels are decided), the directory, activity.
 - `imports` — statements in: `recognise` (file → kind) → an analyser per kind (`tradebook` / `ledger` / `holdings`, source-agnostic) → `apply` (one transaction) · `uploads` (list, undo). `questions` — what Kosh could not work out, and the answers.
@@ -23,7 +23,8 @@
 - `superadmin-mcp` — read-only MCP for Claude sessions at `/superadmin`, opened only by `SUPERADMIN_MCP_TOKEN` (see [its AGENTS.md](src/modules/superadmin-mcp/AGENTS.md)).
 - `market-data` — downloads (stored verbatim in `provider_payloads`), closes, the sync.
 - `metrics` — the per-account day-by-day series (in memory, keyed by `ledgerVersion:pricesVersion:today`) and everything computed from it: returns, holdings, groups compared, what-if.
-- `corporate-actions`, `dividends`, `fees` — each registers itself with the series (`setQuantityFactorSource`, `setDividendSource`, `setFeeSource`) rather than being imported by it.
+- `corporate-actions` — what splits, bonuses, mergers and demergers did, decided centrally on two sources (see [its AGENTS.md](src/modules/corporate-actions/AGENTS.md)); `instruments` — one share, one instrument (`resolve`, `merge` folds duplicates).
+- `corporate-actions`, `dividends`, `fees` — each registers itself with the series (`setHoldingEventSource`, `setDividendSource`, `setFeeSource`) rather than being imported by it. Dividends follow `onHoldingsChanged`; their amount is the announcement's, the bank record is the person's (ADR-026).
 - Anything that changes an account's ledger calls `onLedgerChanged(accountId)`; anything that changes what the figures mean calls `bumpLedger(accountId)`.
 **Tests**: each module has a `*.test.ts` that drives the real routers as different people against Postgres. Contracts are zod schemas in `packages/zod-schemas/src/kosh/*` and every endpoint declares its `.output()`.
 
@@ -82,7 +83,7 @@ export const apply = rpcPortfolioProcedure
 - **Devices** (`modules/devices`, ported from mypropinfo, ADR-019): `applyDeviceCookie` (main handler, before auth) issues the `kosh_device` cookie on `/api/auth` and `/api/user-app` (not to bearer calls), renewed monthly. `devices.report` upserts this device's row and takes over a push address from any other row (`replaced`) before syncing Novu's FCM list; `devices.here` applies the pairing and offer rules from `@connected-repo/zod-schemas/device/devices`. `push_devices` is no longer written (rows copied by migration 0019). `configs/compat.config.ts` holds `MINIMUM_APP_BUILD`: a build older than it (`x-app-build`) gets 426 `UPDATE_REQUIRED` and `Clear-Site-Data`.
 - **Notifications** (ADR-021): call `notify(userIds, kind, { title, body, path })`, never `triggerNotification` directly, for anyone who has a login; never an amount in a message. Fire-and-forget helpers live in `modules/portfolio/services/notify.portfolio.service.ts` (`notifyShared`, `notifyAccessChanged`, `notifyQuestions`, `notifyStatementAdded`, `notifyUploadUndone`). `notifications.preferences` / `setPreferences` read and write `users.notification_prefs`. Tests read messages off the mocked `tbus.publish` (`modules/notifications/notify.test.ts`).
 - **Novu sync** (`novu/sync_state.ts`, ported from mypropinfo): the backend syncs its workflows to Novu 8 s after start (retrying at 30 s and 2 min) only when the fingerprint of `novu/workflows/` and `novu/lib/` differs from the one recorded after the last successful sync (`settings` key `novu.sync`), or when Novu lacks a workflow; otherwise dashboard edits are left alone. `novu:pull` writes Novu's current workflows to `.novu-pull/` (ignored); run it before changing a workflow (root AGENTS rule). The sync itself is one `fetch` to `POST /v1/bridge/sync` (`novu/bridge_sync.ts`), never `npx novu`: in mypropinfo the CLI download into every new container filled the server's disk. `scripts/deploy_novu_sync.sh` and `novu:sync` are manual and always sync.
-- **Procedures**: Use `rpcSensitiveProcedure` for data-destructive actions.
+- **Procedures**: Use `rpcSensitiveProcedure` for data-destructive actions. `rpcSuperAdminProcedure` (`SUPER_ADMIN_EMAILS` / `SUPER_ADMIN_PHONE_NUMBERS`, verified address) guards Kosh's own reviewers' desk; it is not the superadmin MCP, which only `SUPERADMIN_MCP_TOKEN` opens.
 
 ### Testing
 - **Vitest**: Test all CRUD operations against the real test database. `defaultContext` (from `test/setup.ts`) is a signed-in user; `createUserAndLogin()` makes another. Drive routers with `createRouterClient(router, { context })`, or call services inside `requestContext.run(await loadAccess(user), ...)`. Any new endpoint that touches an account needs a test for each level (see `access.test.ts`).

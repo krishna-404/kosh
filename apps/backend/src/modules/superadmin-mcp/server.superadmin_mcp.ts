@@ -7,6 +7,7 @@ import {
 	find,
 	instrument,
 	market,
+	reviewQueue,
 } from "./services/lookup.superadmin_mcp.service";
 import {
 	QueryRefused,
@@ -151,11 +152,28 @@ export function superadminMcpServer(): McpServer {
 			title: "A share or fund",
 			description:
 				"By ISIN, symbol, name or alias (also matches other ISINs of the same share line): the instrument, its aliases, " +
-				"corporate actions with how many accounts each was applied to or declined by, which accounts hold it, and price coverage.",
+				"its corporate actions (state, the sources that confirm each, a merger's other company), which accounts hold it, and price coverage.",
 			inputSchema: { text: z.string().trim().min(2).max(100) },
 			annotations: READ_ONLY,
 		},
 		run("instrument", ({ text }: { text: string }) => instrument(text)),
+	);
+
+	server.registerTool(
+		"review_queue",
+		{
+			title: "Corporate actions to review",
+			description:
+				"Corporate actions by state (default `review`: waiting for a superadmin, not counted in anyone's holdings), " +
+				"newest first, with the sources that confirm each and why it waits. An action applies by itself only when " +
+				"two independent sources agree, one of them the market. Read only: decisions are made in the app at /superadmin/actions.",
+			inputSchema: {
+				state: z.enum(["review", "applies", "rejected", "info", "all"]).default("review"),
+				limit: z.number().int().min(1).max(200).default(50),
+			},
+			annotations: READ_ONLY,
+		},
+		run("review_queue", ({ state, limit }: { state: string; limit: number }) => reviewQueue(state, limit)),
 	);
 
 	server.registerTool(

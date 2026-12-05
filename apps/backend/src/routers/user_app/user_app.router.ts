@@ -1,6 +1,7 @@
 import { activityRouter } from "@backend/modules/activity/activity.router";
 import { cdnRouter } from "@backend/modules/cdn/cdn.user_app.router";
 import { connectionsRouter } from "@backend/modules/connections/connections.router";
+import { corporateActionsRouter } from "@backend/modules/corporate-actions/corporate_actions.router";
 import { devicesRouter } from "@backend/modules/devices/devices.router";
 import { dividendsRouter } from "@backend/modules/dividends/dividends.router";
 import { feesRouter } from "@backend/modules/fees/fees.router";
@@ -49,6 +50,7 @@ export const userAppRouter = {
 	access: accessRouter,
 	activity: activityRouter,
 	cdn: cdnRouter,
+	corporateActions: corporateActionsRouter,
 	dividends: dividendsRouter,
 	fees: feesRouter,
 	files: filesRouter,

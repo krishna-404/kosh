@@ -4,11 +4,15 @@ import { getRequestContext } from "@backend/lib/request-context";
 /**
  * Money a share paid its holder, per account.
  *
- * `expected`: worked out from the exchange's announcement × the shares held
- * on the ex-date; counted in the return from the ex-date, as the best guess.
- * `confirmed`: a person said what arrived and when. `not_received`: a person
- * said it never came; it is no longer counted. Nothing is deleted — a row
- * that stops applying (the trades it rested on were undone) is marked not live.
+ * `amount` is the announcement × the shares held going into the ex-date: it
+ * is what returns count, on the ex-date, whatever arrived. In India a
+ * dividend goes to the holder's bank, so no broker statement shows it; what
+ * reached the bank (`receivedOn`, `receivedAmount`, `bankReference`) is the
+ * person's own record, kept beside it so a difference can be followed up.
+ * `state`: `open` (nothing recorded), `received`, `missing` (not come yet).
+ * Rows a person entered (`source: user`) are records only, never counted.
+ * Nothing is deleted: a row that stops applying is marked not live, and
+ * comes back with its record if it applies again.
  */
 export class DividendTable extends BaseTable {
 	readonly table = "dividends";
@@ -32,10 +36,12 @@ export class DividendTable extends BaseTable {
 				})
 				.nullable(),
 			exDate: t.date(),
-			receivedOn: t.date(),
+			receivedOn: t.date().nullable(),
 			quantity: t.quantity8(),
 			amountPerShare: t.decimal(20, 4),
 			amount: t.decimal(20, 2),
+			receivedAmount: t.decimal(20, 2).nullable(),
+			bankReference: t.text().nullable(),
 			state: t.string(14),
 			source: t.string(8),
 			decidedByUserId: t

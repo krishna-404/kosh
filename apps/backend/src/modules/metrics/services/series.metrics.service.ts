@@ -4,6 +4,7 @@ import {
 	getMarketState,
 	loadCloses,
 } from "@backend/modules/market-data/services/prices.market.service";
+import type { HoldingEvent } from "@connected-repo/corporate-actions/holdings";
 import { addDays, dayRange, todayInIndia } from "./dates.metrics";
 
 // One account, day by day: what it held, what that was worth, how much cash
@@ -20,14 +21,7 @@ export interface ExternalFlow {
 	date: string;
 	/** Signed: + into the account, − out of it. */
 	amount: number;
-	what:
-		| "deposit"
-		| "withdrawal"
-		| "opening_balance"
-		| "bought"
-		| "sold"
-		| "dividend"
-		| "manager_fee";
+	what: "deposit" | "withdrawal" | "opening_balance" | "bought" | "sold" | "dividend" | "manager_fee";
 }
 
 /** A dividend counted for an account: positive, on the day it is counted. */
@@ -86,6 +80,8 @@ export interface AccountSeries {
 	managerFees: ManagerFee[];
 	/** What is held today. */
 	quantities: Map<string, number>;
+	/** Splits, bonuses, mergers and demergers that changed what was held, oldest first. */
+	events: HoldingEvent[];
 	/** Held today with no market price at all. */
 	unpriced: string[];
 	/** The newest price date used. */
@@ -108,28 +104,25 @@ const EMPTY = (accountId: string): AccountSeries => ({
 	dividends: [],
 	managerFees: [],
 	quantities: new Map(),
+	events: [],
 	unpriced: [],
 	pricesAsOf: null,
 });
 
 /**
- * Changes to how many shares a holding is, on a day, without a trade — a
- * split or a bonus. `factor` multiplies the quantity held at the start of
- * `date` (2 for a 1:1 bonus, 10 for a ₹10 → ₹1 split). Filled in by the
- * corporate-actions phase; until then there are none.
+ * Changes to what is held, on a day, without a trade: a split or bonus
+ * multiplies a holding, a merger moves it to another company, a demerger
+ * adds one. Applied at the start of the ex-date. Filled in by the
+ * corporate-actions module (only actions that apply); until it loads there
+ * are none.
  */
-export type QuantityFactors = Map<string, { date: string; factor: number }[]>;
-let quantityFactorsFor: (accountId: string) => Promise<QuantityFactors> =
-	async () => new Map();
-export const setQuantityFactorSource = (
-	source: typeof quantityFactorsFor,
-): void => {
-	quantityFactorsFor = source;
+let holdingEventsFor: (instrumentIds: readonly string[]) => Promise<HoldingEvent[]> = async () => [];
+export const setHoldingEventSource = (source: typeof holdingEventsFor): void => {
+	holdingEventsFor = source;
 };
 
 /** Filled in by the dividends module; until it loads there are none. */
-let dividendsFor: (accountId: string) => Promise<DividendPoint[]> =
-	async () => [];
+let dividendsFor: (accountId: string) => Promise<DividendPoint[]> = async () => [];
 export const setDividendSource = (source: typeof dividendsFor): void => {
 	dividendsFor = source;
 };
@@ -143,12 +136,7 @@ export interface ManagerFee {
 /** Filled in by the fees module; until it loads nobody is charged anything. */
 let managerFeesFor: (
 	accountId: string,
-	account: {
-		start: string;
-		today: string;
-		valueOn: (date: string) => number;
-		flows: readonly ExternalFlow[];
-	},
+	account: { start: string; today: string; valueOn: (date: string) => number; flows: readonly ExternalFlow[] },
 ) => Promise<ManagerFee[]> = async () => [];
 export const setFeeSource = (source: typeof managerFeesFor): void => {
 	managerFeesFor = source;
@@ -156,21 +144,11 @@ export const setFeeSource = (source: typeof managerFeesFor): void => {
 
 const SETTLE_WITHIN_DAYS = 7;
 
-async function buildSeries(
-	accountId: string,
-	today: string,
-): Promise<AccountSeries> {
+async function buildSeries(accountId: string, today: string): Promise<AccountSeries> {
 	const tradeRows = await db.trades
 		.where({ accountId, isLive: true })
 		.order({ tradeDate: "ASC" })
-		.select(
-			"tradeDate",
-			"instrumentId",
-			"side",
-			"quantity",
-			"price",
-			"grossValue",
-		);
+		.select("tradeDate", "instrumentId", "side", "quantity", "price", "grossValue");
 	const lines = await db.rawLedgerLines
 		.where({ accountId, isLive: true })
 		.order({ postedDate: "ASC", batchId: "ASC", lineNo: "ASC" })
@@ -189,23 +167,21 @@ async function buildSeries(
 		value: Number(t.grossValue),
 	}));
 	// A dividend only counts while the account has a history to count it in.
-	const dividends = (await dividendsFor(accountId)).filter(
-		(d) => d.date <= today,
+	const dividends = (await dividendsFor(accountId)).filter((d) => d.date <= today);
+	const firsts = [trades[0]?.date, lines[0]?.postedDate, flowRows[0]?.flowDate].filter(
+		(d): d is string => d !== undefined,
 	);
-	const firsts = [
-		trades[0]?.date,
-		lines[0]?.postedDate,
-		flowRows[0]?.flowDate,
-	].filter((d): d is string => d !== undefined);
 	if (firsts.length === 0) return EMPTY(accountId);
 	const start = firsts.sort()[0] as string;
 	const dates = dayRange(start, today);
 	const n = dates.length;
 	const indexOf = new Map(dates.map((d, i) => [d, i]));
 
-	const instrumentIds = [...new Set(trades.map((t) => t.instrumentId))];
+	const traded = [...new Set(trades.map((t) => t.instrumentId))];
+	const events = await holdingEventsFor(traded);
+	// A merger or demerger leads to companies this account never traded: they are priced too.
+	const instrumentIds = [...new Set([...traded, ...events.flatMap((e) => (e.counterpartId ? [e.counterpartId] : []))])];
 	const closes = await loadCloses(instrumentIds, addDays(start, -14));
-	const factors = await quantityFactorsFor(accountId);
 
 	// ── Money in and out, fees, interest ──────────────────────────────────
 	const hasLedger = lines.length > 0;
@@ -215,10 +191,7 @@ async function buildSeries(
 	const settlements = new Map<string, number>();
 	for (const f of flowRows) {
 		const amount = Number(f.amount);
-		if (
-			f.classification === "external_deposit" ||
-			f.classification === "external_withdrawal"
-		)
+		if (f.classification === "external_deposit" || f.classification === "external_withdrawal")
 			flows.push({
 				id: f.id,
 				date: f.flowDate,
@@ -230,10 +203,8 @@ async function buildSeries(
 							? "deposit"
 							: "withdrawal",
 			});
-		else if (f.classification === "charge")
-			fees.push({ date: f.flowDate, amount: -amount });
-		else if (f.classification === "interest")
-			interest.push({ date: f.flowDate, amount });
+		else if (f.classification === "charge") fees.push({ date: f.flowDate, amount: -amount });
+		else if (f.classification === "interest") interest.push({ date: f.flowDate, amount });
 		else if (f.classification === "trade_settlement")
 			settlements.set(f.flowDate, (settlements.get(f.flowDate) ?? 0) + amount);
 	}
@@ -252,13 +223,7 @@ async function buildSeries(
 	// holder's bank: it never shows in the balance, so it is counted as money
 	// taken out on its day — which is what makes it part of the return.
 	for (const d of dividends)
-		if (d.date >= start)
-			flows.push({
-				id: `dividend:${d.id}`,
-				date: d.date,
-				amount: -d.amount,
-				what: "dividend",
-			});
+		if (d.date >= start) flows.push({ id: `dividend:${d.id}`, date: d.date, amount: -d.amount, what: "dividend" });
 	flows.sort((a, b) => a.date.localeCompare(b.date));
 
 	// ── Trades not yet settled ────────────────────────────────────────────
@@ -270,9 +235,7 @@ async function buildSeries(
 	const tradedInto = new Map<string, number>();
 	for (const t of trades) {
 		const signed = t.side === "buy" ? t.value : -t.value;
-		const settle = settleDays.find(
-			(d) => d > t.date && d <= addDays(t.date, SETTLE_WITHIN_DAYS),
-		);
+		const settle = settleDays.find((d) => d > t.date && d <= addDays(t.date, SETTLE_WITHIN_DAYS));
 		if (!settle) continue;
 		tradedInto.set(settle, (tradedInto.get(settle) ?? 0) + signed);
 		const from = indexOf.get(t.date) as number;
@@ -294,7 +257,7 @@ async function buildSeries(
 	const quantity = new Map<string, number>();
 	const lastTradePrice = new Map<string, number>();
 	const pointer = new Map<string, number>();
-	const factorPointer = new Map<string, number>();
+	let ei = 0;
 	let ti = 0;
 	let li = 0;
 	let balance = 0;
@@ -304,34 +267,17 @@ async function buildSeries(
 	for (let d = 0; d < n; d++) {
 		const day = dates[d] as string;
 
-		// Splits and bonuses change the count at the start of the day.
-		for (const [id, list] of factors) {
-			let p = factorPointer.get(id) ?? 0;
-			while (p < list.length && (list[p] as { date: string }).date <= day) {
-				const { factor } = list[p] as { factor: number };
-				quantity.set(id, (quantity.get(id) ?? 0) * factor);
-				const px = lastTradePrice.get(id);
-				if (px !== undefined) lastTradePrice.set(id, px / factor);
-				p++;
-			}
-			factorPointer.set(id, p);
-		}
+		// Corporate actions change what is held at the start of the day.
+		while (ei < events.length && (events[ei] as HoldingEvent).date <= day)
+			applyToDay(quantity, lastTradePrice, events[ei++] as HoldingEvent);
 
 		while (ti < trades.length && (trades[ti] as TradePoint).date <= day) {
 			const t = trades[ti++] as TradePoint;
-			quantity.set(
-				t.instrumentId,
-				(quantity.get(t.instrumentId) ?? 0) +
-					(t.side === "buy" ? t.quantity : -t.quantity),
-			);
+			quantity.set(t.instrumentId, (quantity.get(t.instrumentId) ?? 0) + (t.side === "buy" ? t.quantity : -t.quantity));
 			lastTradePrice.set(t.instrumentId, t.price);
 		}
-		while (
-			li < lines.length &&
-			(lines[li] as { postedDate: string }).postedDate <= day
-		) {
-			const running = (lines[li++] as { runningBalance: string | null })
-				.runningBalance;
+		while (li < lines.length && (lines[li] as { postedDate: string }).postedDate <= day) {
+			const running = (lines[li++] as { runningBalance: string | null }).runningBalance;
 			if (running !== null) balance = Number(running);
 		}
 		unsettled += pending[d] as number;
@@ -345,11 +291,7 @@ async function buildSeries(
 			let price: number | null = null;
 			if (series) {
 				let p = pointer.get(id) ?? -1;
-				while (
-					p + 1 < series.dates.length &&
-					(series.dates[p + 1] as string) <= day
-				)
-					p++;
+				while (p + 1 < series.dates.length && (series.dates[p + 1] as string) <= day) p++;
 				pointer.set(id, p);
 				if (p >= 0) {
 					price = series.closes[p] as number;
@@ -394,9 +336,32 @@ async function buildSeries(
 		dividends: dividends.filter((d) => d.date >= start),
 		managerFees,
 		quantities,
+		events,
 		unpriced: [...quantities.keys()].filter((id) => !closes.has(id)),
 		pricesAsOf,
 	};
+}
+
+/**
+ * One corporate action on the running book. The last trade price — what a
+ * holding is carried at when no close is known — moves with it, so a split
+ * never makes a holding look ten times richer for a day.
+ */
+function applyToDay(quantity: Map<string, number>, lastTradePrice: Map<string, number>, e: HoldingEvent): void {
+	const held = quantity.get(e.instrumentId) ?? 0;
+	if (Math.abs(held) <= 1e-9) return;
+	const px = lastTradePrice.get(e.instrumentId);
+	if (e.counterpartId === null) {
+		quantity.set(e.instrumentId, held * e.factor);
+		if (px !== undefined) lastTradePrice.set(e.instrumentId, px / e.factor);
+		return;
+	}
+	quantity.set(e.counterpartId, (quantity.get(e.counterpartId) ?? 0) + held * e.factor);
+	const carried = e.keep ? e.costFraction : 1;
+	if (px !== undefined && !lastTradePrice.has(e.counterpartId))
+		lastTradePrice.set(e.counterpartId, (px * carried) / e.factor);
+	if (!e.keep) quantity.delete(e.instrumentId);
+	else if (px !== undefined) lastTradePrice.set(e.instrumentId, px * (1 - carried));
 }
 
 // ── Cache ───────────────────────────────────────────────────────────────
@@ -405,9 +370,7 @@ const MAX_CACHED = 300;
 const cache = new Map<string, { key: string; series: AccountSeries }>();
 
 /** Day-by-day series for accounts the caller can see (others are silently absent). */
-export async function getAccountSeries(
-	accountIds: readonly string[],
-): Promise<AccountSeries[]> {
+export async function getAccountSeries(accountIds: readonly string[]): Promise<AccountSeries[]> {
 	if (accountIds.length === 0) return [];
 	const accounts = await db.brokerAccounts
 		.where({ id: { in: [...accountIds] } })
@@ -426,8 +389,7 @@ export async function getAccountSeries(
 		const series = await buildSeries(account.id, today);
 		cache.delete(account.id);
 		cache.set(account.id, { key, series });
-		if (cache.size > MAX_CACHED)
-			cache.delete(cache.keys().next().value as string);
+		if (cache.size > MAX_CACHED) cache.delete(cache.keys().next().value as string);
 		out.push(series);
 	}
 	return out;

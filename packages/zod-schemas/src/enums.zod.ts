@@ -236,6 +236,8 @@ export const INSTRUMENT_ALIAS_KIND_ENUM = [
 	"broker_symbol",
 	"name",
 	"old_isin",
+	/** A broker's own number for a share (`dhan:NSE_EQ:16675`): it survives a change of ISIN. */
+	"broker_security_id",
 ] as const;
 export const instrumentAliasKindZod = z.enum(INSTRUMENT_ALIAS_KIND_ENUM);
 export type InstrumentAliasKind = z.infer<typeof instrumentAliasKindZod>;

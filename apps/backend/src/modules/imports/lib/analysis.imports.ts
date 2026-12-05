@@ -14,6 +14,8 @@ export interface Analysis {
 	rows: PreviewRow[];
 	problem: Problem | null;
 	meta: Record<string, unknown>;
+	/** New rows kept only as evidence (a broker's share credits): worth a batch even with nothing else new. */
+	evidence?: number;
 	/** Write the raw rows and their interpretation. Runs inside the apply transaction. */
 	write: (batchId: string) => Promise<void>;
 }

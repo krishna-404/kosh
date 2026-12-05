@@ -43,11 +43,37 @@ export interface TradeRow {
 	 * against the exchange calendar — not here.
 	 */
 	executedAt: string | null;
+	/**
+	 * The broker's own number for the share, prefixed with the broker and
+	 * segment (`dhan:NSE_EQ:16675`). It survives a change of ISIN, so two
+	 * ISINs under one number are one share.
+	 */
+	brokerSecurityId?: string | null;
+}
+
+/**
+ * Shares a broker credited without a trade — a bonus, a split's new shares,
+ * a merger's new company, an IPO allotment, a transfer in. Never a purchase:
+ * kept as evidence that a corporate action happened (and how big it was).
+ */
+export interface ShareCreditRow {
+	isin: string | null;
+	symbol: string;
+	/** YYYY-MM-DD the shares arrived. */
+	date: string;
+	exchange: Exchange | null;
+	/** Decimal string, > 0. */
+	quantity: string;
+	/** Stays the same however often the broker is asked. */
+	brokerRef: string;
+	brokerSecurityId: string | null;
 }
 
 export interface TradebookMeta {
 	tradeDateSpan: { from: string; to: string } | null;
 	segments: string[];
+	/** Shares credited without a trade, when the source reports them. Evidence, never trades. */
+	credits?: ShareCreditRow[];
 }
 
 // ─── Ledger ─────────────────────────────────────────────────────────────

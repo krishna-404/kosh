@@ -61,7 +61,7 @@ async function put(
 	blocked: string | null,
 ): Promise<SyncPart> {
 	if (blocked) return part(analysis.summary, blocked);
-	if (analysis.summary.new === 0) return part(analysis.summary);
+	if (analysis.summary.new === 0 && !analysis.evidence) return part(analysis.summary);
 	const bytes = Buffer.from(JSON.stringify(read.raw));
 	const sha256 = sha256HexOfBytes(bytes);
 	// The very same answer as one already in (a holdings list that did not change).

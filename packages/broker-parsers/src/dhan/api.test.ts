@@ -133,6 +133,11 @@ describe("normaliseDhanTrades on Dhan's real layout", () => {
 		]);
 		expect(res.rows[0]).toMatchObject({ price: "152.3468", tradeDate: "2026-10-13", executedAt: "2026-10-13T12:37:39" });
 		expect(res.meta.skipped).toEqual({ SHARE_CREDIT: 1 });
+		// Kept as evidence of the action, never as a purchase.
+		expect(res.meta.credits).toEqual([
+			expect.objectContaining({ date: "2025-10-10", quantity: "1248", exchange: "NSE" }),
+		]);
+		expect(res.rows[0]?.brokerSecurityId).toMatch(/^dhan:NSE_EQ:/);
 	});
 });
 

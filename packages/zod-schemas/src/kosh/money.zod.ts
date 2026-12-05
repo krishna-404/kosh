@@ -124,8 +124,6 @@ export const returnsZod = z.object({
 		shortWindow: z.boolean(),
 		/** Prices are still being fetched for the first time. */
 		pricesLoading: z.boolean(),
-		/** Dividends counted on Kosh's working alone, waiting for someone to confirm. */
-		dividendsToConfirm: z.number().int().optional(),
 	}),
 	/**
 	 * Set when a manager's fee is paid from outside the accounts: `xirr` and

@@ -8,7 +8,7 @@ interface UserLoginCredentials {
 	password: string;
 }
 
-const userLogin = async (loginCredentials: UserLoginCredentials) => {
+export const userLogin = async (loginCredentials: UserLoginCredentials) => {
 	const response = await auth.api.signInEmail({
 		body: loginCredentials,
 		asResponse: true, // This gives us the raw response with Set-Cookie headers

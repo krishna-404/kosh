@@ -1,5 +1,4 @@
 import { env } from "@backend/configs/env.config";
-import { settleActions } from "@backend/modules/corporate-actions/services/corporate_actions.service";
 import { settleDividends } from "@backend/modules/dividends/services/dividends.service";
 import { requestMarketSync } from "@backend/modules/market-data/services/sync.market.service";
 import { announce } from "@backend/modules/realtime/services/realtime.service";
@@ -16,9 +15,8 @@ export const marketSyncEnabled = (): boolean =>
  */
 export async function onLedgerChanged(accountId: string): Promise<void> {
 	await bumpLedger(accountId);
-	// Splits and bonuses already known for what this account now holds.
-	await settleActions(accountId);
-	// Dividends due on what it holds, now that the holdings are right.
+	// Dividends due on what it holds. Splits, bonuses and mergers need no
+	// settling: they are decided centrally and read when holdings are worked out.
 	await settleDividends(accountId);
 	// Everyone who can see this account reads it again — told on commit, never if it rolls back.
 	await announce({ type: "ledger", accountId });

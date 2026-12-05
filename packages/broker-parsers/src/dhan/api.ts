@@ -4,6 +4,7 @@ import type {
 	HoldingsMeta,
 	LedgerLine,
 	LedgerMeta,
+	ShareCreditRow,
 	TradebookMeta,
 	TradeRow,
 } from "../rows.js";
@@ -88,6 +89,8 @@ export interface DhanTrade extends TradeRow {
 export interface DhanTradesMeta extends TradebookMeta {
 	/** Fills Kosh does not track (futures and options, currency, commodities), by segment. */
 	skipped: Record<string, number>;
+	/** Shares credited without a trade (counted in `skipped.SHARE_CREDIT` too). */
+	credits: ShareCreditRow[];
 }
 
 /** Segments Kosh tracks: shares, ETFs and funds on the cash market. */
@@ -184,6 +187,7 @@ export function normaliseDhanTrades(
 	const rows: DhanTrade[] = [];
 	const errors: RowError[] = [];
 	const skipped: Record<string, number> = {};
+	const credits: ShareCreditRow[] = [];
 	let from: string | null = null;
 	let to: string | null = null;
 
@@ -202,6 +206,20 @@ export function normaliseDhanTrades(
 		const price0 = dhanNumber(t.tradedPrice);
 		if (price0 !== null && dec6(price0) === 0n) {
 			skipped.SHARE_CREDIT = (skipped.SHARE_CREDIT ?? 0) + 1;
+			const date = dhanDate(text(t.exchangeTime) || text(t.updateTime) || text(t.createTime));
+			const quantity = dhanNumber(t.tradedQuantity);
+			const isin = text(t.isin).toUpperCase();
+			const sid = text(t.securityId).replace(/^0+$/, "");
+			if (date && quantity !== null && dec6(quantity) > 0n)
+				credits.push({
+					isin: isin && isValidIsin(isin) ? isin : null,
+					symbol: text(t.customSymbol) || isin || "?",
+					date,
+					exchange,
+					quantity,
+					brokerRef: `${segment}:credit:${isin || sid || "?"}:${date}:${quantity}`,
+					brokerSecurityId: sid ? `dhan:${segment}:${sid}` : null,
+				});
 			continue;
 		}
 		if (!tradeId && !orderId) {
@@ -265,6 +283,7 @@ export function normaliseDhanTrades(
 			brokerTradeId: tradeId ? `${segment}:${tradeId}` : `${segment}:order:${orderId}`,
 			brokerOrderId: orderId || text(t.exchangeOrderId),
 			executedAt: time ? `${tradeDate}T${time}` : null,
+			brokerSecurityId: securityId ? `dhan:${segment}:${securityId}` : null,
 			securityId,
 			productType: text(t.productType) || null,
 			charges: trim(dec6ToString(charges)),
@@ -280,6 +299,7 @@ export function normaliseDhanTrades(
 			tradeDateSpan: from && to ? { from, to } : null,
 			segments: [...new Set(rows.map((r) => `${r.exchange}_EQ`))],
 			skipped,
+			credits,
 		},
 	};
 }

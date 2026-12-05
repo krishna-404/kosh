@@ -77,7 +77,7 @@ export async function account(accountId: string) {
 			   (SELECT count(*) FROM raw_trades WHERE account_id = $1 AND is_live AND isin IS NULL) AS trades_without_isin,
 			   (SELECT count(*) FROM raw_ledger_lines WHERE account_id = $1 AND is_live) AS ledger_lines,
 			   (SELECT count(*) FROM cash_flows WHERE account_id = $1) AS cash_flows,
-			   (SELECT count(*) FROM corporate_action_applications WHERE account_id = $1 AND is_live) AS corporate_action_decisions,
+			   (SELECT count(*) FROM raw_share_credits WHERE account_id = $1 AND is_live) AS share_credits,
 			   (SELECT count(*) FROM dividends WHERE account_id = $1) AS dividends`,
 			[accountId],
 			1,
@@ -150,10 +150,10 @@ export async function instrument(text: string) {
 		),
 		readObjects(
 			`SELECT c.instrument_id, c.id, c.action_type, c.ex_date, c.record_date, c.quantity_factor,
-			        c.amount_per_share, c.raw_text, c.confidence, c.source, c.account_id,
-			        (SELECT count(*) FROM corporate_action_applications x WHERE x.corporate_action_id = c.id AND x.is_live AND x.state = 'applied') AS applied_to,
-			        (SELECT count(*) FROM corporate_action_applications x WHERE x.corporate_action_id = c.id AND x.is_live AND x.state = 'declined') AS declined_by
-			 FROM corporate_actions c WHERE c.instrument_id = ANY($1) ORDER BY c.ex_date DESC`,
+			        c.amount_per_share, c.raw_text, c.confidence, c.source, c.account_id, c.state, c.state_reason,
+			        c.confirmations, c.counterpart_instrument_id, c.cost_fraction, c.reviewed_at, c.review_note
+			 FROM corporate_actions c WHERE c.instrument_id = ANY($1) OR c.counterpart_instrument_id = ANY($1)
+			 ORDER BY c.ex_date DESC`,
 			[ids],
 		),
 		readObjects(
@@ -198,4 +198,24 @@ export async function market() {
 		),
 	]);
 	return { state, sources, recentFailures: failures };
+}
+
+/**
+ * Corporate actions waiting for a superadmin (or in another state), newest
+ * first, with the sources that agree and how many accounts traded the share.
+ */
+export async function reviewQueue(state: string, limit: number) {
+	return readObjects(
+		`SELECT c.id, i.symbol_canonical AS symbol, i.isin, c.action_type, c.ex_date, c.quantity_factor,
+		        c.amount_per_share, c.raw_text, c.source, c.state, c.state_reason, c.confirmations,
+		        cp.symbol_canonical AS counterpart, c.cost_fraction, c.reviewed_at, c.review_note,
+		        (SELECT count(DISTINCT t.account_id) FROM trades t WHERE t.is_live AND t.instrument_id = c.instrument_id) AS accounts_traded
+		 FROM corporate_actions c
+		 JOIN instruments i ON i.id = c.instrument_id
+		 LEFT JOIN instruments cp ON cp.id = c.counterpart_instrument_id
+		 WHERE ($1 = 'all' OR c.state = $1) AND ($1 <> 'review' OR c.action_type <> 'dividend')
+		 ORDER BY c.ex_date DESC`,
+		[state],
+		limit,
+	);
 }

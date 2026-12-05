@@ -22,10 +22,7 @@ const parseList = (
 };
 
 const superAdminEmails = parseList(env.SUPER_ADMIN_EMAILS);
-const superAdminPhones = parseList(
-	env.SUPER_ADMIN_PHONE_NUMBERS,
-	normalizePhone,
-);
+const superAdminPhones = parseList(env.SUPER_ADMIN_PHONE_NUMBERS, normalizePhone);
 
 /**
  * Super-admin gate. Allows access only when the authenticated user's email
@@ -41,19 +38,16 @@ const superAdminPhones = parseList(
  * NOTE: env values are captured at module load; rotating an admin requires a
  * redeploy. This is intentional (fast path, no DB hit) but must be documented.
  */
+export function isSuperAdmin(user: RpcAuthenticatedContext["user"]): boolean {
+	// An address counts only once its owner has proved it is theirs.
+	const email = user.emailVerified ? user.email?.toLowerCase() : undefined;
+	const phone = normalizePhone(user.phoneNumber ?? "");
+	return !!((email && superAdminEmails.has(email)) || (phone !== "" && superAdminPhones.has(phone)));
+}
+
 export const rpcSuperAdminProcedure = rpcProtectedProcedure
 	.use(({ context, next }) => {
-		// An address counts only once its owner has proved it is theirs.
-		const email = context.user.emailVerified
-			? context.user.email?.toLowerCase()
-			: undefined;
-		const phone = normalizePhone(context.user.phoneNumber ?? "");
-
-		const allowed =
-			(email && superAdminEmails.has(email)) ||
-			(phone !== "" && superAdminPhones.has(phone));
-
-		if (!allowed) {
+		if (!isSuperAdmin(context.user)) {
 			throw new ORPCError("FORBIDDEN", {
 				status: 403,
 				message: "Super-admin access required",

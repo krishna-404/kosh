@@ -203,6 +203,7 @@ describe("/superadmin", () => {
 			"find",
 			"instrument",
 			"market",
+			"review_queue",
 			"schema",
 			"sql",
 		]);

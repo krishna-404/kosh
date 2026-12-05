@@ -15,6 +15,7 @@ import { ImportBatchTable } from "@backend/modules/imports/tables/import_batches
 import { ImportFileTable } from "@backend/modules/imports/tables/import_files.table";
 import { RawHoldingsSnapshotTable } from "@backend/modules/imports/tables/raw_holdings_snapshots.table";
 import { RawLedgerLineTable } from "@backend/modules/imports/tables/raw_ledger_lines.table";
+import { RawShareCreditTable } from "@backend/modules/imports/tables/raw_share_credits.table";
 import { RawTradeTable } from "@backend/modules/imports/tables/raw_trades.table";
 import { InstrumentAliasTable } from "@backend/modules/instruments/tables/instrument_aliases.table";
 import { InstrumentTable } from "@backend/modules/instruments/tables/instruments.table";
@@ -60,6 +61,7 @@ export const db = orchidORM(
 		rawTrades: RawTradeTable,
 		rawLedgerLines: RawLedgerLineTable,
 		rawHoldingsSnapshots: RawHoldingsSnapshotTable,
+		rawShareCredits: RawShareCreditTable,
 		instruments: InstrumentTable,
 		marketState: MarketStateTable,
 		priceBars: PriceBarTable,

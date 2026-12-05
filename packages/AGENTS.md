@@ -37,7 +37,7 @@ Material-UI components + RHF wrappers
 Pure: a broker's file or API answer → the neutral rows in `rows.ts` (`TradeRow`, `LedgerLine`, `HoldingRow`), plus each broker's ledger classifier and the shared `ledger-validator.ts`. One folder per source (`zerodha/`, `dhan/`, `template/`). Fixtures are synthetic; real statements never enter the repo.
 
 ### @connected-repo/corporate-actions
-Pure split/bonus adjustment and reconciliation maths.
+Pure maths: the announcement parser, `holdings.ts` (central actions → `HoldingEvent`s, holdings at a date, cost carried through mergers and demergers), `verify.ts` (does a second source — prices, a share credit, a holdings statement — agree with a factor?), adjustment and reconciliation.
 
 ## Adding Package
 

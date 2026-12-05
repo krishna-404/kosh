@@ -1,0 +1,58 @@
+import { db } from "@backend/db/db";
+import { corporateActionsRouter } from "@backend/modules/corporate-actions/corporate_actions.router";
+import { explainCredits } from "@backend/modules/corporate-actions/services/credits.corporate_actions.service";
+import {
+	forgetFeedReads,
+	syncCorporateActionFeed,
+} from "@backend/modules/corporate-actions/services/feed.corporate_actions.service";
+import { verifyActions } from "@backend/modules/corporate-actions/services/verify.corporate_actions.service";
+import { settleDividends } from "@backend/modules/dividends/services/dividends.service";
+import type { FetchedFile } from "@backend/modules/market-data/services/fetcher.market";
+import { createUserAndLogin, userLogin } from "@backend/test/utils/user-auth.utils";
+import { feedDate } from "@connected-repo/corporate-actions/announcement";
+import { createRouterClient } from "@orpc/server";
+
+/** One row of NSE's corporate-actions feed, as the made-up exchange publishes it. */
+export interface Announcement {
+	symbol: string;
+	isin: string;
+	subject: string;
+	exDate: string;
+	recDate?: string;
+}
+
+/**
+ * NSE's feed, made up: answers a month's request with the announcements
+ * whose ex-date falls in that month — as the real feed does. Anything else
+ * was "not published".
+ */
+export const fakeExchange =
+	(announcements: () => Announcement[]) =>
+	async (url: string): Promise<FetchedFile> => {
+		const asked = /corporates-corporateActions.*from_date=\d{2}-(\d{2})-(\d{4})/.exec(url);
+		if (!asked) return { status: 404, bytes: Buffer.alloc(0) };
+		const month = `${asked[2]}-${asked[1]}`;
+		const rows = announcements().filter((a) => feedDate(a.exDate)?.startsWith(month));
+		return { status: 200, bytes: Buffer.from(JSON.stringify(rows)) };
+	};
+
+/** What the server's market sync does for corporate actions, without the price files. */
+export async function syncCorporateActions(today = "2025-01-01") {
+	const problems: string[] = [];
+	await db.providerPayloads.where({ source: "nse_corp_actions_month" }).delete();
+	forgetFeedReads();
+	const feed = await syncCorporateActionFeed(today, problems);
+	if (problems.length > 0) throw new Error(problems.join("; "));
+	const verified = await verifyActions();
+	await explainCredits();
+	return { found: feed.stored, applied: verified.nowApplying, dividends: await settleDividends() };
+}
+
+/** The one person `.env.test` names as a superadmin, with the review desk. */
+export async function signUpSuperadmin() {
+	const first = await createUserAndLogin({ email: "superadmin@kosh.test" });
+	await db.users.where({ id: first.user.id }).update({ emailVerified: true });
+	// A fresh sign-in, so the session carries the confirmed address.
+	const session = await userLogin({ email: "superadmin@kosh.test", password: "password123" });
+	return { id: session.user.id, actions: createRouterClient(corporateActionsRouter, { context: session }) };
+}

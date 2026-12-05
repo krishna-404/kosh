@@ -13,12 +13,14 @@ const moneyStringZod = z.string().regex(/^\d{1,15}(\.\d{1,2})?$/, "An amount in 
 // ─── Dividends ──────────────────────────────────────────────────────────
 
 /**
- * `expected`: worked out from the exchange's announcement × the shares held
- * on the ex-date, and counted from that day as the best guess.
- * `confirmed`: a person said what arrived, and when.
- * `not_received`: a person said it never came; it is not counted.
+ * In India a dividend goes to the holder's bank, not into the broker's
+ * ledger. Returns count what the announcement says (× the shares held going
+ * into the ex-date), on the ex-date — that is final. What reached the bank is
+ * the person's own record, kept beside it to follow up a difference:
+ * `open`: nothing recorded yet · `received`: recorded · `missing`: the person
+ * says it has not come. All three are counted alike.
  */
-export const DIVIDEND_STATES = ["expected", "confirmed", "not_received"] as const;
+export const DIVIDEND_STATES = ["open", "received", "missing"] as const;
 export const dividendStateZod = z.enum(DIVIDEND_STATES);
 
 export const dividendZod = z.object({
@@ -26,55 +28,60 @@ export const dividendZod = z.object({
 	instrumentId: z.string(),
 	symbol: z.string(),
 	name: z.string(),
-	/** The day the share stopped carrying the dividend. */
+	/** The day the share stopped carrying the dividend — and the day it is counted on. */
 	exDate: z.string(),
-	/** The day it is counted on: the ex-date until someone says when it arrived. */
-	receivedOn: z.string(),
 	/** Shares held going into the ex-date. */
 	quantity: z.string(),
 	amountPerShare: z.string(),
-	/** Before any tax deducted at source. */
+	/** What returns count: announcement × shares, before any tax deducted at source. */
 	amount: z.string(),
+	/** False only for one a person entered that no announcement carries: a record, not counted. */
+	counted: z.boolean(),
 	state: dividendStateZod,
-	/** Worked out from the exchange's announcement, or entered by a person. */
+	/** What reached the bank, and when, as recorded. */
+	receivedOn: z.string().nullable(),
+	receivedAmount: z.string().nullable(),
+	/** The bank's transaction id. */
+	bankReference: z.string().nullable(),
+	/** Received − counted, signed ("-125.00"), once an amount is recorded. Tax deducted at source shows here. */
+	difference: z.string().nullable(),
 	source: z.enum(["feed", "person"]),
 	/** The exchange's own words: "Dividend - Rs 5 Per Share". */
 	announcement: z.string().nullable(),
 });
 export type Dividend = z.infer<typeof dividendZod>;
 
+const tallyZod = z.object({ count: z.number().int(), total: z.string() });
+
 export const dividendListZod = z.object({
 	account: accountRefZod,
-	/** The caller can confirm, change and add (Can edit or Owner). */
+	/** The caller can record what arrived (Can edit or Owner). */
 	canAnswer: z.boolean(),
-	/** Dividends still counted on Kosh's working alone. */
-	toConfirm: z.object({ count: z.number().int(), total: z.string() }),
-	/** Counted in the return: expected and confirmed, in the account's whole history. */
-	counted: z.object({ count: z.number().int(), total: z.string() }),
+	/** Counted in returns, in the account's whole history. */
+	counted: tallyZod,
+	/** With what reached the bank recorded: the count, and the total that arrived. */
+	received: tallyZod,
+	/** Nothing recorded yet. */
+	open: tallyZod,
+	/** Marked missing, or recorded with a different amount: worth following up. Total of the differences. */
+	followUp: tallyZod,
 	/** Newest first. */
 	dividends: z.array(dividendZod),
 });
 export type DividendList = z.infer<typeof dividendListZod>;
 
-/** Confirm dividends as expected: the ones named, or every one still waiting on the account. */
-export const confirmDividendsInputZod = z.object({
+/** "Arrived as announced": the ones named, or every open one on the account. Records the counted amount. */
+export const markReceivedInputZod = z.object({
 	accountId: z.string(),
 	dividendIds: z.array(z.string()).max(1000).optional(),
 });
 
-/** "The amount is different": what really arrived, and when. */
-export const changeDividendInputZod = z.object({
+/** What reached the bank, when, and the bank's reference for it. Changes nothing in returns. */
+export const dividendReceiptInputZod = z.object({
 	dividendId: z.string(),
-	amount: moneyStringZod,
+	receivedAmount: moneyStringZod,
 	receivedOn: z.iso.date(),
-});
-
-/** A dividend the exchange's feed did not carry. */
-export const recordDividendInputZod = z.object({
-	accountId: z.string(),
-	instrumentId: z.string(),
-	amount: moneyStringZod,
-	receivedOn: z.iso.date(),
+	bankReference: z.string().trim().max(60).optional(),
 });
 
 // ─── Fund-manager fees ──────────────────────────────────────────────────
