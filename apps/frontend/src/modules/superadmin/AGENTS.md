@@ -11,8 +11,9 @@ demergers, once for every account that held the share (contract:
   reviewers can see this" otherwise, and on any 403. The server is the gate.
 - **Every `review.*` call is rate-limited (~30/min)**: searches go through
   `useDebounced` (400 ms) and `searchable` (2 characters or more); keep it so.
-- **After a decision** refresh with `useRefreshAfterDecision`: the desk list,
-  every account's `forAccount`, the questions and the money figures.
+- **After a decision** refresh with `useRefreshMoney` (it covers
+  `corporateActions` too): the desk, every account's list, the questions and
+  every figure follow a decision at once.
 - A share Kosh does not know yet comes back from `searchShares` with
   `id: null`; `addShare({ isin })` makes it known before its id is used.
 - Account screens never decide: the Statements tab only shows

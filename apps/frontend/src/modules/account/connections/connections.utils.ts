@@ -106,7 +106,7 @@ export const stepFraction = (progress: Pick<SyncProgress, "window"> | null): num
 };
 
 /** A span of days, formatted for words: "1 Apr" – "30 Jun 2024". */
-export interface SpanEnds {
+interface SpanEnds {
 	/** The start drops its year when the end shares it. */
 	from: string;
 	/** Null when the span is one day. */
@@ -128,7 +128,7 @@ export const spanEnds = (span: { from: string; to: string }, through: string): S
 };
 
 /** The window being read, for the headline: its days, and its place among all (when several). */
-export interface WindowWords {
+interface WindowWords {
 	span: SpanEnds;
 	place: { index: number; count: number } | null;
 }

@@ -11,8 +11,8 @@ import { useCanReview } from "@frontend/modules/superadmin/review.queries";
 import { useState } from "react";
 import { Link } from "react-router";
 import { NavLinkItem } from "./NavLinkItem";
-import { UserMenu } from "./UserMenu";
 import { TOP_INSET } from "./top-inset";
+import { UserMenu } from "./UserMenu";
 
 const SIDEBAR_WIDTH = 252;
 

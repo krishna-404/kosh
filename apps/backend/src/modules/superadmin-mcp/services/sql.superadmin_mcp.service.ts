@@ -26,7 +26,7 @@ export async function closeReaderPool(): Promise<void> {
 	pool = null;
 }
 
-export interface QueryAnswer {
+interface QueryAnswer {
 	columns: string[];
 	rows: unknown[][];
 	/** More rows matched than were returned. */

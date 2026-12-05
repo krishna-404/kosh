@@ -25,7 +25,9 @@ import { change } from "../db_script";
 
 change(async (db, up) => {
 	if (!up) return;
-	await db.adapter.query(`ALTER TYPE "instrument_alias_kind_enum" ADD VALUE IF NOT EXISTS 'broker_security_id'`);
+	await db.adapter.query(
+		`ALTER TYPE "instrument_alias_kind_enum" ADD VALUE IF NOT EXISTS 'broker_security_id'`,
+	);
 });
 
 change(async (db) => {
@@ -38,12 +40,21 @@ change(async (db) => {
 		counterpartInstrumentId: t.add(
 			t
 				.string(26)
-				.foreignKey("instruments", "id", { onUpdate: "RESTRICT", onDelete: "RESTRICT" })
+				.foreignKey("instruments", "id", {
+					onUpdate: "RESTRICT",
+					onDelete: "RESTRICT",
+				})
 				.nullable(),
 		),
 		costFraction: t.add(t.decimal(14, 12).nullable()),
 		reviewedByUserId: t.add(
-			t.uuid().foreignKey("users", "id", { onUpdate: "RESTRICT", onDelete: "SET NULL" }).nullable(),
+			t
+				.uuid()
+				.foreignKey("users", "id", {
+					onUpdate: "RESTRICT",
+					onDelete: "SET NULL",
+				})
+				.nullable(),
 		),
 		reviewedAt: t.add(t.timestamp().nullable()),
 		reviewNote: t.add(t.text().nullable()),
@@ -80,7 +91,9 @@ change(async (db) => {
 
 change(async (db, up) => {
 	if (!up) return;
-	await db.adapter.query(`CREATE INDEX "corporate_actions_state_idx" ON "corporate_actions" ("state")`);
+	await db.adapter.query(
+		`CREATE INDEX "corporate_actions_state_idx" ON "corporate_actions" ("state")`,
+	);
 	await db.adapter.query(
 		`CREATE UNIQUE INDEX "raw_share_credits_live_idx" ON "raw_share_credits" ("account_id", "broker_ref") WHERE "is_live"`,
 	);

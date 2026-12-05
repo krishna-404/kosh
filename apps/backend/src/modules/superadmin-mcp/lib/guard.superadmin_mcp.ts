@@ -18,7 +18,7 @@ const STEPS_AROUND =
 	/\b(set_config|pg_read_\w*|pg_ls_\w*|pg_stat_file|lo_\w+|dblink\w*|pg_terminate_backend|pg_cancel_backend|pg_sleep\w*|pg_advisory\w*|copy|\w*_to_xml\w*|pg_reload_conf|pg_rotate_logfile)\b/i;
 
 /** The statement without the semicolon and space it may end with. */
-export const oneStatement = (sql: string): string =>
+const oneStatement = (sql: string): string =>
 	sql.trim().replace(/;\s*$/, "").trim();
 
 /** Why this query is refused, or null when it may run. */

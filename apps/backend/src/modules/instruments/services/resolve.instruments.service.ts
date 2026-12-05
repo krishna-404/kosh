@@ -16,7 +16,7 @@ import { findInstrumentsByIsin, shareLineOf } from "./isin.instruments.service";
  * named by its newest ISIN, the others kept as `old_isin` aliases.
  */
 
-export interface NamedRow {
+interface NamedRow {
 	isin: string | null;
 	symbol: string;
 	exchange: string | null;
@@ -26,12 +26,18 @@ export interface NamedRow {
 const serialOf = (isin: string) => Number(isin.slice(9, 11));
 
 /** Brokers whose own names for a share are worth remembering. */
-const isAliasBroker = (broker: string): broker is Extract<Broker, "zerodha" | "dhan"> =>
+const isAliasBroker = (
+	broker: string,
+): broker is Extract<Broker, "zerodha" | "dhan"> =>
 	broker === "zerodha" || broker === "dhan";
 
-export async function resolveInstruments(rows: readonly NamedRow[], broker: string): Promise<Map<string, string>> {
+export async function resolveInstruments(
+	rows: readonly NamedRow[],
+	broker: string,
+): Promise<Map<string, string>> {
 	const first = new Map<string, NamedRow>();
-	for (const row of rows) if (row.isin && !first.has(row.isin)) first.set(row.isin, row);
+	for (const row of rows)
+		if (row.isin && !first.has(row.isin)) first.set(row.isin, row);
 	const isins = [...first.keys()];
 	if (isins.length === 0) return new Map();
 
@@ -40,7 +46,11 @@ export async function resolveInstruments(rows: readonly NamedRow[], broker: stri
 
 	// Known by the broker's own number for it.
 	const sidOf = (isin: string) => first.get(isin)?.brokerSecurityId ?? null;
-	const sids = [...new Set(isins.filter((i) => !idByIsin.has(i)).flatMap((i) => sidOf(i) ?? []))];
+	const sids = [
+		...new Set(
+			isins.filter((i) => !idByIsin.has(i)).flatMap((i) => sidOf(i) ?? []),
+		),
+	];
 	if (sids.length > 0) {
 		const known = new Map(
 			(
@@ -65,12 +75,18 @@ export async function resolveInstruments(rows: readonly NamedRow[], broker: stri
 			sidOf(isin) ??
 			isin;
 		const sid = sidOf(isin);
-		const joined = sid ? [...groups.entries()].find(([, list]) => list.some((other) => sidOf(other) === sid))?.[0] : undefined;
+		const joined = sid
+			? [...groups.entries()].find(([, list]) =>
+					list.some((other) => sidOf(other) === sid),
+				)?.[0]
+			: undefined;
 		const at = joined ?? key;
 		groups.set(at, [...(groups.get(at) ?? []), isin]);
 	}
 	for (const group of groups.values()) {
-		const newest = [...group].sort((a, b) => (shareLineOf(a) && shareLineOf(b) ? serialOf(b) - serialOf(a) : 0))[0] as string;
+		const newest = [...group].sort((a, b) =>
+			shareLineOf(a) && shareLineOf(b) ? serialOf(b) - serialOf(a) : 0,
+		)[0] as string;
 		const seen = first.get(newest) as NamedRow;
 		const created = await db.instruments
 			.create({
@@ -79,14 +95,21 @@ export async function resolveInstruments(rows: readonly NamedRow[], broker: stri
 				symbolCanonical: seen.symbol,
 				name: seen.symbol,
 				currency: "INR",
-				exchangeCalendar: seen.exchange === "NSE" || seen.exchange === "BSE" ? seen.exchange : null,
+				exchangeCalendar:
+					seen.exchange === "NSE" || seen.exchange === "BSE"
+						? seen.exchange
+						: null,
 			})
 			.select("id");
 		for (const isin of group) idByIsin.set(isin, created.id);
 		const older = group.filter((isin) => isin !== newest);
 		if (older.length > 0)
 			await db.instrumentAliases.createMany(
-				older.map((alias) => ({ instrumentId: created.id, aliasKind: "old_isin" as const, alias })),
+				older.map((alias) => ({
+					instrumentId: created.id,
+					aliasKind: "old_isin" as const,
+					alias,
+				})),
 			);
 	}
 
@@ -108,27 +131,56 @@ async function rememberBrokerNames(
 			await db.instrumentAliases
 				.where({
 					OR: [
-						{ instrumentId: { in: ids }, aliasKind: "broker_symbol", broker: brokerEnum },
-						{ aliasKind: "broker_security_id", alias: { in: [...first.values()].flatMap((r) => r.brokerSecurityId ?? []) } },
+						{
+							instrumentId: { in: ids },
+							aliasKind: "broker_symbol",
+							broker: brokerEnum,
+						},
+						{
+							aliasKind: "broker_security_id",
+							alias: {
+								in: [...first.values()].flatMap(
+									(r) => r.brokerSecurityId ?? [],
+								),
+							},
+						},
 					],
 				})
 				.select("aliasKind", "alias", "instrumentId")
-		).map((a) => (a.aliasKind === "broker_security_id" ? `sid:${a.alias}` : `${a.instrumentId}:${a.alias}`)),
+		).map((a) =>
+			a.aliasKind === "broker_security_id"
+				? `sid:${a.alias}`
+				: `${a.instrumentId}:${a.alias}`,
+		),
 	);
-	const wanted: { instrumentId: string; alias: string; aliasKind: "broker_symbol" | "broker_security_id" }[] = [];
+	const wanted: {
+		instrumentId: string;
+		alias: string;
+		aliasKind: "broker_symbol" | "broker_security_id";
+	}[] = [];
 	for (const [isin, row] of first) {
 		const instrumentId = idByIsin.get(isin);
 		if (!instrumentId) continue;
 		if (!have.has(`${instrumentId}:${row.symbol}`)) {
 			have.add(`${instrumentId}:${row.symbol}`);
-			wanted.push({ instrumentId, alias: row.symbol, aliasKind: "broker_symbol" });
+			wanted.push({
+				instrumentId,
+				alias: row.symbol,
+				aliasKind: "broker_symbol",
+			});
 		}
 		const sid = row.brokerSecurityId;
 		if (sid && !have.has(`sid:${sid}`)) {
 			have.add(`sid:${sid}`);
-			wanted.push({ instrumentId, alias: sid, aliasKind: "broker_security_id" });
+			wanted.push({
+				instrumentId,
+				alias: sid,
+				aliasKind: "broker_security_id",
+			});
 		}
 	}
 	for (let i = 0; i < wanted.length; i += 500)
-		await db.instrumentAliases.createMany(wanted.slice(i, i + 500).map((a) => ({ ...a, broker: brokerEnum })));
+		await db.instrumentAliases.createMany(
+			wanted.slice(i, i + 500).map((a) => ({ ...a, broker: brokerEnum })),
+		);
 }

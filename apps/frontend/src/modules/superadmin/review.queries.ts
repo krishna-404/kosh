@@ -1,7 +1,5 @@
-import { useRefreshMoney } from "@frontend/modules/money/money.queries";
 import { orpc } from "@frontend/utils/orpc.tanstack.client";
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { ReviewFilter } from "./review.utils";
 
 /**
@@ -33,21 +31,3 @@ export const useShareSearch = (text: string | undefined) =>
 			staleTime: 5 * 60_000,
 		}),
 	);
-
-/**
- * After a decision: the desk, what every account shows of its actions, the
- * questions and every figure — holdings everywhere follow a decision at once.
- */
-export const useRefreshAfterDecision = () => {
-	const refreshMoney = useRefreshMoney();
-	const queryClient = useQueryClient();
-	return useCallback(
-		() =>
-			Promise.all([
-				refreshMoney(),
-				queryClient.invalidateQueries({ queryKey: orpc.corporateActions.review.list.key() }),
-				queryClient.invalidateQueries({ queryKey: orpc.corporateActions.forAccount.key() }),
-			]),
-		[refreshMoney, queryClient],
-	);
-};

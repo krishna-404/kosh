@@ -1,5 +1,8 @@
 import { db } from "@backend/db/db";
-import { bumpLedger, setHoldingEventSource } from "@backend/modules/metrics/services/series.metrics.service";
+import {
+	bumpLedger,
+	setHoldingEventSource,
+} from "@backend/modules/metrics/services/series.metrics.service";
 import { announceQuietly } from "@backend/modules/realtime/services/realtime.service";
 import {
 	eventsReaching,
@@ -15,7 +18,7 @@ import { HOLDING_ACTIONS } from "@connected-repo/zod-schemas/kosh/corporate_acti
 // the holding to another company; a demerger adds one.
 
 /** The actions that apply, as holding events, for these shares and every company they lead to. */
-export async function loadHoldingEvents(
+async function loadHoldingEvents(
 	instrumentIds: Iterable<string>,
 	options: { except?: string } = {},
 ): Promise<HoldingEvent[]> {
@@ -24,15 +27,20 @@ export async function loadHoldingEvents(
 	const found = new Map<string, HoldingEvent>();
 	let frontier = start;
 	while (frontier.length > 0) {
-		const rows = await db.corporateActions
-			.where({
-				state: "applies",
-				actionType: { in: [...HOLDING_ACTIONS] },
-				instrumentId: { in: frontier },
-				...(options.except ? { id: { not: options.except } } : {}),
-			})
-			.whereSql`"quantity_factor" IS NOT NULL AND "quantity_factor" > 0`
-			.select("id", "instrumentId", "actionType", "exDate", "quantityFactor", "counterpartInstrumentId", "costFraction");
+		const rows = await db.corporateActions.where({
+			state: "applies",
+			actionType: { in: [...HOLDING_ACTIONS] },
+			instrumentId: { in: frontier },
+			...(options.except ? { id: { not: options.except } } : {}),
+		}).whereSql`"quantity_factor" IS NOT NULL AND "quantity_factor" > 0`.select(
+			"id",
+			"instrumentId",
+			"actionType",
+			"exDate",
+			"quantityFactor",
+			"counterpartInstrumentId",
+			"costFraction",
+		);
 		frontier = [];
 		for (const r of rows) {
 			const merging = r.actionType === "merger" || r.actionType === "demerger";
@@ -45,7 +53,8 @@ export async function loadHoldingEvents(
 				factor: Number(r.quantityFactor),
 				counterpartId,
 				keep: r.actionType === "demerger",
-				costFraction: r.actionType === "demerger" ? Number(r.costFraction ?? 0) : 1,
+				costFraction:
+					r.actionType === "demerger" ? Number(r.costFraction ?? 0) : 1,
 			});
 			if (counterpartId && !reached.has(counterpartId)) {
 				reached.add(counterpartId);
@@ -62,7 +71,10 @@ export interface Book {
 }
 
 /** Each account's trades and the events that touch what it traded. */
-export async function loadBooks(accountIds: readonly string[], options: { except?: string } = {}): Promise<Map<string, Book>> {
+export async function loadBooks(
+	accountIds: readonly string[],
+	options: { except?: string } = {},
+): Promise<Map<string, Book>> {
 	const books = new Map<string, Book>();
 	if (accountIds.length === 0) return books;
 	const rows = await db.trades
@@ -92,7 +104,10 @@ export async function loadBooks(accountIds: readonly string[], options: { except
  * An event ON the day is left out — a dividend with the same ex-date as a
  * bonus is paid on the shares held before the bonus.
  */
-export function heldGoingInto(book: Book | undefined, date: string): Map<string, number> {
+export function heldGoingInto(
+	book: Book | undefined,
+	date: string,
+): Map<string, number> {
 	if (!book) return new Map();
 	return holdingsAtStartOf(
 		book.trades,
@@ -103,7 +118,10 @@ export function heldGoingInto(book: Book | undefined, date: string): Map<string,
 
 /** Every share an account has held: traded, or reached through a merger or demerger. */
 export const sharesOf = (book: Book): Set<string> =>
-	new Set([...book.trades.map((t) => t.instrumentId), ...book.events.flatMap((e) => (e.counterpartId ? [e.counterpartId] : []))]);
+	new Set([
+		...book.trades.map((t) => t.instrumentId),
+		...book.events.flatMap((e) => (e.counterpartId ? [e.counterpartId] : [])),
+	]);
 
 // ─── When what is held changes ──────────────────────────────────────────
 
@@ -113,12 +131,16 @@ export const sharesOf = (book: Book): Set<string> =>
  * this one does not know them.
  */
 const listeners: ((accountId?: string) => Promise<unknown>)[] = [];
-export const onHoldingsChanged = (listener: (accountId?: string) => Promise<unknown>): void => {
+export const onHoldingsChanged = (
+	listener: (accountId?: string) => Promise<unknown>,
+): void => {
 	listeners.push(listener);
 };
 
 /** An action on these shares started or stopped applying: everyone who held them is worked out again. */
-export async function holdingsChanged(instrumentIds: readonly string[]): Promise<void> {
+export async function holdingsChanged(
+	instrumentIds: readonly string[],
+): Promise<void> {
 	if (instrumentIds.length === 0) return;
 	// Held directly, or through a merger or demerger that led here.
 	const accounts = await db.$query<{ account_id: string }>`
@@ -132,7 +154,8 @@ export async function holdingsChanged(instrumentIds: readonly string[]): Promise
 	for (const { account_id } of accounts.rows) await bumpLedger(account_id);
 	for (const listener of listeners) await listener();
 	// Open screens read again once everything resting on the holdings has followed.
-	for (const { account_id } of accounts.rows) announceQuietly({ type: "ledger", accountId: account_id });
+	for (const { account_id } of accounts.rows)
+		announceQuietly({ type: "ledger", accountId: account_id });
 }
 
 // The valuation asks here how holdings changed without a trade.

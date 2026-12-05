@@ -59,8 +59,17 @@ const file = (accountId: string, fileName: string, text: string) => ({
 	contentBase64: Buffer.from(text).toString("base64"),
 });
 const holdingsFile = (rows: string[]) =>
-	["Equity Holdings Statement as on 2024-12-31,,,,", "Symbol,ISIN,Sector,Quantity Available,Average Price", ...rows].join("\n");
-const announced = (subject: string, exDate: string): Announcement => ({ symbol: "ALPHAX", isin: ALPHAX, subject, exDate });
+	[
+		"Equity Holdings Statement as on 2024-12-31,,,,",
+		"Symbol,ISIN,Sector,Quantity Available,Average Price",
+		...rows,
+	].join("\n");
+const announced = (subject: string, exDate: string): Announcement => ({
+	symbol: "ALPHAX",
+	isin: ALPHAX,
+	subject,
+	exDate,
+});
 
 let announcements: Announcement[];
 
@@ -72,11 +81,22 @@ describe("Corporate actions", () => {
 	let restoreFetcher: () => void;
 	let unfix: () => void;
 
-	const holding = async (who: Person = anil, accountId: string = account, symbol = "ALPHAX") =>
-		(await who.money.holdings({ scope: { kind: "account", id: accountId } })).holdings.find((h) => h.symbol === symbol);
+	const holding = async (
+		who: Person = anil,
+		accountId: string = account,
+		symbol = "ALPHAX",
+	) =>
+		(
+			await who.money.holdings({ scope: { kind: "account", id: accountId } })
+		).holdings.find((h) => h.symbol === symbol);
 	const bars = async (instrumentId: string, closes: [string, number][]) => {
 		await db.priceBars.createMany(
-			closes.map(([barDate, close]) => ({ instrumentId, barDate, close: String(close), source: "nse" })),
+			closes.map(([barDate, close]) => ({
+				instrumentId,
+				barDate,
+				close: String(close),
+				source: "nse",
+			})),
 		);
 		await db.marketState.where({ id: 1 }).increment("pricesVersion");
 	};
@@ -91,16 +111,34 @@ describe("Corporate actions", () => {
 			announced("Annual General Meeting", "10-Jul-2024"),
 			announced("Dividend - Rs 5 Per Share", "01-Aug-2024"),
 		];
-		await db.users.where({ id: defaultContext.user.id }).update({ emailVerified: true });
+		await db.users
+			.where({ id: defaultContext.user.id })
+			.update({ emailVerified: true });
 		anil = as(defaultContext);
 		holder = (await anil.portfolio.createPerson({ displayName: "Anil" })).id;
-		account = (await anil.portfolio.createAccount({ personId: holder, broker: "zerodha", label: "Anil · Zerodha" })).id;
+		account = (
+			await anil.portfolio.createAccount({
+				personId: holder,
+				broker: "zerodha",
+				label: "Anil · Zerodha",
+			})
+		).id;
 		await anil.imports.apply(
-			file(account, "tb.csv", tradebook([trade("T1", "2024-01-02", 100, 500), trade("T2", "2024-07-01", 50, 290)])),
+			file(
+				account,
+				"tb.csv",
+				tradebook([
+					trade("T1", "2024-01-02", 100, 500),
+					trade("T2", "2024-07-01", 50, 290),
+				]),
+			),
 		);
-		alphax = (await db.instruments.where({ isin: ALPHAX }).select("id").take()).id;
+		alphax = (await db.instruments.where({ isin: ALPHAX }).select("id").take())
+			.id;
 		// As the price sync would have left it: listed on NSE, priced from the first trade.
-		await db.instruments.where({ id: alphax }).update({ priceSource: "nse", trackedSince: "2024-01-02" });
+		await db.instruments
+			.where({ id: alphax })
+			.update({ priceSource: "nse", trackedSince: "2024-01-02" });
 		await bars(alphax, [
 			["2024-01-02", 500],
 			["2024-12-31", 300],
@@ -119,14 +157,23 @@ describe("Corporate actions", () => {
 		]);
 
 	it("without the bonus, the holding reads as half of what it is", async () => {
-		expect(await holding()).toMatchObject({ quantity: "150", value: "45000.00" });
+		expect(await holding()).toMatchObject({
+			quantity: "150",
+			value: "45000.00",
+		});
 	});
 
 	it("applies a bonus once the announcement and NSE's prices agree — to the shares held on the ex-date only", async () => {
 		await pricesShowTheBonus();
-		expect(await syncCorporateActions()).toMatchObject({ found: 2, applied: 1 }); // the bonus and the dividend
+		expect(await syncCorporateActions()).toMatchObject({
+			found: 2,
+			applied: 1,
+		}); // the bonus and the dividend
 		// 100 became 200; the 50 bought in July were bought after the bonus.
-		expect(await holding()).toMatchObject({ quantity: "250", value: "75000.00" });
+		expect(await holding()).toMatchObject({
+			quantity: "250",
+			value: "75000.00",
+		});
 		expect(await anil.actions.forAccount({ accountId: account })).toEqual([
 			expect.objectContaining({
 				share: expect.objectContaining({ symbol: "ALPHAX" }),
@@ -141,7 +188,10 @@ describe("Corporate actions", () => {
 		expect(await anil.questions.list({ accountId: account })).toEqual([]);
 
 		// Fetching and checking again changes nothing.
-		expect(await syncCorporateActions()).toMatchObject({ found: 0, applied: 0 });
+		expect(await syncCorporateActions()).toMatchObject({
+			found: 0,
+			applied: 0,
+		});
 		expect((await holding())?.quantity).toBe("250");
 	});
 
@@ -149,10 +199,17 @@ describe("Corporate actions", () => {
 		await syncCorporateActions();
 		expect((await holding())?.quantity).toBe("150");
 		const [waiting] = await anil.actions.forAccount({ accountId: account });
-		expect(waiting).toMatchObject({ state: "review", quantityBefore: "100", quantityAfter: "200", sources: ["nse_feed"] });
+		expect(waiting).toMatchObject({
+			state: "review",
+			quantityBefore: "100",
+			quantityAfter: "200",
+			sources: ["nse_feed"],
+		});
 
 		// Nobody but a superadmin decides — not even the account's owner.
-		await expect(anil.actions.review.list({ state: "review" })).rejects.toMatchObject({ code: "FORBIDDEN" });
+		await expect(
+			anil.actions.review.list({ state: "review" }),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
 		expect(await anil.actions.canReview()).toEqual({ canReview: false });
 		const boss = await signUpSuperadmin();
 		expect(await boss.actions.canReview()).toEqual({ canReview: true });
@@ -172,7 +229,9 @@ describe("Corporate actions", () => {
 			note: "Company's filing: 1:1 bonus, record date 3 June 2024",
 		});
 		expect((await holding())?.quantity).toBe("250");
-		expect((await anil.actions.forAccount({ accountId: account }))[0]?.sources).toEqual(["nse_feed", "superadmin"]);
+		expect(
+			(await anil.actions.forAccount({ accountId: account }))[0]?.sources,
+		).toEqual(["nse_feed", "superadmin"]);
 
 		// Kosh's own checks never move a decision a superadmin made.
 		await syncCorporateActions();
@@ -181,7 +240,12 @@ describe("Corporate actions", () => {
 
 	it("takes a price move that does not fit as a reason to doubt, not a confirmation", async () => {
 		await pricesShowTheBonus();
-		announcements = [announced("Face Value Split (Sub-Division) - From Rs 10/- Per Share To Re 1/- Per Share", "03-Jun-2024")];
+		announcements = [
+			announced(
+				"Face Value Split (Sub-Division) - From Rs 10/- Per Share To Re 1/- Per Share",
+				"03-Jun-2024",
+			),
+		];
 		expect(await syncCorporateActions()).toMatchObject({ applied: 0 });
 		expect((await holding())?.quantity).toBe("150");
 		const boss = await signUpSuperadmin();
@@ -190,13 +254,18 @@ describe("Corporate actions", () => {
 	});
 
 	it("never guesses a ratio it could not read", async () => {
-		announcements = [announced("Bonus issue as approved by the Board", "03-Jun-2024")];
+		announcements = [
+			announced("Bonus issue as approved by the Board", "03-Jun-2024"),
+		];
 		await pricesShowTheBonus();
 		await syncCorporateActions();
 		expect((await holding())?.quantity).toBe("150");
 		const boss = await signUpSuperadmin();
 		const [item] = await boss.actions.review.list({ state: "review" });
-		expect(item).toMatchObject({ quantityFactor: null, stateReason: "Kosh could not read the ratio" });
+		expect(item).toMatchObject({
+			quantityFactor: null,
+			stateReason: "Kosh could not read the ratio",
+		});
 		await boss.actions.review.decide({
 			verdict: "applies",
 			actionId: item?.actionId as string,
@@ -211,22 +280,49 @@ describe("Corporate actions", () => {
 	it("counts what applies for every account that held the share, and none that bought later", async () => {
 		await pricesShowTheBonus();
 		await syncCorporateActions();
-		const later = (await anil.portfolio.createAccount({ personId: holder, broker: "manual", label: "Anil · Later" })).id;
-		await anil.imports.apply(file(later, "tb.csv", tradebook([trade("T9", "2024-07-01", 50, 290)])));
+		const later = (
+			await anil.portfolio.createAccount({
+				personId: holder,
+				broker: "manual",
+				label: "Anil · Later",
+			})
+		).id;
+		await anil.imports.apply(
+			file(later, "tb.csv", tradebook([trade("T9", "2024-07-01", 50, 290)])),
+		);
 		expect(await anil.actions.forAccount({ accountId: later })).toEqual([]);
 		expect((await holding(anil, later))?.quantity).toBe("50");
 
 		// Another family's account, uploaded after the fact: already counted, nothing to settle.
 		const deepak = await signUp();
-		const theirs = (await deepak.portfolio.createPerson({ displayName: "Deepak" })).id;
-		const theirAccount = (await deepak.portfolio.createAccount({ personId: theirs, broker: "zerodha", label: "Deepak" })).id;
-		await deepak.imports.apply(file(theirAccount, "tb.csv", tradebook([trade("T5", "2024-02-01", 10, 510)])));
+		const theirs = (
+			await deepak.portfolio.createPerson({ displayName: "Deepak" })
+		).id;
+		const theirAccount = (
+			await deepak.portfolio.createAccount({
+				personId: theirs,
+				broker: "zerodha",
+				label: "Deepak",
+			})
+		).id;
+		await deepak.imports.apply(
+			file(
+				theirAccount,
+				"tb.csv",
+				tradebook([trade("T5", "2024-02-01", 10, 510)]),
+			),
+		);
 		expect((await holding(deepak, theirAccount))?.quantity).toBe("20");
-		await expect(deepak.actions.forAccount({ accountId: account })).rejects.toMatchObject({ code: "NOT_FOUND" });
+		await expect(
+			deepak.actions.forAccount({ accountId: account }),
+		).rejects.toMatchObject({ code: "NOT_FOUND" });
 	});
 
 	it("takes a broker's share credit as the second source, and sends one nothing explains to a superadmin", async () => {
-		const batch = await db.importBatches.where({ accountId: account }).select("id").take();
+		const batch = await db.importBatches
+			.where({ accountId: account })
+			.select("id")
+			.take();
 		const credit = (ref: string, date: string, quantity: number) =>
 			db.rawShareCredits.create({
 				batchId: batch.id,
@@ -242,7 +338,11 @@ describe("Corporate actions", () => {
 		await credit("c1", "2024-06-05", 100);
 		await credit("c2", "2024-10-10", 50); // ×1.2 on 250 — no announcement says so
 		expect(await syncCorporateActions()).toMatchObject({ applied: 1 });
-		expect((await anil.actions.forAccount({ accountId: account })).find((a) => a.actionType === "bonus")).toMatchObject({
+		expect(
+			(await anil.actions.forAccount({ accountId: account })).find(
+				(a) => a.actionType === "bonus",
+			),
+		).toMatchObject({
 			state: "applies",
 			sources: ["nse_feed", "broker_credit"],
 		});
@@ -263,37 +363,94 @@ describe("Corporate actions", () => {
 
 	it("takes a holdings statement as the second source, and tells the person when a share is being checked", async () => {
 		await syncCorporateActions();
-		await anil.imports.apply(file(account, "holdings.csv", holdingsFile([`ALPHAX,${ALPHAX},IT,250,300.00`])));
+		await anil.imports.apply(
+			file(
+				account,
+				"holdings.csv",
+				holdingsFile([`ALPHAX,${ALPHAX},IT,250,300.00`]),
+			),
+		);
 		expect(await syncCorporateActions()).toMatchObject({ applied: 1 });
 		expect((await holding())?.quantity).toBe("250");
 		expect(await anil.questions.list({ accountId: account })).toEqual([]);
 
 		// An announcement Kosh cannot read: the mismatch is shown, marked as being checked.
-		announcements = [announced("Bonus issue as approved by the Board", "02-Sep-2024")];
-		const other = (await anil.portfolio.createAccount({ personId: holder, broker: "zerodha", label: "Anil · Other" })).id;
-		await anil.imports.apply(file(other, "tb.csv", tradebook([trade("T7", "2024-07-02", 10, 290)])));
-		await anil.imports.apply(file(other, "h.csv", holdingsFile([`ALPHAX,${ALPHAX},IT,15,200.00`])));
+		announcements = [
+			announced("Bonus issue as approved by the Board", "02-Sep-2024"),
+		];
+		const other = (
+			await anil.portfolio.createAccount({
+				personId: holder,
+				broker: "zerodha",
+				label: "Anil · Other",
+			})
+		).id;
+		await anil.imports.apply(
+			file(other, "tb.csv", tradebook([trade("T7", "2024-07-02", 10, 290)])),
+		);
+		await anil.imports.apply(
+			file(other, "h.csv", holdingsFile([`ALPHAX,${ALPHAX},IT,15,200.00`])),
+		);
 		await syncCorporateActions();
 		const [mismatch] = await anil.questions.list({ accountId: other });
-		expect(mismatch).toMatchObject({ kind: "holding_mismatch", expected: "10", reported: "15", beingChecked: true });
+		expect(mismatch).toMatchObject({
+			kind: "holding_mismatch",
+			expected: "10",
+			reported: "15",
+			beingChecked: true,
+		});
 	});
 
 	it("catches what no feed carries from the holdings statement, and a superadmin's entry applies to everyone", async () => {
 		announcements = [];
 		await syncCorporateActions();
 		await anil.imports.apply(
-			file(account, "holdings.csv", holdingsFile([`ALPHAX,${ALPHAX},IT,250,300.00`, "GHOSTX,INE009Z01019,IT,10,50.00"])),
+			file(
+				account,
+				"holdings.csv",
+				holdingsFile([
+					`ALPHAX,${ALPHAX},IT,250,300.00`,
+					"GHOSTX,INE009Z01019,IT,10,50.00",
+				]),
+			),
 		);
-		const mismatches = (await anil.questions.list({ accountId: account })).filter((q) => q.kind === "holding_mismatch");
+		const mismatches = (
+			await anil.questions.list({ accountId: account })
+		).filter((q) => q.kind === "holding_mismatch");
 		expect(mismatches).toEqual([
-			expect.objectContaining({ symbol: "ALPHAX", expected: "150", reported: "250", beingChecked: false, instrumentId: alphax }),
-			expect.objectContaining({ symbol: "GHOSTX", expected: "0", reported: "10", instrumentId: null }),
+			expect.objectContaining({
+				symbol: "ALPHAX",
+				expected: "150",
+				reported: "250",
+				beingChecked: false,
+				instrumentId: alphax,
+			}),
+			expect.objectContaining({
+				symbol: "GHOSTX",
+				expected: "0",
+				reported: "10",
+				instrumentId: null,
+			}),
 		]);
 
 		const deepak = await signUp();
-		const theirs = (await deepak.portfolio.createPerson({ displayName: "Deepak" })).id;
-		const theirAccount = (await deepak.portfolio.createAccount({ personId: theirs, broker: "zerodha", label: "Deepak" })).id;
-		await deepak.imports.apply(file(theirAccount, "tb.csv", tradebook([trade("T5", "2024-01-02", 10, 500)])));
+		const theirs = (
+			await deepak.portfolio.createPerson({ displayName: "Deepak" })
+		).id;
+		const theirAccount = (
+			await deepak.portfolio.createAccount({
+				personId: theirs,
+				broker: "zerodha",
+				label: "Deepak",
+			})
+		).id;
+		await deepak.imports.apply(
+			file(
+				theirAccount,
+				"tb.csv",
+				tradebook([trade("T5", "2024-01-02", 10, 500)]),
+			),
+		);
 
 		const boss = await signUpSuperadmin();
 		await boss.actions.review.create({
@@ -305,20 +462,43 @@ describe("Corporate actions", () => {
 		});
 		expect((await holding())?.quantity).toBe("250");
 		expect((await holding(deepak, theirAccount))?.quantity).toBe("20");
-		const left = (await anil.questions.list({ accountId: account })).filter((q) => q.kind === "holding_mismatch");
-		expect(left.map((q) => q.kind === "holding_mismatch" && q.symbol)).toEqual(["GHOSTX"]);
-		await anil.questions.dismissHoldingMismatch({ accountId: account, symbol: "GHOSTX", asOf: "2024-12-31" });
+		const left = (await anil.questions.list({ accountId: account })).filter(
+			(q) => q.kind === "holding_mismatch",
+		);
+		expect(left.map((q) => q.kind === "holding_mismatch" && q.symbol)).toEqual([
+			"GHOSTX",
+		]);
+		await anil.questions.dismissHoldingMismatch({
+			accountId: account,
+			symbol: "GHOSTX",
+			asOf: "2024-12-31",
+		});
 		expect(await anil.questions.list({ accountId: account })).toEqual([]);
 	});
 
 	it("suggests a split or bonus when the statement shows a clean multiple", async () => {
 		announcements = [];
 		await syncCorporateActions();
-		const later = (await anil.portfolio.createAccount({ personId: holder, broker: "zerodha", label: "Anil · Old" })).id;
-		await anil.imports.apply(file(later, "tb.csv", tradebook([trade("T6", "2024-01-02", 100, 500)])));
-		await anil.imports.apply(file(later, "h.csv", holdingsFile([`ALPHAX,${ALPHAX},IT,200,250`])));
+		const later = (
+			await anil.portfolio.createAccount({
+				personId: holder,
+				broker: "zerodha",
+				label: "Anil · Old",
+			})
+		).id;
+		await anil.imports.apply(
+			file(later, "tb.csv", tradebook([trade("T6", "2024-01-02", 100, 500)])),
+		);
+		await anil.imports.apply(
+			file(later, "h.csv", holdingsFile([`ALPHAX,${ALPHAX},IT,200,250`])),
+		);
 		const [mismatch] = await anil.questions.list({ accountId: later });
-		expect(mismatch).toMatchObject({ kind: "holding_mismatch", expected: "100", reported: "200", likelyFactor: 2 });
+		expect(mismatch).toMatchObject({
+			kind: "holding_mismatch",
+			expected: "100",
+			reported: "200",
+			likelyFactor: 2,
+		});
 	});
 
 	it("moves a merged holding to the company it became, carrying what was paid for it", async () => {
@@ -328,11 +508,19 @@ describe("Corporate actions", () => {
 		// BETAX is listed, but nobody has held it yet: the superadmin makes it known.
 		const betax = (
 			await db.instruments
-				.create({ kind: "equity", isin: "INE002B01011", symbolCanonical: "BETAX", name: "Beta Industries Ltd", currency: "INR" })
+				.create({
+					kind: "equity",
+					isin: "INE002B01011",
+					symbolCanonical: "BETAX",
+					name: "Beta Industries Ltd",
+					currency: "INR",
+				})
 				.select("id")
 		).id;
 		await bars(betax, [["2024-12-31", 700]]);
-		expect((await boss.actions.review.searchShares({ text: "BETA" }))[0]).toMatchObject({ id: betax, symbol: "BETAX" });
+		expect(
+			(await boss.actions.review.searchShares({ text: "BETA" }))[0],
+		).toMatchObject({ id: betax, symbol: "BETAX" });
 
 		// Two ALPHAX became one BETAX on 2 Sep 2024.
 		await boss.actions.review.create({
@@ -343,11 +531,15 @@ describe("Corporate actions", () => {
 			counterpartInstrumentId: betax,
 			note: "NCLT-approved scheme: 1 BETAX for every 2 ALPHAX",
 		});
-		const { holdings } = await anil.money.holdings({ scope: { kind: "account", id: account } });
-		expect(holdings.map((h) => [h.symbol, h.quantity, h.value, h.invested])).toEqual([
-			["BETAX", "75", "52500.00", "64500.00"],
-		]);
-		expect((await anil.actions.forAccount({ accountId: account }))[0]).toMatchObject({
+		const { holdings } = await anil.money.holdings({
+			scope: { kind: "account", id: account },
+		});
+		expect(
+			holdings.map((h) => [h.symbol, h.quantity, h.value, h.invested]),
+		).toEqual([["BETAX", "75", "52500.00", "64500.00"]]);
+		expect(
+			(await anil.actions.forAccount({ accountId: account }))[0],
+		).toMatchObject({
 			actionType: "merger",
 			state: "applies",
 			quantityBefore: "150",

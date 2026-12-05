@@ -3,9 +3,9 @@ import { type Snack, useSnack } from "@connected-repo/ui-mui/kosh/SnackProvider"
 import type { LineAnswer, Question } from "@connected-repo/zod-schemas/kosh/statements.zod";
 import { QUESTIONS, UPLOADS } from "@frontend/copy/statements.copy";
 import { errorWords } from "@frontend/modules/access/people.utils";
+import { useRefreshMoney } from "@frontend/modules/money/money.queries";
 import { orpc } from "@frontend/utils/orpc.tanstack.client";
 import { useMutation } from "@tanstack/react-query";
-import { useRefreshStatements } from "./statements.queries";
 import { ledgerMoney } from "./statements.utils";
 
 type Of<K extends Question["kind"]> = Extract<Question, { kind: K }>;
@@ -38,7 +38,7 @@ export interface StatementActions {
  */
 export const useStatementActions = (): StatementActions => {
 	const snack = useSnack();
-	const refresh = useRefreshStatements();
+	const refresh = useRefreshMoney();
 
 	const answerLedgerLine = useMutation(orpc.questions.answerLedgerLine.mutationOptions());
 	const changeLedgerLine = useMutation(orpc.questions.changeLedgerLine.mutationOptions());

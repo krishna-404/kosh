@@ -22,7 +22,10 @@ const parseList = (
 };
 
 const superAdminEmails = parseList(env.SUPER_ADMIN_EMAILS);
-const superAdminPhones = parseList(env.SUPER_ADMIN_PHONE_NUMBERS, normalizePhone);
+const superAdminPhones = parseList(
+	env.SUPER_ADMIN_PHONE_NUMBERS,
+	normalizePhone,
+);
 
 /**
  * Super-admin gate. Allows access only when the authenticated user's email
@@ -42,7 +45,10 @@ export function isSuperAdmin(user: RpcAuthenticatedContext["user"]): boolean {
 	// An address counts only once its owner has proved it is theirs.
 	const email = user.emailVerified ? user.email?.toLowerCase() : undefined;
 	const phone = normalizePhone(user.phoneNumber ?? "");
-	return !!((email && superAdminEmails.has(email)) || (phone !== "" && superAdminPhones.has(phone)));
+	return !!(
+		(email && superAdminEmails.has(email)) ||
+		(phone !== "" && superAdminPhones.has(phone))
+	);
 }
 
 export const rpcSuperAdminProcedure = rpcProtectedProcedure

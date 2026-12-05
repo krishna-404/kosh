@@ -2,9 +2,9 @@ import { useSnack } from "@connected-repo/ui-mui/kosh/SnackProvider";
 import type { ReviewItem, ShareRef } from "@connected-repo/zod-schemas/kosh/corporate_actions.zod";
 import { kindWord, REVIEW } from "@frontend/copy/corporate_actions.copy";
 import { refusalWords } from "@frontend/modules/account/fees/fees.utils";
+import { useRefreshMoney } from "@frontend/modules/money/money.queries";
 import { orpc } from "@frontend/utils/orpc.tanstack.client";
 import { useMutation } from "@tanstack/react-query";
-import { useRefreshAfterDecision } from "./review.queries";
 import type { Terms } from "./review.utils";
 
 /** How a decision went: done, or the server's words for why not (shown in the dialog). */
@@ -26,7 +26,7 @@ export interface ReviewDecisions {
  */
 export const useReviewDecisions = (): ReviewDecisions => {
 	const snack = useSnack();
-	const refresh = useRefreshAfterDecision();
+	const refresh = useRefreshMoney();
 	const decide = useMutation(orpc.corporateActions.review.decide.mutationOptions());
 	const create = useMutation(orpc.corporateActions.review.create.mutationOptions());
 

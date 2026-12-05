@@ -1,6 +1,15 @@
-import { ensureListedShare, searchListed } from "@backend/modules/market-data/services/scrips.market.service";
-import { rpcPortfolioProcedure, rpcProtectedProcedure } from "@backend/procedures/protected.procedure";
-import { isSuperAdmin, rpcSuperAdminProcedure } from "@backend/procedures/super_admin.procedure";
+import {
+	ensureListedShare,
+	searchListed,
+} from "@backend/modules/market-data/services/scrips.market.service";
+import {
+	rpcPortfolioProcedure,
+	rpcProtectedProcedure,
+} from "@backend/procedures/protected.procedure";
+import {
+	isSuperAdmin,
+	rpcSuperAdminProcedure,
+} from "@backend/procedures/super_admin.procedure";
 import {
 	accountActionZod,
 	newActionZod,
@@ -14,7 +23,12 @@ import {
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import { listAccountActions } from "./services/account.corporate_actions.service";
-import { createAction, decide, listForReview, searchShares } from "./services/review.corporate_actions.service";
+import {
+	createAction,
+	decide,
+	listForReview,
+	searchShares,
+} from "./services/review.corporate_actions.service";
 
 // Splits, bonuses, mergers and demergers. Anyone who can see an account sees
 // what touched it; nobody but a superadmin decides what an action did.
@@ -60,8 +74,14 @@ const reviewSearchShares = rpcSuperAdminProcedure
 		const listed = await searchListed(input.text);
 		const knownIsins = new Set(known.flatMap((k) => (k.isin ? [k.isin] : [])));
 		return [
-			...known.map((k) => ({ ...k, isin: k.isin ?? "", exchanges: listed.find((l) => l.isin === k.isin)?.exchanges ?? [] })),
-			...listed.filter((l) => !knownIsins.has(l.isin)).map((l) => ({ id: null, ...l })),
+			...known.map((k) => ({
+				...k,
+				isin: k.isin ?? "",
+				exchanges: listed.find((l) => l.isin === k.isin)?.exchanges ?? [],
+			})),
+			...listed
+				.filter((l) => !knownIsins.has(l.isin))
+				.map((l) => ({ id: null, ...l })),
 		].slice(0, 25);
 	});
 
@@ -71,9 +91,14 @@ const reviewAddShare = rpcSuperAdminProcedure
 	.output(shareRefZod)
 	.handler(async ({ input }) => {
 		const id = await ensureListedShare(input.isin);
-		if (!id) throw new ORPCError("NOT_FOUND", { status: 404, message: "No listed share has that ISIN." });
+		if (!id)
+			throw new ORPCError("NOT_FOUND", {
+				status: 404,
+				message: "No listed share has that ISIN.",
+			});
 		const [share] = await searchShares(input.isin);
-		if (!share) throw new ORPCError("NOT_FOUND", { status: 404, message: "Not found" });
+		if (!share)
+			throw new ORPCError("NOT_FOUND", { status: 404, message: "Not found" });
 		return share;
 	});
 

@@ -61,6 +61,7 @@ export const useRefreshMoney = () => {
 					orpc.imports,
 					orpc.ledger,
 					orpc.dividends,
+					orpc.corporateActions,
 					orpc.fees,
 					orpc.portfolio,
 					orpc.activity,

@@ -7,25 +7,42 @@ import type {
 	ShareRef,
 } from "@connected-repo/zod-schemas/kosh/corporate_actions.zod";
 import { ORPCError } from "@orpc/server";
-import { heldGoingInto, holdingsChanged, loadBooks } from "./holdings.corporate_actions.service";
+import {
+	heldGoingInto,
+	holdingsChanged,
+	loadBooks,
+} from "./holdings.corporate_actions.service";
 
 // The superadmin's desk. Nobody else decides what a corporate action did:
 // it is the same for every account that held the share. A decision here is
 // final for Kosh's own checks (they never move a reviewed row again), and
 // every decision names what the reviewer read.
 
-const notFound = () => new ORPCError("NOT_FOUND", { status: 404, message: "Not found" });
-const bad = (message: string) => new ORPCError("BAD_REQUEST", { status: 400, message });
+const notFound = () =>
+	new ORPCError("NOT_FOUND", { status: 404, message: "Not found" });
+const bad = (message: string) =>
+	new ORPCError("BAD_REQUEST", { status: 400, message });
 
-async function shareRefs(ids: readonly (string | null)[]): Promise<Map<string, ShareRef>> {
+async function shareRefs(
+	ids: readonly (string | null)[],
+): Promise<Map<string, ShareRef>> {
 	const wanted = [...new Set(ids.filter((id): id is string => id !== null))];
 	if (wanted.length === 0) return new Map();
-	const rows = await db.instruments.where({ id: { in: wanted } }).select("id", "symbolCanonical", "name", "isin");
-	return new Map(rows.map((r) => [r.id, { id: r.id, symbol: r.symbolCanonical, name: r.name, isin: r.isin }]));
+	const rows = await db.instruments
+		.where({ id: { in: wanted } })
+		.select("id", "symbolCanonical", "name", "isin");
+	return new Map(
+		rows.map((r) => [
+			r.id,
+			{ id: r.id, symbol: r.symbolCanonical, name: r.name, isin: r.isin },
+		]),
+	);
 }
 
 /** How many accounts held the share going into each action's ex-date. */
-async function holdersOf(actions: { instrumentId: string; exDate: string; id: string }[]): Promise<Map<string, number>> {
+async function holdersOf(
+	actions: { instrumentId: string; exDate: string; id: string }[],
+): Promise<Map<string, number>> {
 	const counts = new Map<string, number>();
 	if (actions.length === 0) return counts;
 	const accounts = await db.$query<{ account_id: string }>`
@@ -34,7 +51,8 @@ async function holdersOf(actions: { instrumentId: string; exDate: string; id: st
 	const books = await loadBooks(accounts.rows.map((r) => r.account_id));
 	for (const a of actions) {
 		let n = 0;
-		for (const book of books.values()) if ((heldGoingInto(book, a.exDate).get(a.instrumentId) ?? 0) > 1e-9) n++;
+		for (const book of books.values())
+			if ((heldGoingInto(book, a.exDate).get(a.instrumentId) ?? 0) > 1e-9) n++;
 		counts.set(a.id, n);
 	}
 	return counts;
@@ -48,8 +66,9 @@ export async function listForReview(input: {
 	const text = input.search?.trim();
 	const matching = text
 		? await db.instruments
-				.whereSql`"symbol_canonical" ILIKE ${`%${text}%`} OR "name" ILIKE ${`%${text}%`} OR "isin" = ${text.toUpperCase()}`
-				.pluck("id")
+				.whereSql`"symbol_canonical" ILIKE ${`%${text}%`} OR "name" ILIKE ${`%${text}%`} OR "isin" = ${text.toUpperCase()}`.pluck(
+				"id",
+			)
 		: null;
 	if (matching && matching.length === 0) return [];
 	const rows = await db.corporateActions
@@ -80,12 +99,24 @@ export async function listForReview(input: {
 			"reviewedAt",
 			"reviewNote",
 		);
-	const shares = await shareRefs(rows.flatMap((r) => [r.instrumentId, r.counterpartInstrumentId]));
+	const shares = await shareRefs(
+		rows.flatMap((r) => [r.instrumentId, r.counterpartInstrumentId]),
+	);
 	const holders = await holdersOf(rows);
 	const reviewers = new Map(
 		(
 			await db.users
-				.where({ id: { in: [...new Set(rows.flatMap((r) => (r.reviewedByUserId ? [r.reviewedByUserId] : [])))] } })
+				.where({
+					id: {
+						in: [
+							...new Set(
+								rows.flatMap((r) =>
+									r.reviewedByUserId ? [r.reviewedByUserId] : [],
+								),
+							),
+						],
+					},
+				})
 				.select("id", "name")
 		).map((u) => [u.id, u.name]),
 	);
@@ -99,17 +130,23 @@ export async function listForReview(input: {
 				actionType: r.actionType,
 				exDate: r.exDate,
 				recordDate: r.recordDate,
-				quantityFactor: r.quantityFactor === null ? null : String(Number(r.quantityFactor)),
+				quantityFactor:
+					r.quantityFactor === null ? null : String(Number(r.quantityFactor)),
 				amountPerShare: r.amountPerShare,
 				rawText: r.rawText,
 				source: r.source,
 				state: r.state as ReviewItem["state"],
 				stateReason: r.stateReason,
 				confirmations: r.confirmations,
-				counterpart: r.counterpartInstrumentId ? (shares.get(r.counterpartInstrumentId) ?? null) : null,
-				costFraction: r.costFraction === null ? null : String(Number(r.costFraction)),
+				counterpart: r.counterpartInstrumentId
+					? (shares.get(r.counterpartInstrumentId) ?? null)
+					: null,
+				costFraction:
+					r.costFraction === null ? null : String(Number(r.costFraction)),
 				accountsHolding: holders.get(r.id) ?? 0,
-				reviewedBy: r.reviewedByUserId ? (reviewers.get(r.reviewedByUserId) ?? "A superadmin") : null,
+				reviewedBy: r.reviewedByUserId
+					? (reviewers.get(r.reviewedByUserId) ?? "A superadmin")
+					: null,
 				reviewedAt: r.reviewedAt,
 				reviewNote: r.reviewNote,
 			},
@@ -117,26 +154,48 @@ export async function listForReview(input: {
 	});
 }
 
-async function counterpartOk(instrumentId: string, counterpartId: string | undefined): Promise<void> {
+async function counterpartOk(
+	instrumentId: string,
+	counterpartId: string | undefined,
+): Promise<void> {
 	if (!counterpartId) return;
-	if (counterpartId === instrumentId) throw bad("A company cannot merge into itself.");
-	if (!(await db.instruments.where({ id: counterpartId }).exists())) throw bad("That company is not known to Kosh.");
+	if (counterpartId === instrumentId)
+		throw bad("A company cannot merge into itself.");
+	if (!(await db.instruments.where({ id: counterpartId }).exists()))
+		throw bad("That company is not known to Kosh.");
 }
 
 /** A superadmin's verdict. Holdings everywhere follow at once. */
-export async function decide(decision: ReviewDecision, userId: string): Promise<void> {
+export async function decide(
+	decision: ReviewDecision,
+	userId: string,
+): Promise<void> {
 	const action = await db.corporateActions
 		.where({ id: decision.actionId })
-		.select("id", "instrumentId", "state", "confirmations", "counterpartInstrumentId")
+		.select(
+			"id",
+			"instrumentId",
+			"state",
+			"confirmations",
+			"counterpartInstrumentId",
+		)
 		.takeOptional();
 	if (!action) throw notFound();
-	const reviewed = { reviewedByUserId: userId, reviewedAt: Date.now(), reviewNote: decision.note };
+	const reviewed = {
+		reviewedByUserId: userId,
+		reviewedAt: Date.now(),
+		reviewNote: decision.note,
+	};
 
 	if (decision.verdict === "applies") {
 		await counterpartOk(action.instrumentId, decision.counterpartInstrumentId);
 		const confirmations: Confirmation[] = [
 			...action.confirmations.filter((c) => c.source !== "superadmin"),
-			{ source: "superadmin", factor: decision.quantityFactor, detail: decision.note },
+			{
+				source: "superadmin",
+				factor: decision.quantityFactor,
+				detail: decision.note,
+			},
 		];
 		await db.corporateActions.where({ id: action.id }).update({
 			actionType: decision.actionType,
@@ -157,20 +216,29 @@ export async function decide(decision: ReviewDecision, userId: string): Promise<
 	} else {
 		await db.corporateActions.where({ id: action.id }).update({
 			state: decision.verdict,
-			stateReason: decision.verdict === "rejected" ? "Rejected by a superadmin" : "Kept for the record by a superadmin",
+			stateReason:
+				decision.verdict === "rejected"
+					? "Rejected by a superadmin"
+					: "Kept for the record by a superadmin",
 			...reviewed,
 		});
 	}
 	await holdingsChanged(
-		[action.instrumentId, action.counterpartInstrumentId, decision.verdict === "applies" ? decision.counterpartInstrumentId : null].filter(
-			(id): id is string => !!id,
-		),
+		[
+			action.instrumentId,
+			action.counterpartInstrumentId,
+			decision.verdict === "applies" ? decision.counterpartInstrumentId : null,
+		].filter((id): id is string => !!id),
 	);
 }
 
 /** An action no feed carries — a BSE-only share's bonus, a merger's terms — entered from the company's filing. */
-export async function createAction(input: NewAction, userId: string): Promise<{ actionId: string }> {
-	if (!(await db.instruments.where({ id: input.instrumentId }).exists())) throw notFound();
+export async function createAction(
+	input: NewAction,
+	userId: string,
+): Promise<{ actionId: string }> {
+	if (!(await db.instruments.where({ id: input.instrumentId }).exists()))
+		throw notFound();
 	await counterpartOk(input.instrumentId, input.counterpartInstrumentId);
 	const created = await db.corporateActions.create({
 		instrumentId: input.instrumentId,
@@ -182,15 +250,28 @@ export async function createAction(input: NewAction, userId: string): Promise<{ 
 		source: "superadmin",
 		createdByUserId: userId,
 		state: "applies",
-		confirmations: [{ source: "superadmin", factor: input.quantityFactor, detail: input.note }],
+		confirmations: [
+			{
+				source: "superadmin",
+				factor: input.quantityFactor,
+				detail: input.note,
+			},
+		],
 		counterpartInstrumentId: input.counterpartInstrumentId ?? null,
 		costFraction:
-			input.actionType === "demerger" ? String(input.costFraction ?? 0) : input.actionType === "merger" ? "1" : null,
+			input.actionType === "demerger"
+				? String(input.costFraction ?? 0)
+				: input.actionType === "merger"
+					? "1"
+					: null,
 		reviewedByUserId: userId,
 		reviewedAt: Date.now(),
 		reviewNote: input.note,
 	});
-	await holdingsChanged([input.instrumentId, ...(input.counterpartInstrumentId ? [input.counterpartInstrumentId] : [])]);
+	await holdingsChanged([
+		input.instrumentId,
+		...(input.counterpartInstrumentId ? [input.counterpartInstrumentId] : []),
+	]);
 	return { actionId: created.id };
 }
 
@@ -200,11 +281,15 @@ export async function createAction(input: NewAction, userId: string): Promise<{ 
  * once the exchange's file has listed it, or once a broker named it.
  */
 export async function searchShares(text: string): Promise<ShareRef[]> {
-	const rows = await db.instruments
-		.where({ slug: null })
+	const rows = await db.instruments.where({ slug: null })
 		.whereSql`"symbol_canonical" ILIKE ${`%${text}%`} OR "name" ILIKE ${`%${text}%`} OR "isin" = ${text.toUpperCase()}`
 		.order({ symbolCanonical: "ASC" })
 		.limit(20)
 		.select("id", "symbolCanonical", "name", "isin");
-	return rows.map((r) => ({ id: r.id, symbol: r.symbolCanonical, name: r.name, isin: r.isin }));
+	return rows.map((r) => ({
+		id: r.id,
+		symbol: r.symbolCanonical,
+		name: r.name,
+		isin: r.isin,
+	}));
 }

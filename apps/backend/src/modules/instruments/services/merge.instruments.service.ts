@@ -47,7 +47,9 @@ async function fold(survivorId: string, otherId: string): Promise<void> {
 	await db.$transaction(async () => {
 		const [survivor, other] = await Promise.all([
 			db.instruments.find(survivorId).select("id", "isin", "trackedSince"),
-			db.instruments.find(otherId).select("id", "isin", "trackedSince", "symbolCanonical"),
+			db.instruments
+				.find(otherId)
+				.select("id", "isin", "trackedSince", "symbolCanonical"),
 		]);
 		const accounts = (
 			await db.$query<{ account_id: string }>`
@@ -71,9 +73,13 @@ async function fold(survivorId: string, otherId: string): Promise<void> {
 				WHERE d.corporate_action_id = ${other_id}
 					AND (NOT d.is_live OR NOT EXISTS (
 						SELECT 1 FROM dividends x WHERE x.corporate_action_id = ${survivor_id} AND x.account_id = d.account_id AND x.is_live))`;
-			const stuck = await db.$query`UPDATE dividends SET is_live = false WHERE corporate_action_id = ${other_id} AND is_live`;
+			const stuck =
+				await db.$query`UPDATE dividends SET is_live = false WHERE corporate_action_id = ${other_id} AND is_live`;
 			if ((stuck.rowCount ?? 0) > 0)
-				logger.warn({ other_id, survivor_id, count: stuck.rowCount }, "Folding instruments: answered dividends on both halves; kept the survivor's");
+				logger.warn(
+					{ other_id, survivor_id, count: stuck.rowCount },
+					"Folding instruments: answered dividends on both halves; kept the survivor's",
+				);
 			await db.$query`UPDATE dividends SET corporate_action_id = ${survivor_id} WHERE corporate_action_id = ${other_id}`;
 			await db.$query`
 				UPDATE corporate_action_applications SET corporate_action_id = ${survivor_id}
@@ -100,15 +106,27 @@ async function fold(survivorId: string, otherId: string): Promise<void> {
 					SELECT 1 FROM instrument_aliases WHERE instrument_id = ${survivorId} AND alias_kind = 'old_isin' AND alias = ${other.isin})`;
 
 		// Prices are gone through again from the earlier start; the files are already held.
-		const since = [survivor.trackedSince, other.trackedSince].filter((d): d is string => d !== null).sort()[0] ?? null;
-		await db.instruments.where({ id: survivorId }).update({ trackedSince: since, pricedFrom: null, pricedThrough: null });
+		const since =
+			[survivor.trackedSince, other.trackedSince]
+				.filter((d): d is string => d !== null)
+				.sort()[0] ?? null;
+		await db.instruments
+			.where({ id: survivorId })
+			.update({ trackedSince: since, pricedFrom: null, pricedThrough: null });
 		await db.instruments.where({ id: otherId }).delete();
 
-		if (accounts.length > 0) await db.brokerAccounts.where({ id: { in: accounts } }).increment("ledgerVersion");
+		if (accounts.length > 0)
+			await db.brokerAccounts
+				.where({ id: { in: accounts } })
+				.increment("ledgerVersion");
 		logger.info(
-			{ survivor: survivor.isin, folded: other.isin, symbol: other.symbolCanonical, accounts: accounts.length },
+			{
+				survivor: survivor.isin,
+				folded: other.isin,
+				symbol: other.symbolCanonical,
+				accounts: accounts.length,
+			},
 			"Folded two instruments that are one share",
 		);
 	});
 }
-

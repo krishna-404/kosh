@@ -1,5 +1,9 @@
 import { db } from "@backend/db/db";
-import { DHAN_SCRIP_MASTER_URL, parseDhanScrips, type Scrip } from "@connected-repo/broker-parsers/dhan/scrips";
+import {
+	DHAN_SCRIP_MASTER_URL,
+	parseDhanScrips,
+	type Scrip,
+} from "@connected-repo/broker-parsers/dhan/scrips";
 import { companyName } from "../lib/bhavcopy.market";
 import { fetchMarketFile } from "./fetcher.market";
 
@@ -24,7 +28,10 @@ let failedAt = 0;
  */
 export async function syncScripList(problems: string[]): Promise<void> {
 	if (Date.now() - failedAt < RETRY_AFTER_MS) return;
-	const held = await db.providerPayloads.where({ source: SOURCE, key: KEY }).select("fetchedAt").takeOptional();
+	const held = await db.providerPayloads
+		.where({ source: SOURCE, key: KEY })
+		.select("fetchedAt")
+		.takeOptional();
 	if (held && Date.now() - held.fetchedAt < REFETCH_AFTER_MS) return;
 	const failed = (problem: string) => {
 		problems.push(problem);
@@ -32,33 +39,58 @@ export async function syncScripList(problems: string[]): Promise<void> {
 	};
 	try {
 		const file = await fetchMarketFile(DHAN_SCRIP_MASTER_URL);
-		if (file.status !== 200) return failed(`Dhan answered ${file.status} for its list of shares`);
+		if (file.status !== 200)
+			return failed(`Dhan answered ${file.status} for its list of shares`);
 		const scrips = parseDhanScrips(file.bytes.toString("utf8"));
-		if (scrips.length < 1000) return failed(`Dhan's list of shares had only ${scrips.length} shares; kept the one held`);
+		if (scrips.length < 1000)
+			return failed(
+				`Dhan's list of shares had only ${scrips.length} shares; kept the one held`,
+			);
 		const content = Buffer.from(JSON.stringify(scrips));
-		const data = { url: DHAN_SCRIP_MASTER_URL, status: "ok", sizeBytes: content.length, content, fetchedAt: Date.now() };
-		const kept = await db.providerPayloads.where({ source: SOURCE, key: KEY }).update(data);
-		if (kept === 0) await db.providerPayloads.create({ source: SOURCE, key: KEY, ...data });
+		const data = {
+			url: DHAN_SCRIP_MASTER_URL,
+			status: "ok",
+			sizeBytes: content.length,
+			content,
+			fetchedAt: Date.now(),
+		};
+		const kept = await db.providerPayloads
+			.where({ source: SOURCE, key: KEY })
+			.update(data);
+		if (kept === 0)
+			await db.providerPayloads.create({ source: SOURCE, key: KEY, ...data });
 		cached = null;
 	} catch (error) {
-		failed(`Could not read Dhan's list of shares: ${error instanceof Error ? error.message : error}`);
+		failed(
+			`Could not read Dhan's list of shares: ${error instanceof Error ? error.message : error}`,
+		);
 	}
 }
 
 /** The list held, read once per fetch. */
-export async function loadScrips(): Promise<Scrip[]> {
-	const held = await db.providerPayloads.where({ source: SOURCE, key: KEY }).select("fetchedAt").takeOptional();
+async function loadScrips(): Promise<Scrip[]> {
+	const held = await db.providerPayloads
+		.where({ source: SOURCE, key: KEY })
+		.select("fetchedAt")
+		.takeOptional();
 	if (!held) return [];
 	if (cached?.fetchedAt === held.fetchedAt) return cached.scrips;
-	const row = await db.providerPayloads.where({ source: SOURCE, key: KEY }).select("content").take();
-	const scrips: Scrip[] = row.content ? JSON.parse(Buffer.from(row.content).toString("utf8")) : [];
+	const row = await db.providerPayloads
+		.where({ source: SOURCE, key: KEY })
+		.select("content")
+		.take();
+	const scrips: Scrip[] = row.content
+		? JSON.parse(Buffer.from(row.content).toString("utf8"))
+		: [];
 	cached = { fetchedAt: held.fetchedAt, scrips };
 	return scrips;
 }
 
 /** A company's name as a person writes it: BSE's own casing where there is one, else NSE's tidied. */
 const nameOf = (rows: Scrip[]): string | null => {
-	const bse = rows.find((r) => r.exchange === "BSE" && r.name !== r.name.toUpperCase());
+	const bse = rows.find(
+		(r) => r.exchange === "BSE" && r.name !== r.name.toUpperCase(),
+	);
 	if (bse) return bse.name.replace(/\bLimited\b/g, "Ltd");
 	const any = rows[0];
 	return any ? companyName(any.name) : null;
@@ -72,25 +104,34 @@ const nameOf = (rows: Scrip[]): string | null => {
 export async function nameFromScrips(): Promise<number> {
 	const scrips = await loadScrips();
 	if (scrips.length === 0) return 0;
-	const unnamed = await db.instruments
-		.where({ slug: null })
-		.whereSql`"isin" IS NOT NULL AND ("name" = "symbol_canonical" OR "name" = "isin")`
-		.select("id", "isin", "name", "symbolCanonical");
+	const unnamed = await db.instruments.where({ slug: null })
+		.whereSql`"isin" IS NOT NULL AND ("name" = "symbol_canonical" OR "name" = "isin")`.select(
+		"id",
+		"isin",
+		"name",
+		"symbolCanonical",
+	);
 	const byIsin = new Map<string, Scrip[]>();
-	for (const s of scrips) byIsin.set(s.isin, [...(byIsin.get(s.isin) ?? []), s]);
+	for (const s of scrips)
+		byIsin.set(s.isin, [...(byIsin.get(s.isin) ?? []), s]);
 	let named = 0;
 	for (const i of unnamed) {
 		const rows = byIsin.get(i.isin as string) ?? [];
 		const name = nameOf(rows);
 		if (!name || name === i.name) continue;
-		const symbol = i.symbolCanonical === i.isin || i.symbolCanonical === "?" ? (rows[0]?.symbol ?? i.symbolCanonical) : i.symbolCanonical;
-		await db.instruments.where({ id: i.id }).update({ name, symbolCanonical: symbol });
+		const symbol =
+			i.symbolCanonical === i.isin || i.symbolCanonical === "?"
+				? (rows[0]?.symbol ?? i.symbolCanonical)
+				: i.symbolCanonical;
+		await db.instruments
+			.where({ id: i.id })
+			.update({ name, symbolCanonical: symbol });
 		named++;
 	}
 	return named;
 }
 
-export interface ListedShare {
+interface ListedShare {
 	isin: string;
 	symbol: string;
 	name: string;
@@ -98,16 +139,24 @@ export interface ListedShare {
 }
 
 /** Listed shares matching a symbol, a name or an ISIN — whether or not anyone holds them. */
-export async function searchListed(text: string, limit = 20): Promise<ListedShare[]> {
+export async function searchListed(
+	text: string,
+	limit = 20,
+): Promise<ListedShare[]> {
 	const needle = text.trim().toLowerCase();
 	if (needle.length < 2) return [];
 	const byIsin = new Map<string, Scrip[]>();
 	for (const s of await loadScrips())
-		if (s.isin.toLowerCase() === needle || s.symbol.toLowerCase().includes(needle) || s.name.toLowerCase().includes(needle))
+		if (
+			s.isin.toLowerCase() === needle ||
+			s.symbol.toLowerCase().includes(needle) ||
+			s.name.toLowerCase().includes(needle)
+		)
 			byIsin.set(s.isin, [...(byIsin.get(s.isin) ?? []), s]);
 	return [...byIsin.entries()].slice(0, limit).map(([isin, rows]) => ({
 		isin,
-		symbol: (rows.find((r) => r.exchange === "NSE") ?? (rows[0] as Scrip)).symbol,
+		symbol: (rows.find((r) => r.exchange === "NSE") ?? (rows[0] as Scrip))
+			.symbol,
 		name: nameOf(rows) ?? isin,
 		exchanges: [...new Set(rows.map((r) => r.exchange))],
 	}));

@@ -18,7 +18,7 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
  * it. Stateless: each POST is one complete MCP exchange.
  */
 
-export const SUPERADMIN_PATH = "/superadmin";
+const SUPERADMIN_PATH = "/superadmin";
 const MAX_BODY_BYTES = 1_048_576;
 
 export const isSuperadminPath = (url: string | undefined): boolean =>

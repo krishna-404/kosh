@@ -65,7 +65,7 @@ export const countedTotal = (dividends: readonly Pick<Dividend, "amount" | "coun
 // ─── What reached the bank ──────────────────────────────────────────────
 
 /** A difference as a person reads it: how much, and which way. */
-export interface Gap {
+interface Gap {
 	/** The size of it, unsigned: "642.00". */
 	amount: string;
 	/** Less reached the bank than was announced (tax deducted at source, most often). */

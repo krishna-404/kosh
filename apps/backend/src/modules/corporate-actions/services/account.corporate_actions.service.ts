@@ -5,9 +5,17 @@ import {
 	requireAccess,
 	requireAccountLevel,
 } from "@backend/modules/portfolio/services/access.portfolio.service";
-import { type AccountAction, HOLDING_ACTIONS, type ShareRef } from "@connected-repo/zod-schemas/kosh/corporate_actions.zod";
+import {
+	type AccountAction,
+	HOLDING_ACTIONS,
+	type ShareRef,
+} from "@connected-repo/zod-schemas/kosh/corporate_actions.zod";
 import type { Question } from "@connected-repo/zod-schemas/kosh/statements.zod";
-import { heldGoingInto, loadBooks, sharesOf } from "./holdings.corporate_actions.service";
+import {
+	heldGoingInto,
+	loadBooks,
+	sharesOf,
+} from "./holdings.corporate_actions.service";
 
 // Corporate actions as one account sees them: read-only. What applies is
 // counted; what is being checked is shown as such, and not counted yet.
@@ -16,11 +24,15 @@ import { heldGoingInto, loadBooks, sharesOf } from "./holdings.corporate_actions
 
 const DAY_MS = 86_400_000;
 const addDays = (date: string, days: number): string =>
-	new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+	new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS)
+		.toISOString()
+		.slice(0, 10);
 const trim = (n: number): string => String(Math.round(n * 1e6) / 1e6);
 
 /** The splits, bonuses, mergers and demergers that touched what this account held, newest first. */
-export async function listAccountActions(accountId: string): Promise<AccountAction[]> {
+export async function listAccountActions(
+	accountId: string,
+): Promise<AccountAction[]> {
 	requireAccountLevel(accountId, "view");
 	const books = await loadBooks([accountId]);
 	const book = books.get(accountId);
@@ -34,13 +46,37 @@ export async function listAccountActions(accountId: string): Promise<AccountActi
 			actionType: { in: [...HOLDING_ACTIONS, "share_credit"] },
 		})
 		.order({ exDate: "DESC" })
-		.select("id", "instrumentId", "actionType", "exDate", "rawText", "state", "quantityFactor", "counterpartInstrumentId", "confirmations");
+		.select(
+			"id",
+			"instrumentId",
+			"actionType",
+			"exDate",
+			"rawText",
+			"state",
+			"quantityFactor",
+			"counterpartInstrumentId",
+			"confirmations",
+		);
 	const refs = new Map<string, ShareRef>(
 		(
 			await db.instruments
-				.where({ id: { in: [...new Set(actions.flatMap((a) => [a.instrumentId, a.counterpartInstrumentId ?? a.instrumentId]))] } })
+				.where({
+					id: {
+						in: [
+							...new Set(
+								actions.flatMap((a) => [
+									a.instrumentId,
+									a.counterpartInstrumentId ?? a.instrumentId,
+								]),
+							),
+						],
+					},
+				})
 				.select("id", "symbolCanonical", "name", "isin")
-		).map((i) => [i.id, { id: i.id, symbol: i.symbolCanonical, name: i.name, isin: i.isin }]),
+		).map((i) => [
+			i.id,
+			{ id: i.id, symbol: i.symbolCanonical, name: i.name, isin: i.isin },
+		]),
 	);
 	return actions.flatMap((a) => {
 		const before = heldGoingInto(book, a.exDate).get(a.instrumentId) ?? 0;
@@ -54,10 +90,13 @@ export async function listAccountActions(accountId: string): Promise<AccountActi
 				actionType: a.actionType,
 				announcement: a.rawText,
 				exDate: a.exDate,
-				state: a.state === "applies" ? ("applies" as const) : ("review" as const),
+				state:
+					a.state === "applies" ? ("applies" as const) : ("review" as const),
 				quantityBefore: trim(before),
 				quantityAfter: factor === null ? null : trim(before * factor),
-				counterpart: a.counterpartInstrumentId ? (refs.get(a.counterpartInstrumentId) ?? null) : null,
+				counterpart: a.counterpartInstrumentId
+					? (refs.get(a.counterpartInstrumentId) ?? null)
+					: null,
 				sources: [...new Set(a.confirmations.map((c) => c.source))],
 			},
 		];
@@ -67,7 +106,9 @@ export async function listAccountActions(accountId: string): Promise<AccountActi
 type MismatchQuestion = Extract<Question, { kind: "holding_mismatch" }>;
 
 /** Where the newest holdings statement and Kosh's own working disagree. */
-export async function listHoldingMismatches(accounts: { id: string; label: string }[]): Promise<MismatchQuestion[]> {
+export async function listHoldingMismatches(
+	accounts: { id: string; label: string }[],
+): Promise<MismatchQuestion[]> {
 	const ctx = requireAccess();
 	const questions: MismatchQuestion[] = [];
 	const books = await loadBooks(accounts.map((a) => a.id));
@@ -86,31 +127,48 @@ export async function listHoldingMismatches(accounts: { id: string; label: strin
 		const held = heldGoingInto(book, addDays(latest.asOf, 1));
 		const ids = [...new Set([...held.keys(), ...(book ? sharesOf(book) : [])])];
 		const instruments =
-			ids.length > 0 ? await db.instruments.where({ id: { in: ids } }).select("id", "isin", "symbolCanonical") : [];
+			ids.length > 0
+				? await db.instruments
+						.where({ id: { in: ids } })
+						.select("id", "isin", "symbolCanonical")
+				: [];
 		// Shares Kosh's team is checking an action on: the person is told, not asked.
 		const checking = new Set(
 			ids.length > 0
-				? await db.corporateActions
-						.where({ instrumentId: { in: ids }, state: "review", exDate: { lte: latest.asOf } })
-						.whereSql`"action_type" <> 'dividend'`
-						.pluck("instrumentId")
+				? await db.corporateActions.where({
+						instrumentId: { in: ids },
+						state: "review",
+						exDate: { lte: latest.asOf },
+					}).whereSql`"action_type" <> 'dividend'`.pluck("instrumentId")
 				: [],
 		);
 		const dismissed = new Set(
 			(
-				await db.events
-					.where({ accountId: account.id, kind: "user_resolution", supersededByEventId: null })
-					.whereSql`payload->>'question' = 'holding_mismatch' AND payload->>'asOf' = ${latest.asOf}`
-					.select("payload")
+				await db.events.where({
+					accountId: account.id,
+					kind: "user_resolution",
+					supersededByEventId: null,
+				})
+					.whereSql`payload->>'question' = 'holding_mismatch' AND payload->>'asOf' = ${latest.asOf}`.select(
+					"payload",
+				)
 			).map((e) => (e.payload as { symbol?: string }).symbol),
 		);
 
 		const seen = new Set<string>();
-		const push = (symbol: string, instrumentId: string | null, expected: number, said: number) => {
+		const push = (
+			symbol: string,
+			instrumentId: string | null,
+			expected: number,
+			said: number,
+		) => {
 			if (Math.abs(expected - said) < 1e-6 || dismissed.has(symbol)) return;
 			const ratio = expected > 1e-9 && said > 1e-9 ? said / expected : null;
 			// A clean multiple (×2, ×5, ×1.5) or its inverse smells of a split or bonus.
-			const clean = ratio !== null && Math.abs(ratio * 2 - Math.round(ratio * 2)) < 1e-6 && ratio !== 1;
+			const clean =
+				ratio !== null &&
+				Math.abs(ratio * 2 - Math.round(ratio * 2)) < 1e-6 &&
+				ratio !== 1;
 			questions.push({
 				kind: "holding_mismatch",
 				id: `mismatch:${account.id}:${symbol}:${latest.asOf}`,
@@ -126,7 +184,9 @@ export async function listHoldingMismatches(accounts: { id: string; label: strin
 			});
 		};
 		// A statement may name a share by an ISIN it has since left behind.
-		const byIsin = await findInstrumentsByIsin(reported.flatMap((row) => (row.isin ? [row.isin] : [])));
+		const byIsin = await findInstrumentsByIsin(
+			reported.flatMap((row) => (row.isin ? [row.isin] : [])),
+		);
 		for (const row of reported) {
 			const instrumentId = row.isin ? byIsin.get(row.isin) : undefined;
 			const instrument = instruments.find((i) => i.id === instrumentId);
@@ -141,20 +201,33 @@ export async function listHoldingMismatches(accounts: { id: string; label: strin
 		// Held by Kosh's working, absent from the statement.
 		for (const instrument of instruments) {
 			if (seen.has(instrument.id)) continue;
-			push(instrument.symbolCanonical, instrument.id, held.get(instrument.id) ?? 0, 0);
+			push(
+				instrument.symbolCanonical,
+				instrument.id,
+				held.get(instrument.id) ?? 0,
+				0,
+			);
 		}
 	}
 	return questions;
 }
 
 /** "Yes, I know" for a holdings mismatch: do not ask about this share for this statement again. */
-export async function dismissMismatch(input: { accountId: string; symbol: string; asOf: string }): Promise<void> {
+export async function dismissMismatch(input: {
+	accountId: string;
+	symbol: string;
+	asOf: string;
+}): Promise<void> {
 	const { userId } = requireAccess();
 	requireAccountLevel(input.accountId, "edit");
 	await db.events.create({
 		accountId: input.accountId,
 		kind: "user_resolution",
-		payload: { question: "holding_mismatch", symbol: input.symbol, asOf: input.asOf },
+		payload: {
+			question: "holding_mismatch",
+			symbol: input.symbol,
+			asOf: input.asOf,
+		},
 		actor: "user",
 		userId,
 		occurredAt: Date.now(),

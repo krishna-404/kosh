@@ -15,8 +15,8 @@ import { AccessNotices } from "./AccessNotices";
 import { OfflineBanner } from "./OfflineBanner";
 import { BOTTOM_NAV_HEIGHT, BottomTabs, TopBar } from "./PhoneBars";
 import { Sidebar } from "./Sidebar";
-import { TOP_INSET } from "./top-inset";
 import { type ShellSlots, ShellSlotsContext } from "./shell.context";
+import { TOP_INSET } from "./top-inset";
 
 /**
  * The frame around every signed-in page.

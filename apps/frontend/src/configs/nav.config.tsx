@@ -29,7 +29,7 @@ interface NavSection {
 }
 
 /** The app's destinations, in the order and grouping of the design. */
-export const navSections: NavSection[] = [
+const navSections: NavSection[] = [
 	{
 		title: NAV.sectionMoney,
 		items: [

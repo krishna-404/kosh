@@ -8,11 +8,18 @@ import { chunks } from "../lib/analysis.imports";
 // shares twice once the action applies.
 
 /** The credits not already kept for this account (and each once, however often a file repeats it). */
-export async function freshCredits(accountId: string, credits: readonly ShareCreditRow[]): Promise<ShareCreditRow[]> {
+export async function freshCredits(
+	accountId: string,
+	credits: readonly ShareCreditRow[],
+): Promise<ShareCreditRow[]> {
 	if (credits.length === 0) return [];
 	const have = new Set(
 		await db.rawShareCredits
-			.where({ accountId, isLive: true, brokerRef: { in: credits.map((c) => c.brokerRef) } })
+			.where({
+				accountId,
+				isLive: true,
+				brokerRef: { in: credits.map((c) => c.brokerRef) },
+			})
 			.pluck("brokerRef"),
 	);
 	return credits.filter((c) => {
@@ -22,7 +29,11 @@ export async function freshCredits(accountId: string, credits: readonly ShareCre
 	});
 }
 
-export async function writeCredits(batchId: string, accountId: string, credits: readonly ShareCreditRow[]): Promise<void> {
+export async function writeCredits(
+	batchId: string,
+	accountId: string,
+	credits: readonly ShareCreditRow[],
+): Promise<void> {
 	for (const group of chunks([...credits]))
 		await db.rawShareCredits.createMany(
 			group.map((c) => ({

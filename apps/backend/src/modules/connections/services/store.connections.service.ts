@@ -26,7 +26,7 @@ export const TOKEN_MARGIN_MS = 2 * 60 * 1000;
 export const redirectUrlFor = (accountId: string) =>
 	`${env.WEBAPP_URL.replace(/\/+$/, "")}/accounts/${accountId}/connect`;
 
-type ConnectionRow = Selectable<BrokerConnectionTable>;
+export type ConnectionRow = Selectable<BrokerConnectionTable>;
 
 export async function findConnection(
 	accountId: string,

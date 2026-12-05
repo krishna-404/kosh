@@ -168,12 +168,16 @@ export function superadminMcpServer(): McpServer {
 				"newest first, with the sources that confirm each and why it waits. An action applies by itself only when " +
 				"two independent sources agree, one of them the market. Read only: decisions are made in the app at /superadmin/actions.",
 			inputSchema: {
-				state: z.enum(["review", "applies", "rejected", "info", "all"]).default("review"),
+				state: z
+					.enum(["review", "applies", "rejected", "info", "all"])
+					.default("review"),
 				limit: z.number().int().min(1).max(200).default(50),
 			},
 			annotations: READ_ONLY,
 		},
-		run("review_queue", ({ state, limit }: { state: string; limit: number }) => reviewQueue(state, limit)),
+		run("review_queue", ({ state, limit }: { state: string; limit: number }) =>
+			reviewQueue(state, limit),
+		),
 	);
 
 	server.registerTool(

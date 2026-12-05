@@ -42,11 +42,17 @@ export class CorporateActionTable extends BaseTable {
 			source: t.string(12),
 			accountId: t
 				.ulid()
-				.foreignKey("broker_accounts", "id", { onUpdate: "RESTRICT", onDelete: "CASCADE" })
+				.foreignKey("broker_accounts", "id", {
+					onUpdate: "RESTRICT",
+					onDelete: "CASCADE",
+				})
 				.nullable(),
 			createdByUserId: t
 				.uuid()
-				.foreignKey("users", "id", { onUpdate: "RESTRICT", onDelete: "SET NULL" })
+				.foreignKey("users", "id", {
+					onUpdate: "RESTRICT",
+					onDelete: "SET NULL",
+				})
 				.nullable(),
 			/** `applies` | `review` | `rejected` | `info` (recorded, changes nothing: rights, buybacks). */
 			state: t.string(12).default("review"),
@@ -56,13 +62,19 @@ export class CorporateActionTable extends BaseTable {
 			/** Merger: the company the holding becomes. Demerger: the company spun off. */
 			counterpartInstrumentId: t
 				.ulid()
-				.foreignKey("instruments", "id", { onUpdate: "RESTRICT", onDelete: "RESTRICT" })
+				.foreignKey("instruments", "id", {
+					onUpdate: "RESTRICT",
+					onDelete: "RESTRICT",
+				})
 				.nullable(),
 			/** Demerger: the share of cost that moves to the counterpart (0–1). Merger: 1. */
 			costFraction: t.decimal(14, 12).nullable(),
 			reviewedByUserId: t
 				.uuid()
-				.foreignKey("users", "id", { onUpdate: "RESTRICT", onDelete: "SET NULL" })
+				.foreignKey("users", "id", {
+					onUpdate: "RESTRICT",
+					onDelete: "SET NULL",
+				})
 				.nullable(),
 			reviewedAt: t.timestampNumber().nullable(),
 			reviewNote: t.text().nullable(),
@@ -71,5 +83,4 @@ export class CorporateActionTable extends BaseTable {
 		}),
 		(t) => [t.index(["instrumentId", "exDate"]), t.index(["state"])],
 	);
-
 }
