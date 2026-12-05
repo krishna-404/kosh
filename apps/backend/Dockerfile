@@ -6,8 +6,13 @@ FROM node:${NODE_VERSION}-slim AS base
 FROM base AS prepare
 WORKDIR /app
 RUN corepack enable && corepack prepare yarn@1.22.22 --activate
+# git captures the short commit SHA below for the Sentry release (otel.sdk.ts).
+RUN apt-get update && apt-get install -y --no-install-recommends git \
+    && rm -rf /var/lib/apt/lists/*
 RUN yarn global add turbo
 COPY . .
+# Falls back to "nogit" (release = package version) when .git isn't in the context.
+RUN git -C /app rev-parse --short=7 HEAD > /app/.build-sha 2>/dev/null || echo "nogit" > /app/.build-sha
 RUN turbo prune @connected-repo/backend --docker
 
 # Stage 2: Builder - Install dependencies and build
@@ -96,6 +101,8 @@ COPY --from=installer --chown=nodejs:nodejs /app/packages ./packages
 # Copy built application
 COPY --from=builder --chown=nodejs:nodejs /app/apps/backend/dist ./apps/backend/dist
 COPY --from=builder --chown=nodejs:nodejs /app/apps/backend/package.json ./apps/backend/package.json
+# Commit SHA → Sentry release (read by utils/build_release.utils.ts).
+COPY --from=prepare --chown=nodejs:nodejs /app/.build-sha ./apps/backend/BUILD_SHA
 
 # Copy built package outputs. Every @connected-repo/* package the backend
 # imports at RUNTIME must have its dist copied here — the installer stage only

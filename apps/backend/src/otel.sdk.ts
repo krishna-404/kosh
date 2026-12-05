@@ -1,5 +1,6 @@
 // Initialize OpenTelemetry + Sentry before the HTTP server (or any instrumented module) loads.
 import { env, isDev, isProd } from "@backend/configs/env.config";
+import { buildRelease } from "@backend/utils/build_release.utils";
 import {
 	normalizeUrl,
 	normalizeUrlPath,
@@ -41,7 +42,8 @@ const sentryClient = Sentry.init({
 	// keep wired up everywhere even when no DSN is configured (CI, local dev).
 	enabled: Boolean(env.SENTRY_DSN),
 	environment: env.SENTRY_ENVIRONMENT || env.NODE_ENV,
-	release: env.SENTRY_RELEASE,
+	// Always the commit the image was built from; not configurable (see build_release.utils).
+	release: buildRelease(env.OTEL_SERVICE_NAME),
 	sampleRate: 1.0,
 	skipOpenTelemetrySetup: true,
 	integrations: [

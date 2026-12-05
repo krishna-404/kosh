@@ -108,7 +108,6 @@ const envSchema = z.object({
 	// Backend-native Sentry env names. Frontend keeps its own VITE_SENTRY_* keys.
 	SENTRY_DSN: optionalUrl,
 	SENTRY_ENVIRONMENT: optionalString,
-	SENTRY_RELEASE: optionalString,
 	SENTRY_TRACES_SAMPLE_RATE: optionalRate,
 	SENTRY_PROFILES_SAMPLE_RATE: optionalRate,
 	// Comma-separated list of emails/phones with super-admin access (see rpcSuperAdminProcedure).
