@@ -48,6 +48,9 @@ const optionalString = z.preprocess(
 	z.string().optional(),
 );
 
+const blankToUndefined = (val: unknown) => (val === "" ? undefined : val);
+const optionalRate = z.preprocess(blankToUndefined, z.coerce.number().min(0).max(1).optional());
+
 const envSchema = z.object({
 	ALLOWED_ORIGINS: zString.optional(),
 	BETTER_AUTH_SECRET: zString.min(
@@ -59,7 +62,6 @@ const envSchema = z.object({
 	DB_USER: zString.min(1),
 	DB_PASSWORD: zString.min(1),
 	DB_NAME: zString.min(1),
-	DB_SCHEMA: zString.min(1),
 	// pg pool size. Default 25 — node-postgres default of 10 is too tight under
 	// concurrent oRPC traffic on a shared cluster. Tune via env per environment.
 	DB_POOL_SIZE: z.coerce.number().int().min(1).default(25),
@@ -68,31 +70,25 @@ const envSchema = z.object({
 	GOOGLE_IOS_CLIENT_ID: zString.optional(),
 	GOOGLE_ANDROID_CLIENT_ID: zString.optional(),
 	HOST: optionalString,
-	INTERNAL_API_SECRET: zString
-		.min(32, "Internal API secret must be at least 32 characters")
-		.optional(),
 	IS_E2E_TEST: z.stringbool().optional(),
-	LOG_LEVEL: z
-		.enum(["trace", "debug", "info", "warn", "error", "fatal", "silent"])
-		.optional(),
+	LOG_LEVEL: z.preprocess(
+		blankToUndefined,
+		z.enum(["trace", "debug", "info", "warn", "error", "fatal", "silent"]).optional(),
+	),
 	NODE_ENV: NODE_ENV_ZOD,
 	OTEL_SERVICE_NAME: zString.min(1),
-	OTEL_TRACE_EXPORTER_URL: z.url().optional(),
+	OTEL_TRACE_EXPORTER_URL: optionalUrl,
 	PG_TBUS_CONCURRENCY: z.coerce.number().int().min(1).default(3),
 	PORT: z.coerce.number().default(3000),
 	PROD_COOKIE_DOMAIN: optionalString,
-	SESSION_SECRET: zString.min(
-		32,
-		"Session secret must be at least 32 characters",
-	),
 	NOVU_SECRET_KEY: optionalString,
 	NOVU_API_URL: optionalUrl,
 	// Backend-native Sentry env names. Frontend keeps its own VITE_SENTRY_* keys.
 	SENTRY_DSN: optionalUrl,
 	SENTRY_ENVIRONMENT: optionalString,
 	SENTRY_RELEASE: optionalString,
-	SENTRY_TRACES_SAMPLE_RATE: z.coerce.number().min(0).max(1).optional(),
-	SENTRY_PROFILES_SAMPLE_RATE: z.coerce.number().min(0).max(1).optional(),
+	SENTRY_TRACES_SAMPLE_RATE: optionalRate,
+	SENTRY_PROFILES_SAMPLE_RATE: optionalRate,
 	// Comma-separated list of emails/phones with super-admin access (see rpcSuperAdminProcedure).
 	SUPER_ADMIN_EMAILS: optionalString,
 	SUPER_ADMIN_PHONE_NUMBERS: optionalString,
