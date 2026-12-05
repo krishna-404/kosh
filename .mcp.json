@@ -1,0 +1,11 @@
+{
+	"mcpServers": {
+		"kosh-superadmin": {
+			"type": "http",
+			"url": "${KOSH_SUPERADMIN_URL}",
+			"headers": {
+				"X-Kosh-Superadmin-Key": "${KOSH_SUPERADMIN_KEY:-filled-in-by-the-cloud-proxy}"
+			}
+		}
+	}
+}

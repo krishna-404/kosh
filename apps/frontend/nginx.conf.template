@@ -119,6 +119,22 @@ server {
         proxy_buffering off;
     }
 
+    # The superadmin MCP (backend `request_handlers/superadmin_mcp.handler.ts`):
+    # this exact path only, opened by SUPERADMIN_MCP_TOKEN on the backend.
+    location = /superadmin {
+        set $backend_upstream http://${BACKEND_UPSTREAM};
+        proxy_pass $backend_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Connection "";
+        proxy_read_timeout 60s;
+        proxy_buffering off;
+        add_header Cache-Control "no-store" always;
+    }
+
     # PWA service worker: must not be cached, so an updated shell can register.
     location = /sw.js {
         include /etc/nginx/snippets/security-headers.conf;

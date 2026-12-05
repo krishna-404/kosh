@@ -113,6 +113,15 @@ const envSchema = z.object({
 	// Comma-separated list of emails/phones with super-admin access (see rpcSuperAdminProcedure).
 	SUPER_ADMIN_EMAILS: optionalString,
 	SUPER_ADMIN_PHONE_NUMBERS: optionalString,
+	// Bearer token for the read-only superadmin MCP at /superadmin (modules/superadmin-mcp).
+	// Unset: the endpoint answers 404. At least 32 characters.
+	SUPERADMIN_MCP_TOKEN: z.preprocess(
+		(val) => (val === "" ? undefined : val),
+		z
+			.string()
+			.min(32, "SUPERADMIN_MCP_TOKEN must be at least 32 characters")
+			.optional(),
+	),
 	// The backend's own public origin (auth callbacks, cookies). Kosh serves
 	// /api/* on the web app's origin, so blank means "same as WEBAPP_URL".
 	VITE_API_URL: z.preprocess(

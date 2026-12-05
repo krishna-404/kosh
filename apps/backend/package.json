@@ -8,6 +8,7 @@
 		"@connected-repo/corporate-actions": "*",
 		"@connected-repo/finance-math": "*",
 		"@connected-repo/zod-schemas": "*",
+		"@modelcontextprotocol/sdk": "^1.32.2",
 		"@novu/api": "^3.19.1",
 		"@novu/framework": "^2.11.1",
 		"@opentelemetry/api": "^1.10.0",

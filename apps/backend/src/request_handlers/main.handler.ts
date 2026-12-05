@@ -1,9 +1,14 @@
+import { IncomingMessage, ServerResponse } from "node:http";
 import { env, isDev } from "@backend/configs/env.config";
 import { applyDeviceCookie } from "@backend/modules/devices/device_cookie.devices.middleware";
 import { betterAuthHandler } from "@backend/request_handlers/better_auth.handler";
 import { novuHandler } from "@backend/request_handlers/novu.handler";
 import { openApiHandler } from "@backend/request_handlers/open_api.handler";
 import { superAdminHandler } from "@backend/request_handlers/super_admin.handler";
+import {
+	handleSuperadminMcp,
+	isSuperadminPath,
+} from "@backend/request_handlers/superadmin_mcp.handler";
 import {
 	markRefusedBuild,
 	reactAppHandler,
@@ -85,6 +90,16 @@ export async function mainRequestDispatcher(
 	}
 
 	try {
+		// 2b. The superadmin MCP (/superadmin): its own secret, nothing else.
+		// Before the device cookie — it is not an app request.
+		if (
+			isSuperadminPath(requestUrl) &&
+			req instanceof IncomingMessage &&
+			res instanceof ServerResponse
+		) {
+			return await handleSuperadminMcp(req, res);
+		}
+
 		// The device cookie (`kosh_device`): issued on sign-in and the app's
 		// own calls, renewed monthly, read by `devices.*` (modules/devices).
 		applyDeviceCookie(req, res);
