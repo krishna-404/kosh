@@ -26,7 +26,7 @@ export const TOKEN_MARGIN_MS = 2 * 60 * 1000;
 export const redirectUrlFor = (accountId: string) =>
 	`${env.WEBAPP_URL.replace(/\/+$/, "")}/accounts/${accountId}/connect`;
 
-export type ConnectionRow = Selectable<BrokerConnectionTable>;
+type ConnectionRow = Selectable<BrokerConnectionTable>;
 
 export async function findConnection(
 	accountId: string,
@@ -54,7 +54,7 @@ export const liveRow = (
 	row: ConnectionRow | undefined,
 ): ConnectionRow | null => (row && !row.disconnectedAt ? row : null);
 
-export const appOf = (row: ConnectionRow): BrokerApp | null =>
+const appOf = (row: ConnectionRow): BrokerApp | null =>
 	row.clientId && row.apiKeySealed && row.apiSecretSealed
 		? {
 				clientId: row.clientId,
@@ -86,7 +86,7 @@ export async function requireApp(
 }
 
 /** A broker's refusal, as the person should hear it. */
-export const brokerProblem = (connector: BrokerConnector, error: BrokerError) =>
+const brokerProblem = (connector: BrokerConnector, error: BrokerError) =>
 	new ORPCError("BAD_REQUEST", {
 		status: 400,
 		message: error.login

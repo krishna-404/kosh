@@ -1,4 +1,5 @@
 import type { Server } from "node:http";
+import { stopBrokerSyncCron } from "@backend/cron_jobs/broker_sync.cron";
 import { stopMarketDataCron } from "@backend/cron_jobs/market_data.cron";
 import { stopPurgeDeletionsCron } from "@backend/cron_jobs/purge_deletions.cron";
 import { stopReconcileFcmTokensCron } from "@backend/cron_jobs/reconcile_fcm_tokens.cron";
@@ -104,6 +105,7 @@ export const handleServerClose = (server: Server) => {
 			await stopRealtime();
 			stopReconcileFcmTokensCron();
 			stopMarketDataCron();
+			stopBrokerSyncCron();
 			stopPurgeDeletionsCron();
 
 			await tbus.stop().catch((error) => {

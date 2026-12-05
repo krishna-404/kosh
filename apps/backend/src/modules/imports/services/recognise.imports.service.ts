@@ -84,7 +84,7 @@ const KIND_WORDS: Record<DetectedStatement["kind"], string> = {
 	dividends: "dividend statement",
 };
 
-export interface Analysed {
+interface Analysed {
 	bytes: Buffer;
 	sha256: string;
 	detected: DetectedStatement | null;

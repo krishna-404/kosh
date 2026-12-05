@@ -26,12 +26,12 @@ import {
  * Data calls are limited to 5 a second; Kosh spaces them out (`PAUSE_MS`).
  */
 
-export const DHAN_AUTH = "https://auth.dhan.co";
-export const DHAN_API = "https://api.dhan.co/v2";
+const DHAN_AUTH = "https://auth.dhan.co";
+const DHAN_API = "https://api.dhan.co/v2";
 const TIMEOUT_MS = 30_000;
-export const PAUSE_MS = 250;
+const PAUSE_MS = 250;
 
-export type DhanFetch = (url: string, init: RequestInit) => Promise<Response>;
+type DhanFetch = (url: string, init: RequestInit) => Promise<Response>;
 let doFetch: DhanFetch = (url, init) => fetch(url, init);
 let pause = (ms: number) =>
 	new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -130,7 +130,7 @@ export const dhanLoginUrl = (consentId: string) =>
 	`${DHAN_AUTH}/login/consentApp-login?consentAppId=${encodeURIComponent(consentId)}`;
 
 /** Dhan writes expiry as local India time without an offset ("2025-01-01T09:00:00.000"). */
-export function parseDhanExpiry(value: unknown, now = Date.now()): number {
+function parseDhanExpiry(value: unknown, now = Date.now()): number {
 	const s = str(value);
 	if (s) {
 		const hasZone = /(Z|[+-]\d{2}:?\d{2})$/.test(s);
@@ -142,7 +142,7 @@ export function parseDhanExpiry(value: unknown, now = Date.now()): number {
 }
 
 /** The `exp` (seconds) inside Dhan's JWT access token, in ms — null if it can't be read. */
-export function jwtExpiry(accessToken: string): number | null {
+function jwtExpiry(accessToken: string): number | null {
 	const part = accessToken.split(".")[1];
 	if (!part) return null;
 	try {

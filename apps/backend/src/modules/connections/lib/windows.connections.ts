@@ -8,7 +8,7 @@ import type { ParseResult } from "@connected-repo/broker-parsers/types";
 // Brokers answer for a limited span at a time. These split a span into
 // windows and join the ledgers read for each back into one statement.
 
-export interface Span {
+interface Span {
 	from: string;
 	to: string;
 }

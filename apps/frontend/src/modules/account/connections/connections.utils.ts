@@ -1,13 +1,13 @@
 import type { Connection, SyncResult } from "@connected-repo/zod-schemas/kosh/connections.zod";
 
 /** What the card's tag says: syncing beats everything, then whether the login still holds. */
-export type ConnectionTag = "syncing" | "connected" | "needs_login" | null;
+type ConnectionTag = "syncing" | "connected" | "needs_login" | null;
 
 export const connectionTag = (c: Pick<Connection, "state" | "syncing">): ConnectionTag =>
 	c.syncing ? "syncing" : c.state === "connected" ? "connected" : c.state === "needs_login" ? "needs_login" : null;
 
 /** A broker's rows for shares that came without a trade (bonus, split, IPO allotment, transfer in). */
-export const SHARE_CREDIT = "SHARE_CREDIT";
+const SHARE_CREDIT = "SHARE_CREDIT";
 
 /** How many trades Kosh left out (futures and options, commodities…). */
 export const skippedCount = (result: Pick<SyncResult, "skipped"> | null): number =>
