@@ -10,6 +10,7 @@ import { bearer, phoneNumber } from "better-auth/plugins";
 import { apple } from "better-auth/social-providers";
 import { generateAppleClientSecret } from "./lib/apple.lib";
 import { orchidAdapter } from "./orchid-adapter/factory.orchid_adapter";
+import { sendAuthEmail } from "./services/auth_email.auth.service";
 
 // Apple Client Secret is a short-lived JWT (currently signed with a 1h expiry in
 // apple.lib.ts). We cache the generated secret alongside its expiry and rebuild
@@ -80,8 +81,37 @@ async function getAppleClientSecret(): Promise<string | undefined> {
 // - Password management (change, set, reset)
 // - Email verification
 
-/** Password and phone sign-in: development and tests only, never where the public can reach. */
-const PASSWORD_SIGN_IN = env.NODE_ENV === "development" || env.NODE_ENV === "test";
+/** Phone sign-in has no SMS sender: development and tests only. */
+const PHONE_SIGN_IN = env.NODE_ENV === "development" || env.NODE_ENV === "test";
+
+/**
+ * Where the public can reach Kosh, a password login only signs in once its
+ * address is confirmed from the inbox. Development and tests skip that so a
+ * developer (and the browser tests) can sign up without an email provider.
+ */
+const REQUIRE_EMAIL_VERIFICATION = isProd || isStaging;
+
+/**
+ * Two ways in for one address — a password and Google — open a hijack: a
+ * stranger signs up with someone's address and sets a password; when the
+ * real owner later continues with Google, Better Auth links Google onto that
+ * login and marks the address confirmed, and the stranger's password now
+ * opens it. So when Google (or Apple) is linked onto a login whose address
+ * was never confirmed, the password set before that is removed, and with it
+ * any session it opened. The owner can set their own with "Forgot password".
+ */
+async function dropUnconfirmedPassword(userId: string): Promise<void> {
+	const user = await db.users.findOptional(userId).select("emailVerified");
+	if (!user || user.emailVerified) return;
+	const removed = await db.accounts.where({ userId, providerId: "credential" }).delete();
+	if (removed > 0) {
+		await db.sessions.where({ userId }).delete();
+		logger.warn(
+			{ userId },
+			"Removed a password set before the address was confirmed, on linking a social login",
+		);
+	}
+}
 
 export const auth = betterAuth({
 	account: {
@@ -106,31 +136,55 @@ export const auth = betterAuth({
 	baseURL: env.VITE_API_URL,
 	basePath: "/api/auth",
 	database: orchidAdapter(db),
-	// People sign in to Kosh with Google. A password sign-up proves nothing
-	// about who owns the address — and a Google sign-in for the same address
-	// would later be linked onto it, handing whoever signed up first a login
-	// to someone else's shared accounts. So passwords exist only where no
-	// stranger can reach them: on a developer's machine and in tests.
+	// Email and password, alongside Google. In production a password login
+	// works only once its address is confirmed (see REQUIRE_EMAIL_VERIFICATION
+	// and dropUnconfirmedPassword for why that matters with Google beside it).
 	emailAndPassword: {
-		enabled: PASSWORD_SIGN_IN,
+		enabled: true,
+		minPasswordLength: 8,
+		maxPasswordLength: 128,
+		requireEmailVerification: REQUIRE_EMAIL_VERIFICATION,
+		autoSignIn: !REQUIRE_EMAIL_VERIFICATION,
+		revokeSessionsOnPasswordReset: true,
+		resetPasswordTokenExpiresIn: 60 * 60,
+		sendResetPassword: async ({ user, url }) => {
+			sendAuthEmail({ kind: "reset", user, url });
+		},
 	},
-	// Browser end-to-end tests sign in with a password, which never verifies an
-	// address — but sharing only works for verified addresses (as every real,
-	// Google, login has). Under the e2e flag alone, test sign-ups count as
-	// verified so the sharing flows can be exercised.
-	...(env.NODE_ENV === "test" && env.IS_E2E_TEST
-		? {
-				databaseHooks: {
+	emailVerification: {
+		sendOnSignUp: REQUIRE_EMAIL_VERIFICATION,
+		sendOnSignIn: REQUIRE_EMAIL_VERIFICATION,
+		autoSignInAfterVerification: true,
+		expiresIn: 60 * 60,
+		sendVerificationEmail: async ({ user, url }) => {
+			sendAuthEmail({ kind: "verify", user, url });
+		},
+	},
+	databaseHooks: {
+		account: {
+			create: {
+				before: async (account) => {
+					if (account.providerId !== "credential") {
+						await dropUnconfirmedPassword(account.userId);
+					}
+				},
+			},
+		},
+		// Browser end-to-end tests sign up with a password, which never confirms
+		// an address — but sharing only works for confirmed addresses. Under the
+		// e2e flag alone, test sign-ups count as confirmed.
+		...(env.NODE_ENV === "test" && env.IS_E2E_TEST
+			? {
 					user: {
 						create: {
-							before: async (user: Record<string, unknown>) => ({
+							before: async (user) => ({
 								data: { ...user, emailVerified: true },
 							}),
 						},
 					},
-				},
-			}
-		: {}),
+				}
+			: {}),
+	},
 	plugins: [
 		bearer(),
 		// Phone sign-in has no SMS sender behind it, so where real people sign in
@@ -138,7 +192,7 @@ export const auth = betterAuth({
 		// adds to a login; the code is never written to a log.)
 		phoneNumber({
 			sendOTP: async ({ phoneNumber }, _ctx) => {
-				if (!PASSWORD_SIGN_IN) throw new APIError("BAD_REQUEST", { message: "Phone sign-in is not available." });
+				if (!PHONE_SIGN_IN) throw new APIError("BAD_REQUEST", { message: "Phone sign-in is not available." });
 				logger.info({ phoneNumber }, "Phone OTP requested (no SMS sender is configured)");
 			},
 			signUpOnVerification: {

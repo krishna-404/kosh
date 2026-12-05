@@ -8,10 +8,12 @@ import { KoshWordmark } from "@connected-repo/ui-mui/kosh/KoshMark";
 import { HeroCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { Card } from "@connected-repo/ui-mui/layout/Card";
+import { Divider } from "@connected-repo/ui-mui/layout/Divider";
 import { userCreateFixture } from "@connected-repo/zod-schemas/user.fixture";
 import { AppVersionLabel } from "@frontend/components/AppVersionLabel";
 import { env, isTest } from "@frontend/configs/env.config";
 import { HOME } from "@frontend/copy/nav.copy";
+import { EmailPasswordForm } from "@frontend/modules/auth/components/EmailPasswordForm";
 import { authClient } from "@frontend/utils/auth.client";
 import { getLastLogin } from "@frontend/utils/auth.persistence";
 import * as Sentry from "@sentry/react";
@@ -23,13 +25,18 @@ const SIGN_IN_ERRORS: Record<string, string> = {
 	oauth_failed: "Google couldn't sign you in. Try again.",
 	state_mismatch: "That sign-in took too long and was cancelled. Try again.",
 	callback_error: "Google couldn't finish signing you in. Try again.",
+	verify_failed: "That confirmation link has expired or was already used. Sign in to get a new one.",
 };
 
 export const LoginPage = () => {
 	const [isLoading, setIsLoading] = useState(false);
 	const [searchParams] = useSearchParams();
 	const error = searchParams.get("error");
+	const passwordWasReset = searchParams.get("reset") === "done";
 	const lastLogin = getLastLogin();
+	// Same-origin deploys leave VITE_USER_APP_URL empty; fall back to the
+	// visible origin so auth callbacks land on the frontend domain.
+	const appOrigin = env.VITE_USER_APP_URL || window.location.origin;
 
 	// Track OAuth errors in Sentry when they occur
 	useEffect(() => {
@@ -56,9 +63,6 @@ export const LoginPage = () => {
    const handleGoogleLogin = async () => {
     setIsLoading(true);
  		let data: { url?: string } | undefined;
-		// Same-origin deploys leave VITE_USER_APP_URL empty; fall back to the
-		// visible origin so OAuth callbacks land on the frontend domain.
-		const appOrigin = env.VITE_USER_APP_URL || window.location.origin;
 		const callbackURL = `${appOrigin}${HOME}`;
 		
     try {
@@ -175,9 +179,13 @@ export const LoginPage = () => {
 					<Typography color="text.secondary" sx={{ mt: 0.75 }}>
 						{lastLogin
 							? "Carry on where you left off."
-							: "Use the Google account people will share with."}
+							: "Use the email address people will share with."}
 					</Typography>
 				</Box>
+
+				{passwordWasReset && (
+					<Banner tone="good">Your password is changed. Sign in with it below.</Banner>
+				)}
 
 				{error && <Banner tone="bad">{SIGN_IN_ERRORS[error] ?? "Sign-in didn't work. Try again."}</Banner>}
 
@@ -205,6 +213,12 @@ export const LoginPage = () => {
 				>
 					{isLoading ? "Connecting…" : "Continue with Google"}
 				</Button>
+
+				<Divider>
+					<Typography variant="caption">or with email</Typography>
+				</Divider>
+
+				<EmailPasswordForm appOrigin={appOrigin} />
 
 				<Box>
 					<Typography variant="caption" component="p">

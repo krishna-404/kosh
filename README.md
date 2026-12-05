@@ -14,7 +14,7 @@ Production-ready Turborepo monorepo for building full-stack TypeScript applicati
 - **API Layer**: [oRPC](https://orpc.dev/) (internal APIs) + REST/OpenAPI (external APIs)
 - **Database**: PostgreSQL with [Orchid ORM](https://orchid-orm.netlify.app/)
 - **Task Queue**: [pg-tbus](https://github.com/hextech-dev/pg-tbus) (PostgreSQL-based event bus)
-- **Authentication**: Better Auth (Google OAuth)
+- **Authentication**: Better Auth — Google, or email and password (confirmed by email in production; the emails go through Novu)
 - **Notifications**: Novu (in-app inbox + FCM push)
 - **Observability**: OpenTelemetry, Sentry
 - **Security**: Helmet, CORS, Rate Limiting, API key auth
