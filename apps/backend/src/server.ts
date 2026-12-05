@@ -16,6 +16,7 @@ import { startMarketDataCron } from "@backend/cron_jobs/market_data.cron";
 import { startReconcileFcmTokensCron } from "@backend/cron_jobs/reconcile_fcm_tokens.cron";
 import { startEventBus } from "@backend/events/events.utils";
 import { syncNovuBridge } from "@backend/novu/bridge_sync";
+import { decideNovuSync, recordNovuSync } from "@backend/novu/sync_state";
 import { captureBackendException } from "@backend/utils/backend-error-tracking.utils";
 import { handleServerClose } from "@backend/utils/graceful_shutdown.utils";
 import { logger } from "@backend/utils/logger.utils";
@@ -35,6 +36,11 @@ logger.info(env.ALLOWED_ORIGINS, "ALLOWED_ORIGINS env:");
  * workflows are available immediately after deploy without a separate
  * post-deploy step. Runs 8 s after listen so Traefik has time to route the
  * new container to the public bridge URL Novu will call back on.
+ *
+ * Only when it is needed (ported from mypropinfo; `novu/sync_state.ts`): when
+ * the workflow code changed since the last successful sync, or Novu lacks one
+ * of the workflows. A restart with unchanged code leaves Novu alone, so an
+ * edit made in the Novu dashboard is overwritten only by a later code change.
  *
  * Non-blocking by design — the server is healthy immediately and sync happens
  * in the background. A sync failure is logged but never crashes the server;
@@ -56,7 +62,7 @@ function syncNovuWorkflowsInBackground(): void {
 	// next start.
 	const delaysMs = [8_000, 30_000, 120_000];
 
-	const attempt = async (n: number): Promise<void> => {
+	const attempt = async (n: number, fingerprint: string): Promise<void> => {
 		logger.info(
 			{ bridgeUrl, apiUrl, attempt: n + 1 },
 			"Starting Novu workflow sync",
@@ -64,6 +70,12 @@ function syncNovuWorkflowsInBackground(): void {
 		try {
 			const result = await syncNovuBridge({ apiUrl, bridgeUrl, secretKey });
 			logger.info({ status: result.status }, "Novu workflow sync completed");
+			await recordNovuSync(fingerprint).catch((err: unknown) =>
+				logger.error(
+					{ err },
+					"Novu sync done but not recorded; the next start syncs again",
+				),
+			);
 		} catch (err) {
 			const next = delaysMs[n + 1];
 			if (next === undefined) {
@@ -77,10 +89,22 @@ function syncNovuWorkflowsInBackground(): void {
 				{ err, retryInMs: next },
 				"Novu workflow sync failed; trying again",
 			);
-			setTimeout(() => void attempt(n + 1), next);
+			setTimeout(() => void attempt(n + 1, fingerprint), next);
 		}
 	};
-	setTimeout(() => void attempt(0), delaysMs[0]);
+	setTimeout(async () => {
+		const decision = await decideNovuSync().catch((err: unknown) => {
+			logger.error({ err }, "Novu sync decision failed; not syncing");
+			return null;
+		});
+		if (!decision) return;
+		if (!decision.shouldSync) {
+			logger.info({ reason: decision.reason }, "Novu workflow sync skipped");
+			return;
+		}
+		logger.info({ reason: decision.reason }, "Novu workflow sync needed");
+		await attempt(0, decision.fingerprint);
+	}, delaysMs[0]);
 }
 
 try {

@@ -2729,12 +2729,12 @@
     "@nodelib/fs.scandir" "2.1.5"
     fastq "^1.6.0"
 
-"@novu/api@^1.7.0":
-  version "1.8.0"
-  resolved "https://registry.yarnpkg.com/@novu/api/-/api-1.8.0.tgz#6d50797078365ed751b6c8e95de7c07f4c2b4b56"
-  integrity sha512-ba/+fogM+a380AfJ2SSGBQSnHJe0H2Io2NWOf7LeJwFhWIjiYlNAZ1N5DaFv+jNRkaKh33jXDoWWkqqgQUu5lw==
+"@novu/api@^3.19.1":
+  version "3.21.0"
+  resolved "https://registry.yarnpkg.com/@novu/api/-/api-3.21.0.tgz#0a7364af6dd9ba1adbce80e6a359e81c147bdfae"
+  integrity sha512-6308uwY3V3WbC/CZOf6vpU6sDGMeKKMISarJD409m4BUe9+i75NNPQ+EWo+FP/9BlrcyjABcHMPC4bbDFpPYNg==
   dependencies:
-    zod "^3.25.0 || ^4.0.0"
+    zod "^3.25.0 || ^4.6.6"
 
 "@novu/framework@^2.11.1":
   version "2.11.1"
@@ -9963,10 +9963,10 @@ zod-to-json-schema@^3.25.2:
   resolved "https://registry.yarnpkg.com/zod-to-json-schema/-/zod-to-json-schema-3.25.2.tgz#3fa799a7badd554541472fb65843fdc460b2e5aa"
   integrity sha512-O/PgfnpT1xKSDeQYSCfRI5Gy3hPf91mKVDuYLUHZJMiDFptvP41MSnWofm8dnCm0256ZNfZIM7DSzuSMAFnjHA==
 
-"zod@^3.25.0 || ^4.0.0":
-  version "4.4.3"
-  resolved "https://registry.yarnpkg.com/zod/-/zod-4.4.3.tgz#b680f172885d18bbebf21a834ea25e55a1bbf356"
-  integrity sha512-ytENFjIJFl2UwYglde2jchW2Hwm4GJFLDiSXWdTrJQBIN9Fcyp7n4DhxJEiWNAJMV1/BqWfW/kkg71UDcHJyTQ==
+"zod@^3.25.0 || ^4.6.6":
+  version "4.6.7"
+  resolved "https://registry.yarnpkg.com/zod/-/zod-4.6.7.tgz#e806cf64a7f4e37635ce9f2f52c04c3766f75e5b"
+  integrity sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==
 
 zod@^4.1.11:
   version "4.2.1"

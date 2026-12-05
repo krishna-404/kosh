@@ -76,6 +76,7 @@ export const apply = rpcPortfolioProcedure
 
 ### Security
 - **Auth**: Better Auth for sessions; `api-key-auth` for external.
+- **Novu sync** (`novu/sync_state.ts`, ported from mypropinfo): the backend syncs its workflows to Novu 8 s after start (retrying at 30 s and 2 min) only when the fingerprint of `novu/workflows/` and `novu/lib/` differs from the one recorded after the last successful sync (`settings` key `novu.sync`), or when Novu lacks a workflow; otherwise dashboard edits are left alone. `novu:pull` writes Novu's current workflows to `.novu-pull/` (ignored); run it before changing a workflow (root AGENTS rule). The sync itself is one `fetch` to `POST /v1/bridge/sync` (`novu/bridge_sync.ts`), never `npx novu`: in mypropinfo the CLI download into every new container filled the server's disk. `scripts/deploy_novu_sync.sh` and `novu:sync` are manual and always sync.
 - **Procedures**: Use `rpcSensitiveProcedure` for data-destructive actions.
 
 ### Testing

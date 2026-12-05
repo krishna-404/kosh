@@ -14,6 +14,7 @@
 - **Access**: the broker account is the unit. `access_grants` gives a user `view` / `edit` / `owner` on one account, or on a holder (all that holder's accounts, including future ones). `rpcPortfolioProcedure` loads the caller's access into AsyncLocalStorage; every account-scoped table filters on it, and writes call `requireAccountLevel`. No teams, no tenant column, no `x-team-id` header.
 - **Online-only**: no Dexie/IndexedDB, no web workers, no sync protocol. Reads and writes are oRPC calls.
 - **Strict TS**: NO `any`, NO `as unknown`, NO `ts-ignore`.
+- **Novu workflows: pull before you change them.** Workflows in `apps/backend/src/novu/` can also be edited by hand in the Novu dashboard, and a deploy syncs the code over Novu only when the workflow code changed (`novu/sync_state.ts`). So before changing anything in `src/novu/`, run `yarn workspace @connected-repo/backend novu:pull` (needs `NOVU_API_URL`, today `https://novu-api.c4elabs.com`, and the key either as `NOVU_SECRET_KEY` or as the environment's network secret `Authorization: ApiKey <secret>` on that host), read `apps/backend/.novu-pull/<workflowId>.json`, and carry any dashboard edits (control values, preferences, names, steps) into the code first, saying so in the commit. If the pull cannot run, stop and tell the person rather than changing the workflow blind.
 
 ---
 

@@ -40,3 +40,6 @@ code-review.md
 .opencode_context.tmp
 diff.patch
 .git-diff-staged.patch
+
+# Novu workflows as pulled from the dashboard (yarn novu:pull)
+.novu-pull/

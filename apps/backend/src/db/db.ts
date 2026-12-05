@@ -34,6 +34,7 @@ import { PersonTable } from "@backend/modules/portfolio/tables/persons.table";
 import { SubscriptionsTable } from "@backend/modules/subscriptions/tables/subscriptions.table";
 import { FeatureFlagTable } from "@backend/modules/system/tables/feature_flags.table";
 import { RateLimitTable } from "@backend/modules/system/tables/rate_limits.table";
+import { SettingTable } from "@backend/modules/system/tables/settings.table";
 import { TeamApiTable } from "@backend/modules/teams/tables/teams_api.table";
 import { UserTable } from "@backend/modules/users/tables/users.table";
 import { orchidORM } from "orchid-orm/node-postgres";
@@ -85,6 +86,7 @@ export const db = orchidORM(
 		verifications: VerificationTable,
 		pgTbusTaskLogs: PgTbusTaskLogTable,
 		featureFlags: FeatureFlagTable,
+		settings: SettingTable,
 		rateLimits: RateLimitTable,
 		pushDevices: PushDeviceTable,
 	},
