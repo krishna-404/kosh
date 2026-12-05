@@ -96,6 +96,10 @@ FROM nginx:1.27-alpine AS runner
 RUN apk add --no-cache curl
 
 COPY --from=builder /app/apps/frontend/dist /usr/share/nginx/html
+# Source maps belong in Sentry only, and the bundle report is a dev tool:
+# never serve either (they publish the source and its structure).
+RUN find /usr/share/nginx/html -name "*.map" -type f -delete \
+    && rm -rf /usr/share/nginx/html/.dev
 COPY apps/frontend/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY apps/frontend/nginx.security-headers.conf /etc/nginx/snippets/security-headers.conf
 # Placed at 05-*.envsh to run before envsubst (script 20-) AND get SOURCED
