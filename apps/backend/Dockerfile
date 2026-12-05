@@ -35,6 +35,7 @@ RUN --mount=type=cache,target=/app/node_modules/.cache/turbo \
 # Validate environment config (fails build if required env vars are missing/invalid)
 # We use dummy values to satisfy the schema for the build-time check
 RUN cd apps/backend && \
+    NODE_ENV=production \
     PORT=3000 \
     VITE_API_URL=http://localhost:3000 \
     WEBAPP_URL=http://localhost:5173 \
@@ -56,6 +57,7 @@ RUN cd apps/backend && \
 
 # Smoke test server (fails build if server crashes on boot)
 RUN cd apps/backend && \
+    NODE_ENV=production \
     PORT=3000 \
     VITE_API_URL=http://localhost:3000 \
     WEBAPP_URL=http://localhost:5173 \
