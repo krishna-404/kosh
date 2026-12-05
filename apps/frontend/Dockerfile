@@ -97,6 +97,7 @@ RUN apk add --no-cache curl
 
 COPY --from=builder /app/apps/frontend/dist /usr/share/nginx/html
 COPY apps/frontend/nginx.conf.template /etc/nginx/templates/default.conf.template
+COPY apps/frontend/nginx.security-headers.conf /etc/nginx/snippets/security-headers.conf
 # Placed at 05-*.envsh to run before envsubst (script 20-) AND get SOURCED
 # so exports persist. .sh files here are executed in subshells; .envsh files
 # are dot-sourced by the base image entrypoint. See docker-entrypoint.envsh

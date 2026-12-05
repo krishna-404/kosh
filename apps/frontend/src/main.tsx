@@ -6,6 +6,8 @@
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  */
+// Before anything parses: no `new Function` probe for the CSP to report.
+import "@frontend/zod-jitless";
 import "@frontend/fonts";
 // Catches the browser's install offer before anything renders: it fires once, early.
 import "@frontend/utils/install-prompt";

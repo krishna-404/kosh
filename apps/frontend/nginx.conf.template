@@ -1,6 +1,6 @@
 # Rendered at container start by /docker-entrypoint.d/40-render-nginx-conf.sh.
 # envsubst expands: ${BACKEND_UPSTREAM}, ${SENTRY_INGEST_URL}, ${SENTRY_INGEST_HOST},
-# ${NGINX_LOCAL_RESOLVERS} (the container's DNS servers, from the base image's
+# ${SENTRY_CSP_URL}, ${NGINX_LOCAL_RESOLVERS} (the container's DNS servers, from the base image's
 # 15-local-resolvers.envsh). Every other $var is Nginx's own.
 
 # The backend is looked up per request through the container's DNS, not once
@@ -34,8 +34,11 @@ server {
 
     client_max_body_size 25m;
 
+    include /etc/nginx/snippets/security-headers.conf;
+
     # Nginx-side healthcheck endpoint (Dockerfile HEALTHCHECK hits this).
     location = /healthz {
+        include /etc/nginx/snippets/security-headers.conf;
         access_log off;
         return 200 "ok\n";
         add_header Content-Type text/plain;
@@ -73,6 +76,25 @@ server {
         proxy_send_timeout 30s;
     }
 
+    # Content-Security-Policy reports (nginx.security-headers.conf, report-only
+    # while the policy is tuned): the browser POSTs here, nginx hands the report
+    # to Sentry's security endpoint, derived from SENTRY_DSN like the tunnel.
+    location = /csp-report {
+        limit_except POST { deny all; }
+        client_max_body_size 64k;
+
+        set $sentry_csp ${SENTRY_CSP_URL};
+        proxy_pass $sentry_csp;
+        proxy_http_version 1.1;
+        proxy_set_header Host ${SENTRY_INGEST_HOST};
+        proxy_ssl_server_name on;
+        proxy_ssl_name ${SENTRY_INGEST_HOST};
+        proxy_set_header Cookie "";
+        proxy_set_header Connection "";
+        proxy_read_timeout 10s;
+        proxy_send_timeout 10s;
+    }
+
     # Reverse proxy: everything under /api/* goes to the backend service on the
     # internal Docker network. That includes /api/auth/* (better-auth),
     # /api/novu/* (Novu bridge), /api/user-app/* (oRPC), and every OpenAPI route.
@@ -99,6 +121,7 @@ server {
 
     # PWA service worker: must not be cached, so an updated shell can register.
     location = /sw.js {
+        include /etc/nginx/snippets/security-headers.conf;
         add_header Cache-Control "no-cache, no-store, must-revalidate";
         add_header Pragma "no-cache";
         expires 0;
@@ -107,6 +130,7 @@ server {
 
     # Web manifest — short cache; updates should propagate reasonably fast.
     location = /manifest.webmanifest {
+        include /etc/nginx/snippets/security-headers.conf;
         add_header Cache-Control "public, max-age=3600";
         try_files $uri =404;
     }
@@ -114,18 +138,21 @@ server {
     # The escape hatch (lib/app-update): clears the installed app's code and
     # opens Kosh, even when the app itself cannot start. Never cached.
     location ~ ^/reset(\.html|\.js)?$ {
+        include /etc/nginx/snippets/security-headers.conf;
         add_header Cache-Control "no-cache, no-store, must-revalidate";
         try_files $uri /reset.html =404;
     }
 
     # Vite hashes filenames under /assets — safe to cache immutably forever.
     location /assets/ {
+        include /etc/nginx/snippets/security-headers.conf;
         add_header Cache-Control "public, max-age=31536000, immutable";
         try_files $uri =404;
     }
 
     # SPA fallback: any unknown path serves index.html so React Router handles it.
     location / {
+        include /etc/nginx/snippets/security-headers.conf;
         try_files $uri $uri/ /index.html;
         add_header Cache-Control "no-cache";
     }

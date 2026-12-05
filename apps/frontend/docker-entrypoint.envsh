@@ -46,10 +46,15 @@ if [ -n "${SENTRY_DSN:-}" ]; then
     SENTRY_INGEST_HOST="${dsn_after_at%%/*}"
     SENTRY_PROJECT_ID="${dsn_after_at##*/}"
     SENTRY_INGEST_URL="https://${SENTRY_INGEST_HOST}/api/${SENTRY_PROJECT_ID}/envelope/"
+    # Browsers POST Content-Security-Policy reports to /csp-report; nginx hands them to
+    # Sentry's security endpoint, which wants the public key as a query parameter.
+    SENTRY_PUBLIC_KEY="${dsn_no_scheme%%@*}"
+    SENTRY_CSP_URL="https://${SENTRY_INGEST_HOST}/api/${SENTRY_PROJECT_ID}/security/?sentry_key=${SENTRY_PUBLIC_KEY}"
 else
     SENTRY_INGEST_HOST="127.0.0.1"
     SENTRY_INGEST_URL="http://127.0.0.1:9/"
+    SENTRY_CSP_URL="http://127.0.0.1:9/"
 fi
-export SENTRY_INGEST_HOST SENTRY_INGEST_URL
+export SENTRY_INGEST_HOST SENTRY_INGEST_URL SENTRY_CSP_URL
 
 echo "[entrypoint] SENTRY_INGEST_URL=${SENTRY_INGEST_URL}"
