@@ -91,6 +91,36 @@ export const syncResultZod = z.object({
 });
 export type SyncResult = z.infer<typeof syncResultZod>;
 
+/** The parts of a sync, in the order they run. */
+export const SYNC_STEPS = ["holdings", "trades", "ledger", "saving"] as const;
+export const syncStepZod = z.enum(SYNC_STEPS);
+export type SyncStep = z.infer<typeof syncStepZod>;
+
+/**
+ * What a running sync is doing, written as it goes so any screen can follow
+ * it: the step, the stretch of days being read (brokers answer a span at a
+ * time), and how many rows each part has found so far.
+ */
+export const syncProgressZod = z.object({
+	step: syncStepZod,
+	/** The window being read, and where it sits among all of them (1-based). */
+	window: z
+		.object({ from: z.iso.date(), to: z.iso.date(), index: z.number().int(), count: z.number().int() })
+		.nullable(),
+	found: z.object({
+		holdings: z.number().int().nullable(),
+		trades: z.number().int().nullable(),
+		ledger: z.number().int().nullable(),
+	}),
+	/** The span the whole sync covers. */
+	from: z.iso.date(),
+	to: z.iso.date(),
+	startedAt: z.number(),
+	/** Last change, epoch ms — a sync that stops changing has stalled. */
+	at: z.number(),
+});
+export type SyncProgress = z.infer<typeof syncProgressZod>;
+
 export const CONNECTION_STATES = ["not_set_up", "needs_login", "connected"] as const;
 export const connectionStateZod = z.enum(CONNECTION_STATES);
 export type ConnectionState = z.infer<typeof connectionStateZod>;
@@ -112,6 +142,8 @@ export const connectionZod = z.object({
 	loggedInAs: z.string().nullable(),
 	tokenExpiresAt: z.number().nullable(),
 	syncing: z.boolean(),
+	/** While syncing: what it is doing right now. */
+	progress: syncProgressZod.nullable(),
 	lastSyncAt: z.number().nullable(),
 	lastSync: syncResultZod.nullable(),
 	/** Everything up to this day has been read from the broker. */

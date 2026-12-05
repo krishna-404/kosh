@@ -21,6 +21,7 @@ import {
 	BrokerError,
 	type BrokerRead,
 } from "../brokers/broker.connector";
+import { progressRecorder } from "./progress.connections.service";
 import {
 	connectableAccount,
 	requireApp,
@@ -216,10 +217,13 @@ export async function syncAccount(
 
 	let result: SyncResult;
 	try {
+		const progress = progressRecorder(row.id, { from, to: today });
 		const read = await connector.read(
 			{ clientId: app.clientId, accessToken },
 			{ from, to: today },
+			progress.report,
 		);
+		await progress.saving();
 		const facts = {
 			from,
 			to: today,
@@ -233,7 +237,9 @@ export async function syncAccount(
 		result = { ...describe(connector.name, facts), ...facts };
 	} catch (error) {
 		if (!(error instanceof BrokerError)) {
-			await db.brokerConnections.find(row.id).update({ syncingSince: null });
+			await db.brokerConnections
+				.find(row.id)
+				.update({ syncingSince: null, syncProgress: null });
 			throw error;
 		}
 		result = {
@@ -261,6 +267,7 @@ export async function syncAccount(
 		!result.ledger.problem;
 	await db.brokerConnections.find(row.id).update({
 		syncingSince: null,
+		syncProgress: null,
 		lastSyncAt: Date.now(),
 		lastSync: result,
 		...(complete ? { syncedThrough: today } : {}),

@@ -8,7 +8,9 @@ import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { Link as TextLink } from "@connected-repo/ui-mui/navigation/Link";
 import { useMediaQuery, useTheme } from "@connected-repo/ui-mui/theme/useTheme";
+import { isConnectableBroker } from "@connected-repo/zod-schemas/kosh/connections.zod";
 import { ACCOUNT } from "@frontend/copy/account.copy";
+import { connectionWords } from "@frontend/copy/connections.copy";
 import { MONEY } from "@frontend/copy/money.copy";
 import { errorWords, firstNameOf, possessive } from "@frontend/modules/access/people.utils";
 import { useHoldings } from "@frontend/modules/money/money.queries";
@@ -154,6 +156,17 @@ export const AboutAccount = ({ info }: { info: AccountInfo }) => {
 				<Fact label={ACCOUNT.heldBy}>{holder.displayName}</Fact>
 				<Fact label={ACCOUNT.broker}>{info.broker}</Fact>
 				<Fact label={ACCOUNT.lastStatement}>{lastStatementWords(account.updated)}</Fact>
+				{account.connection && isConnectableBroker(account.broker) && (
+					<Fact label={connectionWords(account.broker).aboutLabel}>
+						{account.myLevel === "owner" && account.connection !== "connected" ? (
+							<TextLink component={Link} to={{ search: "?connect=1" }}>
+								{connectionWords(account.broker)[account.connection === "needs_login" ? "logIn" : "connectTo"]}
+							</TextLink>
+						) : (
+							connectionWords(account.broker).stateLine[account.connection]
+						)}
+					</Fact>
+				)}
 				{account.sharedBy && <Fact label={ACCOUNT.sharedWithYouBy}>{firstNameOf(account.sharedBy.name)}</Fact>}
 				{/* Said only when one is set, or when the reader is the one who could set it. */}
 				{(account.fee || account.myLevel === "owner") && (

@@ -1,3 +1,4 @@
+import type { DhanTradeJson } from "@connected-repo/broker-parsers/dhan/api";
 import {
 	dhanSymbols,
 	normaliseDhanHoldings,
@@ -46,25 +47,47 @@ export const dhanConnector: BrokerConnector = {
 
 	renewLogin: (session) => renewToken(session.clientId, session.accessToken),
 
-	async read({ clientId, accessToken }, { from, to }) {
+	async read({ clientId, accessToken }, { from, to }, report) {
 		const spans = windows(from, to, WINDOW_DAYS);
+		const windowOf = (i: number) => ({
+			...(spans[i] as { from: string; to: string }),
+			index: i + 1,
+			count: spans.length,
+		});
 
 		// Holdings first: they name each security id's trading symbol.
+		await report({ step: "holdings", window: null, found: 0 });
 		const holdingsJson = await getHoldings(clientId, accessToken);
+		await report({
+			step: "holdings",
+			window: null,
+			found: holdingsJson.length,
+		});
 
-		const tradesJson = [];
-		for (const span of spans)
+		const tradesJson: DhanTradeJson[] = [];
+		for (const [i, span] of spans.entries()) {
+			const before: number = tradesJson.length;
+			await report({ step: "trades", window: windowOf(i), found: before });
 			tradesJson.push(
-				...(await getTrades(clientId, accessToken, span.from, span.to)),
+				...(await getTrades(clientId, accessToken, span.from, span.to, (n) =>
+					report({ step: "trades", window: windowOf(i), found: before + n }),
+				)),
 			);
+		}
 
 		const ledgerJson = [];
 		const ledgerParts = [];
-		for (const span of spans) {
+		for (const [i, span] of spans.entries()) {
+			await report({
+				step: "ledger",
+				window: windowOf(i),
+				found: ledgerJson.length,
+			});
 			const lines = await getLedger(clientId, accessToken, span.from, span.to);
 			ledgerJson.push(...lines);
 			ledgerParts.push(normaliseDhanLedger(lines));
 		}
+		await report({ step: "ledger", window: null, found: ledgerJson.length });
 
 		return {
 			holdings: {

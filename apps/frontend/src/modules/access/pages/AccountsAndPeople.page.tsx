@@ -8,6 +8,7 @@ import { Segmented } from "@connected-repo/ui-mui/kosh/Segmented";
 import { useSnack } from "@connected-repo/ui-mui/kosh/SnackProvider";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { IconButton } from "@connected-repo/ui-mui/navigation/IconButton";
+import { isConnectableBroker } from "@connected-repo/zod-schemas/kosh/connections.zod";
 import type {
 	DirectoryAccount,
 	DirectoryHolder,
@@ -15,7 +16,7 @@ import type {
 import { Page } from "@frontend/components/layout/Page";
 import { useSessionInfo } from "@frontend/contexts/UserContext";
 import { ACCOUNTS, ADD_ACCOUNT, ADD_PERSON } from "@frontend/copy/accounts.copy";
-import { NAV } from "@frontend/copy/nav.copy";
+import { accountPath, NAV } from "@frontend/copy/nav.copy";
 import { ActionMenu } from "@frontend/modules/access/components/ActionMenu";
 import { AddAccountDialog } from "@frontend/modules/access/components/AddAccountDialog";
 import {
@@ -40,6 +41,7 @@ import { errorWords, firstNameOf } from "@frontend/modules/access/people.utils";
 import { orpc } from "@frontend/utils/orpc.tanstack.client";
 import { useMutation } from "@tanstack/react-query";
 import { type ReactNode, useMemo, useState } from "react";
+import { useNavigate } from "react-router";
 
 type Scope = "everything" | "shared";
 
@@ -67,6 +69,7 @@ export default function AccountsAndPeoplePage() {
 	const { user } = useSessionInfo();
 	const directory = useDirectory();
 	const snack = useSnack();
+	const navigate = useNavigate();
 	const refresh = useRefreshPeople();
 	const updatePerson = useMutation(orpc.portfolio.updatePerson.mutationOptions());
 
@@ -190,7 +193,11 @@ export default function AccountsAndPeoplePage() {
 				onClose={() => setAccountOpen(false)}
 				holders={view.addableHolders}
 				initialHolderId={accountHolderId}
-				onAdded={(account) => snack(ADD_ACCOUNT.added(account.label))}
+				onAdded={(account) => {
+					snack(ADD_ACCOUNT.added(account.label));
+					// An account at a broker Kosh can connect to goes straight on to connecting it.
+					if (isConnectableBroker(account.broker)) navigate(`${accountPath(account.id)}?connect=1`);
+				}}
 				onChangeAccess={(personId) => setShare({ personId })}
 			/>
 			<RenameDialog subject={rename} onClose={() => setRename(null)} />

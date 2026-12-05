@@ -15,9 +15,11 @@ import { ROUTES } from "@frontend/copy/nav.copy";
 import { ShareDialog } from "@frontend/modules/access/components/ShareDialog";
 import { useDirectory } from "@frontend/modules/access/people.queries";
 import { brokerNameOf } from "@frontend/modules/access/people.utils";
+import { ConnectButton } from "@frontend/modules/account/connections/components/ConnectButton";
+import { canConnect } from "@frontend/modules/account/connections/connections.utils";
 import { StatementsTab } from "@frontend/modules/account/statements/StatementsTab";
 import { type ReactNode, useId, useMemo, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import type { AccountInfo } from "../account.types";
 import {
 	type AccountTab,
@@ -88,6 +90,19 @@ const AccountView = ({ account, holder }: { account: DirectoryAccount; holder: D
 	const idBase = useId();
 	const [sharing, setSharing] = useState(false);
 	const { raw, linkTo, goTo } = useTabLink();
+	// `?connect=1`: the person came here to connect this account to its broker.
+	const [params, setParams] = useSearchParams();
+	const connecting = params.get("connect") === "1";
+	const dropConnect = () =>
+		setParams(
+			(current) => {
+				const next = new URLSearchParams(current);
+				next.delete("connect");
+				return next;
+			},
+			{ replace: true },
+		);
+	const offerConnect = canConnect(account);
 
 	const level = account.myLevel;
 	const info = useMemo<AccountInfo>(
@@ -174,9 +189,11 @@ const AccountView = ({ account, holder }: { account: DirectoryAccount; holder: D
 							{ACCOUNT.share}
 						</Button>
 					)}
+					{/* Connecting beats uploading, so it leads while the account isn't connected. */}
+					<ConnectButton account={account} autoOpen={connecting} onAutoOpened={dropConnect} />
 					{info.canEdit && (
 						<Button
-							variant="contained"
+							variant={offerConnect ? "outlined" : "contained"}
 							startIcon={<IconUpload />}
 							component={Link}
 							to={linkTo("statements", { upload: "1" })}

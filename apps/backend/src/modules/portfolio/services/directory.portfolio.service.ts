@@ -1,4 +1,5 @@
 import { db } from "@backend/db/db";
+import { connectionStates } from "@backend/modules/connections/services/status.connections.service";
 import { currentArrangements } from "@backend/modules/fees/services/fees.service";
 import { summarizeAccounts } from "@backend/modules/metrics/services/returns.metrics.service";
 import {
@@ -114,6 +115,7 @@ export async function getDirectory(me: {
 	const waiting = await countQuestions();
 	const money = await summarizeAccounts(accounts.map((a) => a.id));
 	const fees = await currentArrangements(accounts.map((a) => a.id));
+	const connections = await connectionStates(accounts);
 
 	const users = await usersById([
 		...myGrants.map((g) => g.grantedByUserId),
@@ -211,6 +213,7 @@ export async function getDirectory(me: {
 							: null;
 					})(),
 					questionsWaiting: waiting.get(a.id) ?? 0,
+					connection: connections.get(a.id) ?? null,
 				},
 			];
 		}),

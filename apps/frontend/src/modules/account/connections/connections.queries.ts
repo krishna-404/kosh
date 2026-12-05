@@ -27,3 +27,15 @@ export const useConnectionSync = (accountId: string) => {
 		},
 	};
 };
+
+/** Start the broker's login and send the browser there. Owners only (the server checks). */
+export const useBrokerLogin = (accountId: string) => {
+	const start = useMutation(orpc.connections.startLogin.mutationOptions());
+	return {
+		pending: start.isPending,
+		run: async (): Promise<void> => {
+			const { loginUrl } = await start.mutateAsync({ accountId });
+			window.location.assign(loginUrl);
+		},
+	};
+};

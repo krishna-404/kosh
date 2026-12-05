@@ -64,6 +64,14 @@ export interface BrokerRead {
 	ledger: ReadPart<LedgerLine, LedgerMeta>;
 }
 
+/** What a read is doing, as it goes: the part, the window, and how many rows that part has so far. */
+export interface ReadProgress {
+	step: "holdings" | "trades" | "ledger";
+	window: { from: string; to: string; index: number; count: number } | null;
+	found: number;
+}
+export type ReportProgress = (progress: ReadProgress) => Promise<void>;
+
 export interface BrokerConnector {
 	broker: ConnectableBroker;
 	/** The broker's name as people say it: "Dhan". */
@@ -76,10 +84,11 @@ export interface BrokerConnector {
 	finishLogin(app: BrokerApp, tokenId: string): Promise<BrokerToken>;
 	/** Another stretch on a login still good, if the broker allows it. */
 	renewLogin?(session: BrokerSession): Promise<BrokerToken>;
-	/** Everything between two days (inclusive), as statement rows. Throws `BrokerError`. */
+	/** Everything between two days (inclusive), as statement rows, reporting as it goes. Throws `BrokerError`. */
 	read(
 		session: BrokerSession,
 		span: { from: string; to: string },
+		report: ReportProgress,
 	): Promise<BrokerRead>;
 	/** The broker's ledger rules: sure, or a question. */
 	classifyLedger: Classify<LedgerLine>;

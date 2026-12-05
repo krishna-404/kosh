@@ -243,12 +243,13 @@ async function readList<T>(
 export const getHoldings = (clientId: string, accessToken: string) =>
 	readList<DhanHoldingJson>(`${DHAN_API}/holdings`, clientId, accessToken);
 
-/** Every fill between two days (inclusive), all pages. */
+/** Every fill between two days (inclusive), all pages. `onPage` hears how many so far. */
 export async function getTrades(
 	clientId: string,
 	accessToken: string,
 	from: string,
 	to: string,
+	onPage?: (soFar: number) => Promise<void>,
 ): Promise<DhanTradeJson[]> {
 	const out: DhanTradeJson[] = [];
 	const seen = new Set<string>();
@@ -265,6 +266,7 @@ export async function getTrades(
 		if (seen.has(first)) break;
 		seen.add(first);
 		out.push(...rows);
+		await onPage?.(out.length);
 	}
 	return out;
 }

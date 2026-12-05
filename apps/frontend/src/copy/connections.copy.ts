@@ -55,6 +55,17 @@ export const connectionWords = (broker: ConnectableBroker | null) => {
 		intro: `Instead of downloading statements, Kosh can read this account’s trades, ledger and holdings straight from ${n}. Kosh only reads — it can’t place or change orders.`,
 		notOwner: `An owner of this account can connect it to ${n}.`,
 		setUp: "Set up",
+		connectTo: `Connect to ${n}`,
+		/** On an empty tab, for an owner: connecting beats uploading. */
+		emptyOwner: `Connect to ${n} and Kosh brings in this account’s trades, ledger and holdings on its own — or upload a statement.`,
+		emptyEditor: `An owner can connect this account to ${n} so it keeps itself up to date. Until then, upload a statement.`,
+		/** One line under an account's name in lists, and its row in "About this account". */
+		stateLine: {
+			connected: `Syncing from ${n}`,
+			needs_login: `${n} login needed`,
+			not_set_up: `Not connected to ${n}`,
+		},
+		aboutLabel: "Kept up to date",
 		logIn: `Log in to ${n}`,
 		loggingIn: `Opening ${n}…`,
 		sync: "Sync now",

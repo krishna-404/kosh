@@ -31,7 +31,7 @@ interface AddAccountDialogProps {
 	holders: readonly DirectoryHolder[];
 	/** Start on this holder (opened from their card). */
 	initialHolderId?: string | null;
-	onAdded: (account: { id: string; label: string }) => void;
+	onAdded: (account: { id: string; label: string; broker: string }) => void;
 	/** "Change" in the who-else-will-see note: open sharing for that holder. */
 	onChangeAccess: (personId: string) => void;
 }
@@ -114,7 +114,7 @@ export const AddAccountDialog = ({
 				label: label.trim(),
 			});
 			await refresh();
-			onAdded({ id, label: label.trim() });
+			onAdded({ id, label: label.trim(), broker });
 			onClose();
 		} catch (error) {
 			setFailure(errorWords(error, ADD_ACCOUNT.failed));

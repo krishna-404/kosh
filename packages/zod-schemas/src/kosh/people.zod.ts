@@ -5,6 +5,7 @@ import {
 	groupKindZod,
 	holderKindZod,
 } from "../enums.zod.js";
+import { connectionStateZod } from "./connections.zod.js";
 import { feeArrangementZod } from "./income.zod.js";
 
 /**
@@ -142,6 +143,8 @@ export const directoryAccountZod = z.object({
 		.object({ at: z.number(), byName: z.string(), byMe: z.boolean() })
 		.nullable(),
 	questionsWaiting: z.number().int(),
+	/** Kept up to date from the broker's API: how that stands. Null when its broker can't be connected. */
+	connection: connectionStateZod.nullable().optional(),
 });
 export type DirectoryAccount = z.infer<typeof directoryAccountZod>;
 

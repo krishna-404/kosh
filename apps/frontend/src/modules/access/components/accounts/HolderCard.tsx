@@ -6,6 +6,7 @@ import {
 	IconAdd,
 	IconAddPerson,
 	IconEdit,
+	IconLink,
 	IconMore,
 	IconPerson,
 } from "@connected-repo/ui-mui/kosh/icons";
@@ -14,13 +15,19 @@ import { Money } from "@connected-repo/ui-mui/kosh/Money";
 import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { IconButton } from "@connected-repo/ui-mui/navigation/IconButton";
+import { Link as TextLink } from "@connected-repo/ui-mui/navigation/Link";
+import { isConnectableBroker } from "@connected-repo/zod-schemas/kosh/connections.zod";
 import type {
 	DirectoryAccount,
 	DirectoryHolder,
 } from "@connected-repo/zod-schemas/kosh/people.zod";
 import { ACCOUNTS } from "@frontend/copy/accounts.copy";
+import { connectionWords } from "@frontend/copy/connections.copy";
+import { accountPath } from "@frontend/copy/nav.copy";
 import { brokerNameOf, firstNameOf } from "@frontend/modules/access/people.utils";
+import { canConnect } from "@frontend/modules/account/connections/connections.utils";
 import { useState } from "react";
+import { Link as RouterLink, useNavigate } from "react-router";
 import { ActionMenu, type MenuAction } from "../ActionMenu";
 import {
 	AccountRowShell,
@@ -68,6 +75,31 @@ const AccessWords = ({ access }: { access: NonNullable<DirectoryAccount["access"
 	</>
 );
 
+/**
+ * Under an account's name, at a broker Kosh can connect to: whether it is
+ * syncing, and — for an owner, when it isn't — a link straight to connecting.
+ */
+const ConnectionLine = ({ account }: { account: DirectoryAccount }) => {
+	if (!account.connection || !isConnectableBroker(account.broker)) return null;
+	const words = connectionWords(account.broker);
+	if (canConnect(account))
+		return (
+			<TextLink
+				component={RouterLink}
+				to={`${accountPath(account.id)}?connect=1`}
+				variant="caption"
+				sx={[raised, { display: "inline-block", fontWeight: 700 }]}
+			>
+				{account.connection === "needs_login" ? words.logIn : words.connectTo}
+			</TextLink>
+		);
+	return (
+		<Typography variant="caption" component="div">
+			{words.stateLine[account.connection]}
+		</Typography>
+	);
+};
+
 const OwnedAccountRow = ({
 	account,
 	withMoney,
@@ -84,6 +116,11 @@ const OwnedAccountRow = ({
 	const [anchor, setAnchor] = useState<HTMLElement | null>(null);
 	const { access } = account;
 	const returns = phoneReturn(account);
+	const navigate = useNavigate();
+	const connectWords =
+		canConnect(account) && isConnectableBroker(account.broker)
+			? connectionWords(account.broker)[account.connection === "needs_login" ? "logIn" : "connectTo"]
+			: null;
 
 	return (
 		<AccountRowShell withMoney={withMoney}>
@@ -91,6 +128,7 @@ const OwnedAccountRow = ({
 				<BrokerMark broker={brokerNameOf(account)} />
 				<Box sx={{ minWidth: 0, flex: 1 }}>
 					<RowLink account={account} />
+					<ConnectionLine account={account} />
 					{/* Phone: the second line carries what the desktop columns do. */}
 					<Typography
 						variant="caption"
@@ -152,6 +190,16 @@ const OwnedAccountRow = ({
 				actions={[
 					{ key: "share", label: ACCOUNTS.share, icon: <IconAddPerson />, onSelect: onShare },
 					{ key: "rename", label: ACCOUNTS.rename, icon: <IconEdit />, onSelect: onRename },
+					...(connectWords
+						? [
+								{
+									key: "connect",
+									label: connectWords,
+									icon: <IconLink />,
+									onSelect: () => navigate(`${accountPath(account.id)}?connect=1`),
+								},
+							]
+						: []),
 				]}
 			/>
 		</AccountRowShell>

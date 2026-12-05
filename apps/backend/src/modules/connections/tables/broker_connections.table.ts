@@ -1,6 +1,9 @@
 import { BaseTable } from "@backend/db/base_table";
 import { getRequestContext } from "@backend/lib/request-context";
-import type { SyncResult } from "@connected-repo/zod-schemas/kosh/connections.zod";
+import type {
+	SyncProgress,
+	SyncResult,
+} from "@connected-repo/zod-schemas/kosh/connections.zod";
 
 /**
  * An account's link to its broker's API, for any connectable broker
@@ -53,6 +56,8 @@ export class BrokerConnectionTable extends BaseTable {
 		syncingSince: t.timestampNumber().nullable(),
 		lastSyncAt: t.timestampNumber().nullable(),
 		lastSync: t.json<SyncResult>().nullable(),
+		/** What a running sync is doing right now; null when none is running. */
+		syncProgress: t.json<SyncProgress>().nullable(),
 		/** Everything up to this day has been read. */
 		syncedThrough: t.date().nullable(),
 		disconnectedAt: t.timestampNumber().nullable(),

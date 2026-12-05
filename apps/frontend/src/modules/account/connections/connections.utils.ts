@@ -1,4 +1,5 @@
-import type { Connection, SyncResult } from "@connected-repo/zod-schemas/kosh/connections.zod";
+import { type Connection, isConnectableBroker, type SyncResult } from "@connected-repo/zod-schemas/kosh/connections.zod";
+import type { DirectoryAccount } from "@connected-repo/zod-schemas/kosh/people.zod";
 
 /** What the card's tag says: syncing beats everything, then whether the login still holds. */
 type ConnectionTag = "syncing" | "connected" | "needs_login" | null;
@@ -29,3 +30,7 @@ export const tokenIdFrom = (search: string): string | null => {
 	const value = params.get("tokenId") ?? params.get("tokenid") ?? params.get("token_id");
 	return value?.trim() ? value.trim() : null;
 };
+
+/** Whether to offer connecting this account: an owner, a connectable broker, not logged in. */
+export const canConnect = (account: Pick<DirectoryAccount, "myLevel" | "broker" | "connection">): boolean =>
+	account.myLevel === "owner" && isConnectableBroker(account.broker) && account.connection !== "connected";
