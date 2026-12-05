@@ -1,9 +1,13 @@
 import { env, isDev } from "@backend/configs/env.config";
+import { applyDeviceCookie } from "@backend/modules/devices/device_cookie.devices.middleware";
 import { betterAuthHandler } from "@backend/request_handlers/better_auth.handler";
 import { novuHandler } from "@backend/request_handlers/novu.handler";
 import { openApiHandler } from "@backend/request_handlers/open_api.handler";
 import { superAdminHandler } from "@backend/request_handlers/super_admin.handler";
-import { reactAppHandler } from "@backend/request_handlers/user_app.handler";
+import {
+	markRefusedBuild,
+	reactAppHandler,
+} from "@backend/request_handlers/user_app.handler";
 import { captureBackendException } from "@backend/utils/backend-error-tracking.utils";
 import {
 	decrementActiveRequests,
@@ -62,6 +66,10 @@ export async function mainRequestDispatcher(
 	}
 
 	try {
+		// The device cookie (`kosh_device`): issued on sign-in and the app's
+		// own calls, renewed monthly, read by `devices.*` (modules/devices).
+		applyDeviceCookie(req, res);
+
 		// 3. Auth Routes (/api/auth/*)
 		// Note: /api/sentry-tunnel is proxied directly to Sentry by the
 		// frontend nginx (see nginx.conf.template) and never reaches this
@@ -80,6 +88,7 @@ export async function mainRequestDispatcher(
 		// Must run BEFORE the /api/* OpenAPI catch-all so oRPC procedures
 		// aren't mistaken for OpenAPI routes.
 		if (requestUrl?.startsWith("/api/user-app")) {
+			markRefusedBuild(req.headers, res);
 			const reactAppResult = await reactAppHandler.handle(req, res, {
 				context: {},
 				prefix: "/api/user-app",

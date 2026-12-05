@@ -111,6 +111,13 @@ server {
         try_files $uri =404;
     }
 
+    # The escape hatch (lib/app-update): clears the installed app's code and
+    # opens Kosh, even when the app itself cannot start. Never cached.
+    location ~ ^/reset(\.html|\.js)?$ {
+        add_header Cache-Control "no-cache, no-store, must-revalidate";
+        try_files $uri /reset.html =404;
+    }
+
     # Vite hashes filenames under /assets — safe to cache immutably forever.
     location /assets/ {
         add_header Cache-Control "public, max-age=31536000, immutable";

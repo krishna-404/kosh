@@ -7,7 +7,10 @@
  * (at your option) any later version.
  */
 import "@frontend/fonts";
+// Catches the browser's install offer before anything renders: it fires once, early.
+import "@frontend/utils/install-prompt";
 import App from "@frontend/App.tsx";
+import { listenForStaleChunks } from "@frontend/lib/app-update/app-update";
 import { applyStoredColorScheme } from "@frontend/utils/color_scheme";
 import { queryClient } from "@frontend/utils/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -20,6 +23,8 @@ import { initInstrumentation } from "./instrumentation";
 // resilient for incremental upgrades and hydration strategies.
 // Paint in the right colour scheme from the first frame.
 applyStoredColorScheme();
+// A part of the app a deploy removed takes the new version instead of failing.
+listenForStaleChunks();
 
 const container = document.getElementById("root");
 if (!container) {

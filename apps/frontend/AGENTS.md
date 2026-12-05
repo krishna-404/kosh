@@ -18,7 +18,28 @@ Better Auth, Sentry.
   (`view` / `edit` / `owner`). The client sends no team or tenant id; it only
   hides actions the level does not allow.
 - **PWA shell**: the service worker (see `src/sw/AGENTS.md`) exists for install,
-  the update prompt and push notifications only.
+  updates and push notifications only.
+- **Device, install and updates** (ported from MyPropInfo, ADR-019):
+  - `lib/device/` — `device-env.ts` is the one detector (platform, standalone,
+    the iPhone pairing signature); `useDeviceReport` (in `AppShell`) tells
+    `devices.report` on start, on return after an hour and on a permission
+    change; `useDeviceHere` reads what this device may be offered.
+  - `utils/install-prompt.ts` (imported first in `main.tsx`) catches
+    `beforeinstallprompt` and picks the install guide for this browser;
+    `components/pwa/PwaInstallSheet` offers the install (`<pwa-install>`
+    dialog where it covers the browser, the steps sheet elsewhere), 48h after
+    it was last shown or closed here, never where installed; on an iPhone it
+    asks "what happened?" once (`InstallBlockerSheet`). Every step goes to
+    `devices.recordInstallTry`.
+  - `lib/asks/` — "Not now" per account (3/7/14/30 days); granted is per device.
+    `lib/permissions/` — iPhone push installs first, elsewhere the permission
+    comes first and the install is offered after. `lib/push/use-push-switch`
+    is the one way push is turned on or off (`PushAsk`, the profile).
+  - `lib/app-update/` — checks every 30 min, on return and on reconnect; a new
+    version goes in on its own when nothing is in hand (`UpdateBanner` says so);
+    a 426 `UPDATE_REQUIRED` takes it or shows `UpdateRequiredScreen`; error
+    screens offer `RecoveryActions` (Reload to the latest, Reset app); `/reset`
+    (`public/reset.html`) works even when the app cannot start.
 
 ---
 

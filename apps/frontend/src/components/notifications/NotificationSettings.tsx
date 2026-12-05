@@ -1,141 +1,137 @@
 import { Typography } from "@connected-repo/ui-mui/data-display/Typography";
 import { Button } from "@connected-repo/ui-mui/form/Button";
 import { Switch } from "@connected-repo/ui-mui/form/Switch";
+import { formatDayLabel } from "@connected-repo/ui-mui/format/date";
 import { IconInstall } from "@connected-repo/ui-mui/kosh/icons";
+import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
-import { Card } from "@connected-repo/ui-mui/layout/Card";
-import { Stack } from "@connected-repo/ui-mui/layout/Stack";
+import type { DeviceListItem } from "@connected-repo/zod-schemas/device/device.zod";
 import { usePwaInstallCtx } from "@frontend/components/notifications/PwaInstallHost";
-import { getDeviceEnv } from "@frontend/utils/device.utils";
-import { notify } from "@frontend/utils/notify";
-import {
-	isPushEnabledOnThisDevice,
-	promptAndRegisterPush,
-	revokePushForUser,
-} from "@frontend/utils/push.utils";
-import { useState } from "react";
+import { ASKS_COPY } from "@frontend/copy/asks.copy";
+import { useDeviceHere } from "@frontend/lib/device/use-device-here";
+import { blockedHelpHere, usePushSwitch } from "@frontend/lib/push/use-push-switch";
+import { orpc } from "@frontend/utils/orpc.tanstack.client";
+import { useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 
-const permissionLabel = () => {
-	if (typeof Notification === "undefined") return "unsupported";
-	return Notification.permission;
+const PLATFORM_WORDS = { ios: "iPhone or iPad", android: "Android", desktop: "Computer" } as const;
+
+/** "Safari on iPhone", "Chrome on Android", "Kosh app on Windows". */
+const describe = (device: Pick<DeviceListItem, "browser" | "os" | "model" | "platform" | "isStandalone">) => {
+	const where = device.model ?? device.os ?? PLATFORM_WORDS[device.platform];
+	const what = device.isStandalone ? "Kosh app" : (device.browser ?? "Browser");
+	return `${what} on ${where}`;
 };
 
+const Row = ({ title, detail, trailing }: { title: ReactNode; detail?: ReactNode; trailing?: ReactNode }) => (
+	<Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 2, py: 1 }}>
+		<Box sx={{ minWidth: 0 }}>
+			<Typography variant="body1" sx={{ fontWeight: 600 }}>
+				{title}
+			</Typography>
+			{detail && (
+				<Typography variant="caption" color="text.secondary" component="div">
+					{detail}
+				</Typography>
+			)}
+		</Box>
+		{trailing}
+	</Box>
+);
+
+/**
+ * This device on the profile (ported from MyPropInfo): whether Kosh is
+ * installed here, with Install until it is; push notifications here, with the
+ * one way forward for this device (switch, install first, open the installed
+ * app, or where to unblock them); and the person's other devices, each with
+ * its own app and notifications. Push and installs are per device: an
+ * iPhone's Safari counts as installed when its own Home Screen app is.
+ */
 export const NotificationSettings = () => {
 	const pwa = usePwaInstallCtx();
-	const device = getDeviceEnv();
-	const needsInstallFirst = device.isIOS && !device.isStandalone;
+	const here = useDeviceHere();
+	const devices = useQuery(orpc.devices.list.queryOptions());
+	const { standing, isPending, turnOn, turnOff } = usePushSwitch();
+	const isInstalledHere = pwa.isStandalone || pwa.isInstalled || here.data?.installedHere === true;
+	const others = devices.data?.filter((device) => !device.isThisDevice) ?? [];
 
-	const [pushOn, setPushOn] = useState(isPushEnabledOnThisDevice);
-	const [pushPending, setPushPending] = useState(false);
-
-	const handleTogglePush = async (nextOn: boolean) => {
-		// The push toggle requires a live backend round-trip either way
-		// (register or revoke),
-		// and — critically for the ON path — calling Notification.requestPermission()
-		// while the network is dead can leave the browser in a permission-default
-		// state that never gets a follow-up register. Refuse fast, don't prompt.
-		if (nextOn && typeof navigator !== "undefined" && !navigator.onLine) {
-			notify("You're offline. Reconnect to change push settings.");
-			return;
-		}
-		setPushPending(true);
-		try {
-			if (nextOn) {
-				const result = await promptAndRegisterPush();
-				if (result === "granted") {
-					setPushOn(true);
-					notify("Push notifications enabled");
-				} else if (result === "denied") {
-					notify(
-						"Push is blocked by the browser. Enable it in site settings, then try again.",
-					);
-					setPushOn(false);
-				} else {
-					notify("Push is not supported in this browser.");
-					setPushOn(false);
-				}
-			} else {
-				await revokePushForUser({ stickyOptOut: true });
-				setPushOn(false);
-				notify("Push notifications disabled on this device");
-			}
-		} finally {
-			setPushPending(false);
-		}
-	};
+	const pushDetail = {
+		on: "On for this device. In-app notifications land in the bell either way.",
+		off: "Off for this device. In-app notifications land in the bell either way.",
+		blocked: `${ASKS_COPY.push.blocked} ${blockedHelpHere()}`,
+		install_first: ASKS_COPY.push.installWhy,
+		open_installed: ASKS_COPY.push.openInstalled,
+		unsupported: ASKS_COPY.push.unsupported,
+	}[standing];
 
 	return (
-		<Card sx={{ p: 2.5 }}>
-			<Stack spacing={2}>
-				<Box>
-					<Typography variant="h3" component="h2">
-						Notifications
-					</Typography>
-					<Typography variant="body2" color="text.secondary">
-						Push notifications are per-device. In-app notifications land in
-						the bell regardless.
-					</Typography>
-				</Box>
-
-				<Stack
-					direction="row"
-					alignItems="center"
-					justifyContent="space-between"
-					sx={{ py: 1 }}
-				>
-					<Box>
-						<Typography variant="body1" sx={{ fontWeight: 600 }}>
-							Push notifications on this device
-						</Typography>
-						<Typography variant="caption" color="text.secondary">
-							{needsInstallFirst
-								? "iOS Safari needs the app installed to home screen to receive push. Install below, then re-open Settings."
-								: `Browser permission: ${permissionLabel()}`}
-						</Typography>
-					</Box>
-					{needsInstallFirst ? (
+		<SectionCard title="This device" subtitle="Installs and notifications are per device.">
+			<Row
+				title="Kosh app"
+				detail={
+					isInstalledHere
+						? "Installed on this device."
+						: here.data?.probablyUninstalled
+							? "It was installed here once and seems to be gone. Install it again to open Kosh in one tap."
+							: "Open Kosh in one tap, in its own window."
+				}
+				trailing={
+					!isInstalledHere &&
+					pwa.canInstall && (
 						<Button
 							variant="outlined"
 							size="small"
 							startIcon={<IconInstall />}
 							onClick={() => void pwa.install()}
-						>
-							Install app
-						</Button>
-					) : (
-						<Switch
-							checked={pushOn}
-							disabled={pushPending}
-							onChange={(e) => handleTogglePush(e.target.checked)}
-						/>
-					)}
-				</Stack>
-
-				{!needsInstallFirst && !device.isStandalone && pushOn && (
-					<Stack
-						direction="row"
-						alignItems="center"
-						justifyContent="space-between"
-						sx={{ py: 1 }}
-					>
-						<Box>
-							<Typography variant="body2" color="text.secondary">
-								Add the app to your home screen for a native-app feel with its
-								own window and icon.
-							</Typography>
-						</Box>
-						<Button
-							variant="text"
-							size="small"
-							startIcon={<IconInstall />}
-							onClick={() => void pwa.install()}
+							data-testid="install-app"
 						>
 							Install
 						</Button>
-					</Stack>
-				)}
-
-			</Stack>
-		</Card>
+					)
+				}
+			/>
+			<Row
+				title="Push notifications"
+				detail={pushDetail}
+				trailing={
+					standing === "install_first" ? (
+						<Button
+							variant="outlined"
+							size="small"
+							startIcon={<IconInstall />}
+							disabled={isPending}
+							onClick={() => void turnOn()}
+						>
+							{ASKS_COPY.push.installAction}
+						</Button>
+					) : standing === "on" || standing === "off" ? (
+						<Switch
+							checked={standing === "on"}
+							disabled={isPending}
+							onChange={(event) => void (event.target.checked ? turnOn() : turnOff())}
+							slotProps={{ input: { "aria-label": "Push notifications on this device" } }}
+						/>
+					) : null
+				}
+			/>
+			{others.length > 0 && (
+				<Box sx={{ pt: 1 }}>
+					<Typography variant="overline" color="text.secondary">
+						Your other devices
+					</Typography>
+					{others.map((device) => (
+						<Row
+							key={device.id}
+							title={describe(device)}
+							detail={[
+								device.installedHere ? "App installed" : "App not installed",
+								device.pushHere ? "notifications on" : "notifications off",
+								`last seen ${formatDayLabel(device.lastSeenAt).toLowerCase()}`,
+							].join(" · ")}
+						/>
+					))}
+				</Box>
+			)}
+		</SectionCard>
 	);
 };

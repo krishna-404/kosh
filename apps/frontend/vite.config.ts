@@ -32,8 +32,14 @@ export default defineConfig(({ mode }) => {
 	const devBackendProxyTarget =
 		env.VITE_DEV_BACKEND_PROXY_TARGET || "http://localhost:3000";
 
+	// The build's name to the server (`x-app-build`, lib/app-update): when it
+	// was built. The server refuses builds older than its MINIMUM_APP_BUILD
+	// (backend configs/compat.config.ts) with 426, and the app updates itself.
+	const appBuiltAt = new Date().toISOString();
+
 	return {
 		base: "/",
+		define: { __APP_BUILT_AT__: JSON.stringify(appBuiltAt) },
 		// Mirror the prod reverse-proxy layout in host-mode `yarn dev`: the SPA
 		// runs on :5173, backend on :3000, and /api/* is same-origin from the
 		// browser's POV (matching apps/frontend/nginx.conf.template). Combined

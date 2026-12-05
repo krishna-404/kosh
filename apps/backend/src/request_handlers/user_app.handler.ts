@@ -1,4 +1,5 @@
 import { allowedOrigins } from "@backend/configs/allowed_origins.config";
+import { MINIMUM_APP_BUILD } from "@backend/configs/compat.config";
 import { isDev, isProd, isStaging } from "@backend/configs/env.config";
 import { userAppRouter } from "@backend/routers/user_app/user_app.router";
 import {
@@ -7,8 +8,14 @@ import {
 } from "@backend/utils/cors.utils";
 import { handleBoundaryError } from "@backend/utils/errorParser";
 import { logger } from "@backend/utils/logger.utils";
+import {
+	APP_BUILD_HEADER,
+	isBuildTooOld,
+	UPDATE_REQUIRED,
+} from "@connected-repo/zod-schemas/device/app_build";
 import { trace } from "@opentelemetry/api";
 import { LoggingHandlerPlugin } from "@orpc/experimental-pino";
+import { ORPCError } from "@orpc/server";
 import { BodyLimitPlugin, RPCHandler } from "@orpc/server/node";
 import {
 	CORSPlugin,
@@ -17,6 +24,23 @@ import {
 	SimpleCsrfProtectionHandlerPlugin,
 	StrictGetMethodPlugin,
 } from "@orpc/server/plugins";
+import type { NodeHttpRequest, NodeHttpResponse } from "@orpc/standard-server-node";
+
+/**
+ * A build the server refuses (426) is also told, by the browser's own header,
+ * to forget the app's code: its service worker and Cache Storage, never the
+ * cookies, so the sign-in stays. Its own Update could otherwise reload it into
+ * the same old build for ever. Set before oRPC writes the response.
+ */
+export const markRefusedBuild = (
+	headers: NodeHttpRequest["headers"],
+	res: NodeHttpResponse,
+): void => {
+	const build = headers[APP_BUILD_HEADER];
+	if (isBuildTooOld(Array.isArray(build) ? build[0] : build, MINIMUM_APP_BUILD)) {
+		res.setHeader("Clear-Site-Data", '"cache", "storage"');
+	}
+};
 
 export const reactAppHandler = new RPCHandler(userAppRouter, {
 	plugins: [
@@ -33,6 +57,7 @@ export const reactAppHandler = new RPCHandler(userAppRouter, {
 				"content-type",
 				"authorization",
 				"x-csrf-token",
+				APP_BUILD_HEADER,
 				...TRACE_HEADERS_ALLOW,
 			],
 			exposeHeaders: [...TRACE_HEADERS_EXPOSE],
@@ -70,6 +95,17 @@ export const reactAppHandler = new RPCHandler(userAppRouter, {
 			request.signal?.addEventListener("abort", () => {
 				span?.addEvent("aborted", { reason: String(request.signal?.reason) });
 			});
+
+			// A build older than the server serves is told to update (426); the
+			// app takes the new version (frontend lib/app-update). A request
+			// naming no build (a script, an old app) is never refused.
+			const build = request.headers[APP_BUILD_HEADER];
+			if (isBuildTooOld(Array.isArray(build) ? build[0] : build, MINIMUM_APP_BUILD)) {
+				throw new ORPCError(UPDATE_REQUIRED, {
+					status: 426,
+					message: "This version of the app is out of date. Update to continue.",
+				});
+			}
 
 			try {
 				return await next();

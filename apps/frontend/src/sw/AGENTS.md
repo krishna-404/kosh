@@ -6,10 +6,10 @@ the worker holds no application data.
 - `precacheAndRoute(self.__WB_MANIFEST)` — bundled build assets are precached at
   install time so the app shell loads fast and is launchable from the home screen.
 - `NavigationRoute` is registered so navigations resolve from the precached
-  `index.html` (SPA shell). `/api/*`, `/super-admin/*` and `/mobile-app/*` are
-  denylisted and always go to the network.
-- `SKIP_WAITING` message handling supports the in-app update prompt
-  (`PwaUpdatePrompt`).
+  `index.html` (SPA shell). `/api/*`, `/super-admin/*`, `/mobile-app/*` and
+  `/reset` are denylisted and always go to the network.
+- `SKIP_WAITING` message handling lets `lib/app-update` take a waiting version
+  at a safe moment (nothing in hand), then reload.
 - **FCM push**: handles background push messages and shows a notification;
   `notificationclick` focuses or opens the target URL.
 

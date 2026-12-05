@@ -1,8 +1,10 @@
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { useMediaQuery, useTheme } from "@connected-repo/ui-mui/theme/useTheme";
+import { PushAsk } from "@frontend/components/notifications/PushAsk";
 import type { SessionInfo } from "@frontend/contexts/UserContext";
 import { userContext } from "@frontend/contexts/UserContext";
-import { syncPushIfGranted } from "@frontend/utils/push.utils";
+import { useDeviceReport } from "@frontend/lib/device/use-device-report";
+import { bindPushAccount, syncPushIfGranted } from "@frontend/utils/push.utils";
 import { useEffect, useMemo, useState } from "react";
 import { Outlet, useLoaderData } from "react-router";
 import { AccessNotices } from "./AccessNotices";
@@ -33,13 +35,17 @@ export const AppShell = () => {
 		[desktop, leading, title, action],
 	);
 
+	// What this device is and can do, told to the server on start, on return
+	// to the front and when a permission changes (lib/device).
+	const userId = sessionInfo.user?.id ?? null;
+	useDeviceReport(userId);
+
 	// Silent push registration on sign-in. NEVER prompts for permission —
 	// browsers permanently disable the prompt for the origin if a person
-	// dismisses a badly timed one. The asking version lives behind explicit
-	// UI on the profile page.
-	const userId = sessionInfo.user?.id;
+	// dismisses a badly timed one. The ask is PushAsk and the profile.
 	useEffect(() => {
 		if (!userId) return;
+		bindPushAccount(userId);
 		void syncPushIfGranted();
 	}, [userId]);
 
@@ -69,6 +75,7 @@ export const AppShell = () => {
 							}}
 						>
 							<AccessNotices />
+							<PushAsk />
 							<Outlet context={sessionInfo} />
 						</Box>
 					</Box>

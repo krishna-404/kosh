@@ -1,14 +1,13 @@
+import { APP_BUILD_HEADER, UPDATE_REQUIRED } from "@connected-repo/zod-schemas/device/app_build";
 import { env } from "@frontend/configs/env.config";
+import { requireUpdate } from "@frontend/lib/app-update/app-update";
+import { APP_BUILT_AT } from "@frontend/utils/app_version";
 import { notify } from "@frontend/utils/notify";
 import { createORPCClient, onError } from '@orpc/client';
 import { RPCLink } from '@orpc/client/fetch';
 import { SimpleCsrfProtectionLinkPlugin } from '@orpc/client/plugins';
 import type { UserAppRouter, UserAppRouterInputs, UserAppRouterOutputs } from "../../../backend/src/routers/user_app/user_app.router";
 import { signout } from './signout.utils';
-
-interface ClientContext {
-  something?: string
-}
 
 // When VITE_API_URL is empty (Dokploy same-origin reverse-proxy deploy), we
 // must resolve against the current origin ourselves. Passing a relative path
@@ -19,15 +18,13 @@ const orpcBaseUrl = env.VITE_API_URL
   ? `${env.VITE_API_URL}/api/user-app`
   : `${globalThis.location.origin}/api/user-app`;
 
-const link = new RPCLink<ClientContext>({
+const link = new RPCLink({
   url: orpcBaseUrl,
-  headers: ({ context }) => {
-    const headers: Record<string, string> = {
-      Authorization: 'Bearer token',
-    };
-    if (context.something) headers['x-api-key'] = context.something;
-    return headers;
-  },
+  // Every request names this build, so the server can tell an old one to
+  // update (lib/app-update). The session is the cookie: a placeholder
+  // `Authorization: Bearer` header here made every call look like a bearer
+  // client, which skips CSRF and gets no device cookie.
+  headers: { [APP_BUILD_HEADER]: APP_BUILT_AT },
   fetch: (request, init) =>
     globalThis.fetch(request, {
       ...init,
@@ -37,6 +34,11 @@ const link = new RPCLink<ClientContext>({
     onError(async (error) => {
       // Extract error info
       const err = error as { message?: string; status?: number; code?: string; path?: string; name?: string; cause?: { name?: string; message?: string } };
+      // This build is older than the server serves: take the new version (lib/app-update).
+      if (err.status === 426 || err.code === UPDATE_REQUIRED) {
+        requireUpdate();
+        return;
+      }
       const errorMessage = err.message || "An unexpected error occurred";
 
       // Abort detection has to cover three shapes:

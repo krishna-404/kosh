@@ -12,6 +12,7 @@ import { KoshThemeProvider } from "@connected-repo/ui-mui/theme/ThemeProvider";
 import { CustomErrorBoundary } from "@frontend/components/error_fallback";
 import { BOTTOM_NAV_HEIGHT } from "@frontend/components/layout/PhoneBars";
 import { PwaInstallHost } from "@frontend/components/notifications/PwaInstallHost";
+import { UpdateRequiredScreen } from "@frontend/components/pwa/UpdateRequiredScreen";
 import { router } from "@frontend/router";
 import { bindNotifier } from "@frontend/utils/notify";
 import { ErrorBoundary } from "@sentry/react";
@@ -33,6 +34,8 @@ function App() {
 		<KoshThemeProvider>
 			<SnackProvider phoneBottomOffset={BOTTOM_NAV_HEIGHT}>
 				<NotifyBridge />
+				{/* Over everything, outside the router: shows even when a screen has failed. */}
+				<UpdateRequiredScreen />
 				<Suspense fallback={<LoadingSpinner text="Loading..." />}>
 					<ErrorBoundary
 						fallback={<CustomErrorBoundary />}

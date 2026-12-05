@@ -1,5 +1,6 @@
 import { activityRouter } from "@backend/modules/activity/activity.router";
 import { cdnRouter } from "@backend/modules/cdn/cdn.user_app.router";
+import { devicesRouter } from "@backend/modules/devices/devices.router";
 import { dividendsRouter } from "@backend/modules/dividends/dividends.router";
 import { feesRouter } from "@backend/modules/fees/fees.router";
 import { filesRouter } from "@backend/modules/files/files.router";
@@ -55,6 +56,7 @@ export const userAppRouter = {
 	me: meRouter,
 	money: moneyRouter,
 	notifications: notificationsRouter,
+	devices: devicesRouter,
 	portfolio: portfolioRouter,
 	questions: questionsRouter,
 };

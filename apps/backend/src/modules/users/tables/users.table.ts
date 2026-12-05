@@ -5,6 +5,7 @@ import {
 } from "@backend/events/events.schema";
 import { orchidToTbusQueryAdapter } from "@backend/events/events.utils";
 import { tbus } from "@backend/events/tbus";
+import type { Asks } from "@connected-repo/zod-schemas/device/asks";
 
 export class UserTable extends BaseTable {
 	readonly table = "users";
@@ -19,6 +20,8 @@ export class UserTable extends BaseTable {
 		image: t.string().nullable(),
 		timezone: t.string().default("Etc/UTC"),
 		themeSetting: t.themeSettingEnum(),
+		// The device asks answered (push, install): "Not now" holds on every device.
+		asks: t.json<Asks>().nullable(),
 		...t.timestampsAsNumbers(),
 	}));
 
@@ -49,7 +52,7 @@ export class UserTable extends BaseTable {
 		);
 
 		// Better-auth account deletion (or admin delete) removes the row here.
-		// CASCADE handles push_devices etc. on our side; the event exists so
+		// CASCADE handles devices etc. on our side; the event exists so
 		// the Novu subscriber gets deleted too (see
 		// user_deleted.notifications.user.ts). Fires inside the same
 		// transaction as the delete so a failed publish rolls the delete back.

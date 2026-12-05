@@ -61,7 +61,7 @@ try {
   // to /api/auth/callback/google?code=... gets served the SPA shell from cache
   // and the code is dropped on the floor.
   registerRoute(new NavigationRoute(createHandlerBoundToURL('index.html'), {
-    denylist: [/^\/api\//, /^\/super-admin\//, /^\/mobile-app\//],
+    denylist: [/^\/api\//, /^\/super-admin\//, /^\/mobile-app\//, /^\/reset(\.html)?$/],
   }));
 } catch (err) {
   if (!isDev) {

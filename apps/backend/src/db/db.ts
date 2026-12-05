@@ -4,6 +4,7 @@ import { SessionTable } from "@backend/modules/auth/tables/session.auth.table";
 import { VerificationTable } from "@backend/modules/auth/tables/verification.auth.table";
 import { CorporateActionApplicationTable } from "@backend/modules/corporate-actions/tables/corporate_action_applications.table";
 import { CorporateActionTable } from "@backend/modules/corporate-actions/tables/corporate_actions.table";
+import { DeviceTable } from "@backend/modules/devices/tables/devices.table";
 import { DividendTable } from "@backend/modules/dividends/tables/dividends.table";
 import { PgTbusTaskLogTable } from "@backend/modules/events/tables/pg_tbus_task_log.table";
 import { FeeArrangementTable } from "@backend/modules/fees/tables/fee_arrangements.table";
@@ -25,7 +26,6 @@ import { ApiProductRequestLogsTable } from "@backend/modules/logs/tables/api_pro
 import { MarketStateTable } from "@backend/modules/market-data/tables/market_state.table";
 import { PriceBarTable } from "@backend/modules/market-data/tables/price_bars.table";
 import { ProviderPayloadTable } from "@backend/modules/market-data/tables/provider_payloads.table";
-import { PushDeviceTable } from "@backend/modules/notifications/tables/push_devices.table";
 import { AccessGrantTable } from "@backend/modules/portfolio/tables/access_grants.table";
 import { AccountGroupMemberTable } from "@backend/modules/portfolio/tables/account_group_members.table";
 import { AccountGroupTable } from "@backend/modules/portfolio/tables/account_groups.table";
@@ -88,7 +88,7 @@ export const db = orchidORM(
 		featureFlags: FeatureFlagTable,
 		settings: SettingTable,
 		rateLimits: RateLimitTable,
-		pushDevices: PushDeviceTable,
+		devices: DeviceTable,
 	},
 );
 

@@ -14,8 +14,8 @@ interface AppVersionLabelProps {
 /**
  * Version-number label. Reads as plain caption text; tapping it forces the
  * browser to re-check the service-worker registration against the server
- * and toasts the outcome. If a new SW is found, the global PwaUpdatePrompt
- * takes over (same flow as the automatic periodic check).
+ * and says the outcome. If a new SW is found, the update strip
+ * takes over (lib/app-update: it downloads and goes in on its own).
  */
 export const AppVersionLabel = ({
 	prefix,

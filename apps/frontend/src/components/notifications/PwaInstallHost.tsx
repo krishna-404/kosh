@@ -1,63 +1,50 @@
 import { PwaInstallSheet } from "@frontend/components/pwa/PwaInstallSheet";
-import { usePwaInstall } from "@frontend/hooks/usePwaInstall";
-import type { PWAInstallElement } from "@khmyznikov/pwa-install";
-import { createContext, type ReactNode, useContext } from "react";
+import { INSTALL_COPY } from "@frontend/copy/install.copy";
+import { type PwaInstallState, usePwaInstall } from "@frontend/hooks/usePwaInstall";
+import { notify } from "@frontend/utils/notify";
+import { createContext, type ReactNode, useContext, useEffect, useRef } from "react";
 
 /**
- * Shares the `usePwaInstall` state singleton across the tree — the
- * <pwa-install> web component is mounted exactly once (below), and any
- * component (banner, dialog, profile toggle) can call `usePwaInstallCtx()`
- * to read the same install-available / standalone / apple-mobile state
- * and trigger install() without remounting the element.
+ * One install state for the tree: the profile's install row, the push ask
+ * and the install sheet all read it, and any of them can call `install()`.
  */
+const Ctx = createContext<PwaInstallState | null>(null);
 
-type PwaInstallCtx = ReturnType<typeof usePwaInstall>;
-const Ctx = createContext<PwaInstallCtx | null>(null);
+/**
+ * While the browser installs (after Install in its dialog, until it reports
+ * done), a note says so, wherever install was started from, so nobody
+ * wonders whether the tap did anything; then it says where the app is now.
+ */
+const useInstallProgressNote = (isInstalling: boolean, isInstalled: boolean) => {
+	const wasInstalling = useRef(false);
+	useEffect(() => {
+		if (isInstalling) {
+			wasInstalling.current = true;
+			notify({ message: INSTALL_COPY.installing, duration: 20_000 });
+			return;
+		}
+		if (!wasInstalling.current) return;
+		wasInstalling.current = false;
+		if (isInstalled) notify({ message: INSTALL_COPY.installed, duration: 8000 });
+	}, [isInstalling, isInstalled]);
+};
 
-interface PwaInstallHostProps {
-	children: ReactNode;
-	manifestUrl?: string;
-	icon?: string;
-}
-
-export const PwaInstallHost = ({
-	children,
-	manifestUrl,
-	icon,
-}: PwaInstallHostProps) => {
+export const PwaInstallHost = ({ children }: { children: ReactNode }) => {
 	const state = usePwaInstall();
-
+	useInstallProgressNote(state.isInstalling, state.isInstalled);
 	return (
 		<Ctx.Provider value={state}>
 			{children}
-			{/* Our custom MUI-themed bottom sheet handles the install UX so
-			    the palette matches the rest of the app (belgrade-plus /
-			    magicbell/pwa-inbox layout, MUI theming). It auto-opens
-			    on beforeinstallprompt / iOS-Safari, respects a 3-day
-			    dismissal, and calls back into state.install() below. */}
 			<PwaInstallSheet />
-			{/* Web component renders hidden — we drive the UX ourselves.
-			    `disable-chrome` skips its built-in Chromium install dialog;
-			    `manual-apple manual-chrome` gates the library's dialogs to
-			    programmatic .install() calls. */}
-			<pwa-install
-				ref={state.ref as React.Ref<PWAInstallElement>}
-				manifest-url={manifestUrl}
-				icon={icon}
-				disable-chrome="true"
-				manual-apple="true"
-				manual-chrome="true"
-				use-local-storage="true"
-				hidden
-			/>
 		</Ctx.Provider>
 	);
 };
 
+/** The same, or null outside the host: an offer to install is then simply not made. */
+export const usePwaInstallOrNull = () => useContext(Ctx);
+
 export const usePwaInstallCtx = () => {
 	const ctx = useContext(Ctx);
-	if (!ctx) {
-		throw new Error("usePwaInstallCtx must be used inside <PwaInstallHost>");
-	}
+	if (!ctx) throw new Error("usePwaInstallCtx must be used inside <PwaInstallHost>");
 	return ctx;
 };

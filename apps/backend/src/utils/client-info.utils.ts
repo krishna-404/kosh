@@ -120,3 +120,20 @@ export function generateDeviceFingerprint(headers: Headers): string {
 	// Return first 32 characters for storage efficiency
 	return hash.substring(0, 32);
 }
+
+/** The browser, OS and device model a user agent names, for a person's list of devices. */
+export function describeClientDevice(headers: Headers): {
+	browser: string | null;
+	os: string | null;
+	device: string | null;
+} {
+	const userAgent = headers.get("user-agent") ?? "";
+	if (!userAgent) return { browser: null, os: null, device: null };
+	const parsed = new UAParser(userAgent).getResult();
+	const device = [parsed.device.vendor, parsed.device.model].filter(Boolean).join(" ");
+	return {
+		browser: parsed.browser.name ?? null,
+		os: parsed.os.name ?? null,
+		device: device || parsed.device.type || null,
+	};
+}
