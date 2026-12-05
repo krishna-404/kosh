@@ -85,6 +85,7 @@ export const AddPaymentDialog = ({ open, onClose, account, payee, arrangements, 
 
 	return (
 		<ResponsiveDialog
+			isDirty={amount !== "" || note.trim() !== ""}
 			open={open}
 			onClose={onClose}
 			maxWidth="xs"

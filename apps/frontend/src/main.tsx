@@ -13,6 +13,7 @@ import App from "@frontend/App.tsx";
 import { listenForStaleChunks } from "@frontend/lib/app-update/app-update";
 import { applyStoredColorScheme } from "@frontend/utils/color_scheme";
 import { queryClient } from "@frontend/utils/queryClient";
+import { followSignOutInOtherTabs } from "@frontend/utils/signout.utils";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -25,6 +26,15 @@ import { initInstrumentation } from "./instrumentation";
 applyStoredColorScheme();
 // A part of the app a deploy removed takes the new version instead of failing.
 listenForStaleChunks();
+// Signing out in one tab signs out every tab of this browser.
+followSignOutInOtherTabs();
+// A page the browser restored from its back/forward cache skipped the auth
+// loader: Back could show the app to someone who signed out, or the sign-in
+// page to someone signed in. Load it afresh so the session decides (ported
+// from MyPropInfo).
+window.addEventListener("pageshow", (event) => {
+	if (event.persisted) window.location.reload();
+});
 
 const container = document.getElementById("root");
 if (!container) {

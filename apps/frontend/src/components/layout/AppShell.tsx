@@ -1,10 +1,13 @@
+import { PullToRefresh } from "@connected-repo/ui-mui/kosh/PullToRefresh";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { useMediaQuery, useTheme } from "@connected-repo/ui-mui/theme/useTheme";
 import { PushAsk } from "@frontend/components/notifications/PushAsk";
 import type { SessionInfo } from "@frontend/contexts/UserContext";
 import { userContext } from "@frontend/contexts/UserContext";
+import { getDeviceEnv } from "@frontend/lib/device/device-env";
 import { useDeviceReport } from "@frontend/lib/device/use-device-report";
 import { bindPushAccount, syncPushIfGranted } from "@frontend/utils/push.utils";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Outlet, useLoaderData } from "react-router";
 import { AccessNotices } from "./AccessNotices";
@@ -26,6 +29,10 @@ export const AppShell = () => {
 	const theme = useTheme();
 	const desktop = useMediaQuery(theme.breakpoints.up("md"));
 	const sessionInfo = useLoaderData() as SessionInfo;
+	const queryClient = useQueryClient();
+	// The installed app has no reload button (an iPhone's has no pull either):
+	// pulling down at the top fetches every figure on screen again.
+	const [isInstalledApp] = useState(() => getDeviceEnv().isStandalone);
 
 	const [leading, setLeading] = useState<HTMLElement | null>(null);
 	const [title, setTitle] = useState<HTMLElement | null>(null);
@@ -52,6 +59,10 @@ export const AppShell = () => {
 	return (
 		<userContext.Provider value={sessionInfo}>
 			<ShellSlotsContext.Provider value={slots}>
+				<PullToRefresh
+					enabled={isInstalledApp}
+					onRefresh={() => queryClient.refetchQueries({ type: "active" })}
+				/>
 				<Box sx={{ display: "flex", minHeight: "100dvh" }}>
 					{desktop && <Sidebar />}
 					<Box sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>

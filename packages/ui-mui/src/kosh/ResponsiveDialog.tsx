@@ -6,10 +6,12 @@ import IconButton from "@mui/material/IconButton";
 import { useTheme } from "@mui/material/styles";
 import Typography from "@mui/material/Typography";
 import useMediaQuery from "@mui/material/useMediaQuery";
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { radii } from "../theme/tokens";
 import { SpotIcon } from "./EmptyState";
 import { IconClose } from "./icons";
+import { useBackCloses } from "./use-back-closes";
+import { useKeyboardInset } from "./use-keyboard-inset";
 
 interface ResponsiveDialogProps {
 	open: boolean;
@@ -22,6 +24,11 @@ interface ResponsiveDialogProps {
 	maxWidth?: "xs" | "sm" | "md" | "lg";
 	/** Hide the close button (the dialog still closes on Escape / backdrop). */
 	hideClose?: boolean;
+	/**
+	 * Something typed and not saved: closing it any way but the dialog's own
+	 * buttons (the X, the backdrop, Escape, Back) asks first.
+	 */
+	isDirty?: boolean;
 }
 
 /**
@@ -37,10 +44,18 @@ export const ResponsiveDialog = ({
 	actions,
 	maxWidth = "sm",
 	hideClose = false,
+	isDirty = false,
 }: ResponsiveDialogProps) => {
+	const [isAskingToDiscard, setIsAskingToDiscard] = useState(false);
+	const requestClose = () => (isDirty ? setIsAskingToDiscard(true) : onClose());
+	// Back (the phone's, the browser's) closes it instead of leaving the page underneath.
+	useBackCloses(open, requestClose);
 	const theme = useTheme();
 	const phone = useMediaQuery(theme.breakpoints.down("sm"));
 	const titleId = useId();
+	// A phone slides its keyboard over the sheet: the sheet rises above it, so
+	// the field and its Save stay in sight.
+	const keyboardInset = useKeyboardInset();
 
 	const header = (
 		<Box sx={{ display: "flex", alignItems: "flex-start", gap: 1, px: 3, pt: phone ? 1 : 3 }}>
@@ -55,13 +70,29 @@ export const ResponsiveDialog = ({
 				)}
 			</Box>
 			{!hideClose && (
-				<IconButton aria-label="Close" onClick={onClose} sx={{ mr: -1.5, mt: -0.5 }}>
+				<IconButton aria-label="Close" onClick={requestClose} sx={{ mr: -1.5, mt: -0.5 }}>
 					<IconClose />
 				</IconButton>
 			)}
 		</Box>
 	);
 	const body = <Box sx={{ px: 3, py: 2, overflowY: "auto", flex: 1, minHeight: 0 }}>{children}</Box>;
+	const discard = isAskingToDiscard && (
+		<ConfirmDialog
+			open
+			title="Discard what you typed?"
+			confirmLabel="Discard"
+			cancelLabel="Keep editing"
+			tone="danger"
+			onConfirm={() => {
+				setIsAskingToDiscard(false);
+				onClose();
+			}}
+			onCancel={() => setIsAskingToDiscard(false)}
+		>
+			It has not been saved.
+		</ConfirmDialog>
+	);
 	const footer = actions && (
 		<Box
 			sx={{
@@ -84,7 +115,7 @@ export const ResponsiveDialog = ({
 			<Drawer
 				anchor="bottom"
 				open={open}
-				onClose={onClose}
+				onClose={requestClose}
 				slotProps={{
 					paper: {
 						role: "dialog",
@@ -93,6 +124,7 @@ export const ResponsiveDialog = ({
 						sx: {
 							borderRadius: `${radii.sheet}px ${radii.sheet}px 0 0`,
 							maxHeight: "92dvh",
+							mb: `${keyboardInset}px`,
 							display: "flex",
 							flexDirection: "column",
 						},
@@ -115,14 +147,16 @@ export const ResponsiveDialog = ({
 				{header}
 				{body}
 				{footer}
+				{discard}
 			</Drawer>
 		);
 	}
 	return (
-		<Dialog open={open} onClose={onClose} fullWidth maxWidth={maxWidth} aria-labelledby={titleId}>
+		<Dialog open={open} onClose={requestClose} fullWidth maxWidth={maxWidth} aria-labelledby={titleId}>
 			{header}
 			{body}
 			{footer}
+			{discard}
 		</Dialog>
 	);
 };

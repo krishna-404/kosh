@@ -291,6 +291,7 @@ export const GroupDialog = ({ open, group, groups, directory, onClose }: GroupDi
 
 	return (
 		<ResponsiveDialog
+			isDirty={name.trim() !== (group?.name ?? "")}
 			open={open}
 			onClose={busy ? () => undefined : onClose}
 			title={group === null ? GROUPS.dialogNew : GROUPS.dialogEdit}

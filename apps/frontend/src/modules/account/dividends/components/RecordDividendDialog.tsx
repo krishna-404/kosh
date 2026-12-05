@@ -77,6 +77,7 @@ export const RecordDividendDialog = ({ open, accountId, onClose, onSave }: Recor
 
 	return (
 		<ResponsiveDialog
+			isDirty={instrumentId !== "" || amount !== "" || receivedOn !== ""}
 			open={open}
 			onClose={saving ? () => undefined : onClose}
 			maxWidth="xs"

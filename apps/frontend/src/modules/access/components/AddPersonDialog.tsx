@@ -84,6 +84,7 @@ export const AddPersonDialog = ({ open, onClose, selfName, onAdded }: AddPersonD
 
 	return (
 		<ResponsiveDialog
+			isDirty={name.trim() !== ""}
 			open={open}
 			onClose={onClose}
 			title={self ? ADD_PERSON.titleSelf : ADD_PERSON.title}

@@ -123,6 +123,7 @@ export const AddAccountDialog = ({
 
 	return (
 		<ResponsiveDialog
+			isDirty={brokerName.trim() !== "" || Boolean(ownLabel?.trim())}
 			open={open}
 			onClose={onClose}
 			title={ADD_ACCOUNT.title}
