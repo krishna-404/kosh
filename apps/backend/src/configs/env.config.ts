@@ -71,6 +71,9 @@ const envSchema = z.object({
 		32,
 		"Better Auth secret must be at least 32 characters",
 	),
+	// Seals broker API keys and tokens at rest (32 bytes, base64). Blank: derived
+	// from BETTER_AUTH_SECRET (modules/connections/lib/secret_box.ts).
+	BROKER_CREDENTIALS_KEY: optionalString,
 	DB_HOST: zString.min(1),
 	DB_PORT: zString.min(1),
 	DB_USER: zString.min(1),

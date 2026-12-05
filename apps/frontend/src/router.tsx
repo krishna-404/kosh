@@ -110,6 +110,11 @@ const routerObjectWithNavbar: ReactRouterWithNavbar[] = [
 						`${ROUTES.accounts}/:accountId`,
 						() => import("@frontend/modules/account/pages/Account.page"),
 					),
+					// Where Dhan sends the browser back after its login (the redirect URL given to Dhan).
+					page(
+						`${ROUTES.accounts}/:accountId/dhan`,
+						() => import("@frontend/modules/account/connections/DhanReturn.page"),
+					),
 					page("/invite/:token", () => import("@frontend/modules/invite/pages/Invite.page")),
 					page(ROUTES.shared, () => import("@frontend/modules/access/pages/SharedWithMe.page")),
 					page(ROUTES.access, () => import("@frontend/modules/access/pages/WhoCanSeeWhat.page")),

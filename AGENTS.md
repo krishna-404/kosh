@@ -21,7 +21,7 @@
 ## Layer 2: Active Task
 - **Objective**: Build Kosh end to end, phase by phase — `docs/kosh/06-build-plan.md`.
 - **Status**: In progress. The plan's table ("Where each stands") is kept current; read it before starting work.
-- **Context**: Foundation (online-only, access per account), the design system and shell, and people/accounts/sharing are complete. The server side of statements, prices and returns, splits and bonuses, dividends, fees and any-broker uploads is complete; their screens are being built. Foreign shares and crypto are not started (price sources undecided).
+- **Context**: Foundation (online-only, access per account), the design system and shell, and people/accounts/sharing are complete. The server side of statements, prices and returns, splits and bonuses, dividends, fees and any-broker uploads is complete; their screens are being built. Dhan accounts can sync from Dhan's API (ADR-020), not yet tried against a real Dhan account. Foreign shares and crypto are not started (price sources undecided).
 
 ## Layer 3: Decision Records
 
@@ -46,6 +46,7 @@
 | [ADR-017] | No setOnCreate Beside A Runtime Default | Accepted | orchid-orm 1.73 swaps the values of a `setOnCreate` column and a runtime-default column (our ULID `id`) on insert — the old tenant column was written into `id` this way and every portfolio insert failed. No table combines the two now; keep it that way (see `ulidWithDefault` in `db/base_table.ts`). |
 | [ADR-018] | Email + Password Beside Google | Accepted | Password logins work everywhere. In production/staging the address must be confirmed by email before sign-in (`auth-email` Novu workflow; without Novu the link is logged in dev/test only, never in prod). When Google/Apple is linked onto a login whose address was never confirmed, its password and sessions are removed first (`dropUnconfirmedPassword` in `auth.config.ts`) — otherwise a stranger who pre-registered the address keeps a way in. |
 | [ADR-019] | Devices, Installs And Updates (from MyPropInfo) | Accepted | One `devices` row per device per account, keyed by the server-set `kosh_device` cookie (replaces `push_devices`; old rows copied as `legacy-<id>`). It holds the install, push address and install tries; an iPhone's Safari is paired with its Home Screen app by screen/time zone/language/OS (`zod-schemas/device/devices.ts`). The install offer comes back 48h after it was last shown or closed on that device, never where installed; iPhone push installs first; "Not now" is per account on a 3/7/14/30-day ladder (`users.asks`). New versions download and go in on their own when nothing is in hand; the server can refuse old builds (`MINIMUM_APP_BUILD`, 426 `UPDATE_REQUIRED`); `/reset` clears the saved app keeping the sign-in. |
+| [ADR-020] | Broker APIs Through The Statement Gate | Accepted | A broker read over its API (Dhan, `modules/connections`) is normalised to the statement parsers' rows and applied with the same analysers and `applyAnalysis` as an upload: same duplicate and balance checks, one batch per part with the API answer kept verbatim, undo like an upload. Credentials are owner-only and sealed (AES-256-GCM, `BROKER_CREDENTIALS_KEY`, else derived from `BETTER_AUTH_SECRET`); Kosh only calls read endpoints. |
 
 ## Quick Reference
 - **Dev**: `yarn dev`

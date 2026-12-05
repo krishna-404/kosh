@@ -83,6 +83,19 @@ interface StatementAdapter {
 
 Wizard per account: broker → guided list of which exports to pull (with screenshots) → multi-file upload (chunked by FY, as brokers export) → **gap detection** (missing months in ledger continuity; balance discontinuities) → progress checklist until account shows "history complete from <inception>". Metrics render with a "history incomplete" badge until then.
 
+### 1.6 Dhan, read from Dhan's API (December 2026)
+
+A Dhan account can be kept up to date from DhanHQ v2 instead of downloaded statements (`apps/backend/src/modules/connections`, `packages/broker-parsers/src/dhan`).
+
+- **Login** — Dhan's "API key" flow for individuals. The account holder makes an API key on web.dhan.co (Profile → DhanHQ Trading APIs) with Kosh's redirect URL, `{WEBAPP_URL}/accounts/{accountId}/dhan`, and pastes the client id, key and secret into Kosh (owners only; sealed with AES-256-GCM, `BROKER_CREDENTIALS_KEY`). Kosh calls `POST auth.dhan.co/app/generate-consent`, sends the browser to `auth.dhan.co/login/consentApp-login`, and exchanges the `tokenId` Dhan sends back (`POST /app/consumeApp-consent`) for the day's access token. Only the owner who started the login, within 30 minutes, can finish it, and the Dhan client that logged in must be the one the key was saved for.
+- **Reading** — `GET /v2/holdings`, `GET /v2/trades/{from}/{to}/{page}` (pages from 0) and `GET /v2/ledger?from-date&to-date`, in 90-day windows, ≤4 calls a second. First sync from 2020-01-01 (or the account's opening day); later ones from a week before the last.
+- **Same gate as a file** — the API's answers are normalised to the statement parsers' rows and go through `analyzeTradebook` / `analyzeLedger` / `analyzeHoldingRows` and `applyAnalysis`: duplicate detection, the ledger's running balance replayed to the paisa, one batch per part with the answer kept verbatim as its file, undo like an upload. A part with a problem is left out and named; the others go in.
+- **What is kept** — cash-market fills (NSE_EQ, BSE_EQ) only; F&O, currency and commodity fills are counted and left out. Charges Dhan lists on each fill are kept on the raw row; the cash (charges included) arrives through the ledger, as for Zerodha.
+- **Ledger classification** — only money in (`PAYIN`) and money out (`PAYOUT`) are classified; every other line is a question until a real Dhan ledger has been read and rules added to `dhan/ledger-classifier.ts`.
+- **Schedule** — 19:45 IST on market days, every account whose login still holds; hourly, `GET /v2/RenewToken` on logins running out within 3 hours (documented for Dhan Web tokens; if Dhan refuses it for API-key tokens, the owner logs in again).
+
+Limits that come from Dhan, not Kosh: the access token lasts about 24 hours, so a sync needs an owner's login that day unless renewal works; the key and secret last 12 months; 25 logins a day; only one token is live per key (logging in elsewhere with the same key ends Kosh's); the token Dhan issues can place orders even though Kosh never does — hence owner-only and sealed. The Dhan MCP server (mcp.dhan.co) is for AI chat clients and has no trade history or ledger, so it is not used.
+
 ## 2. Reference-data ingestion (system jobs, pg-tbus cron)
 
 | Feed | Source (canonical) | Cadence | Notes |

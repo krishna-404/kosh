@@ -2,6 +2,7 @@ import { dbConfig } from "@backend/db/config.db";
 import { AccountTable } from "@backend/modules/auth/tables/account.auth.table";
 import { SessionTable } from "@backend/modules/auth/tables/session.auth.table";
 import { VerificationTable } from "@backend/modules/auth/tables/verification.auth.table";
+import { BrokerConnectionTable } from "@backend/modules/connections/tables/broker_connections.table";
 import { CorporateActionApplicationTable } from "@backend/modules/corporate-actions/tables/corporate_action_applications.table";
 import { CorporateActionTable } from "@backend/modules/corporate-actions/tables/corporate_actions.table";
 import { DeviceTable } from "@backend/modules/devices/tables/devices.table";
@@ -89,6 +90,7 @@ export const db = orchidORM(
 		settings: SettingTable,
 		rateLimits: RateLimitTable,
 		devices: DeviceTable,
+		brokerConnections: BrokerConnectionTable,
 	},
 );
 

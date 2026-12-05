@@ -15,7 +15,11 @@ import {
 import { findHeaderRow, type Sheet } from "@connected-repo/broker-parsers/table";
 import { parseTemplateCash, parseTemplateTrades } from "@connected-repo/broker-parsers/template/template";
 import type { ParseResult } from "@connected-repo/broker-parsers/types";
-import { parseZerodhaHoldings } from "@connected-repo/broker-parsers/zerodha/holdings";
+import {
+	parseZerodhaHoldings,
+	type ZerodhaHolding,
+	type ZerodhaHoldingsMeta,
+} from "@connected-repo/broker-parsers/zerodha/holdings";
 import {
 	parseZerodhaLedger,
 	type ZerodhaLedgerLine,
@@ -71,7 +75,7 @@ type Problem = NonNullable<StatementPreview["problem"]>;
 type PreviewRow = StatementPreview["rows"][number];
 
 /** What a statement would do, and how to do it. */
-interface Analysis {
+export interface Analysis {
 	summary: StatementPreview["summary"];
 	span: { from: string; to: string } | null;
 	errors: { row: number; message: string }[];
@@ -137,7 +141,7 @@ async function resolveInstruments(
 	}
 
 	// Remember the symbol each broker uses, once.
-	const brokerEnum = broker === "zerodha" ? ("zerodha" as const) : null;
+	const brokerEnum = broker === "zerodha" || broker === "dhan" ? broker : null;
 	if (brokerEnum) {
 		const ids = [...idByIsin.values()];
 		const aliases = await db.instrumentAliases
@@ -155,9 +159,11 @@ async function resolveInstruments(
 	return idByIsin;
 }
 
-async function analyzeTradebook(
+export async function analyzeTradebook(
 	accountId: string,
-	parsed: ParseResult<ZerodhaTrade, ZerodhaTradebookMeta>,
+	// `charges`: what the broker reports on the fill (Dhan's API). Kept on the
+	// raw row; the cash leg, charges included, comes in through the ledger.
+	parsed: ParseResult<ZerodhaTrade & { charges?: string }, ZerodhaTradebookMeta>,
 	broker: string,
 ): Promise<Analysis> {
 	const errors = parsed.errors.map((e) => ({ row: e.row, message: e.message }));
@@ -205,7 +211,7 @@ async function analyzeTradebook(
 		errors,
 		rows,
 		problem: null,
-		meta: { segments: parsed.meta.segments },
+		meta: { segments: parsed.meta.segments, ...("skipped" in parsed.meta ? { skipped: parsed.meta.skipped } : {}) },
 		write: async (batchId) => {
 			const instruments = await resolveInstruments(fresh, broker);
 			for (const group of chunks(fresh)) {
@@ -224,7 +230,7 @@ async function analyzeTradebook(
 							price: t.price,
 							brokerTradeId: t.brokerTradeId,
 							brokerOrderId: t.brokerOrderId,
-							charges: null,
+							charges: t.charges === undefined ? null : { total: t.charges },
 							rawRow: { ...t },
 						})),
 					)
@@ -273,7 +279,7 @@ async function analyzeTradebook(
 // ─── Ledger ─────────────────────────────────────────────────────────────
 
 /** What Kosh takes a ledger line to be, when it is sure — and the rule that said so. */
-type Classify<TLine> = (line: TLine) => { classification: CashFlowClassification | null; rule: string };
+export type Classify<TLine> = (line: TLine) => { classification: CashFlowClassification | null; rule: string };
 
 const zerodhaRule: Classify<ZerodhaLedgerLine> = (line) => {
 	const guess = classifyZerodhaLedgerLine(line);
@@ -281,7 +287,7 @@ const zerodhaRule: Classify<ZerodhaLedgerLine> = (line) => {
 	return { classification: guess.confidence === "high" ? guess.classification : null, rule: guess.rule };
 };
 
-async function analyzeLedger<TLine extends ZerodhaLedgerLine>(
+export async function analyzeLedger<TLine extends ZerodhaLedgerLine>(
 	accountId: string,
 	parsed: ParseResult<TLine, ZerodhaLedgerMeta>,
 	classify: Classify<TLine>,
@@ -399,7 +405,14 @@ async function analyzeHoldings(
 	sheet: Sheet,
 	asOfInput: string | undefined,
 ): Promise<Analysis> {
-	const parsed = parseZerodhaHoldings(sheet.rows);
+	return analyzeHoldingRows(accountId, parseZerodhaHoldings(sheet.rows), asOfInput);
+}
+
+export async function analyzeHoldingRows(
+	accountId: string,
+	parsed: ParseResult<ZerodhaHolding, ZerodhaHoldingsMeta>,
+	asOfInput: string | undefined,
+): Promise<Analysis> {
 	const errors = parsed.errors.map((e) => ({ row: e.row, message: e.message }));
 	const asOf = parsed.meta.asOf ?? asOfInput ?? null;
 
@@ -650,32 +663,61 @@ export async function applyStatement(input: StatementUpload) {
 			data: { code: preview.problem?.code },
 		});
 
+	return applyAnalysis({
+		accountId: input.accountId,
+		userId,
+		fileName: input.fileName,
+		bytes,
+		sha256,
+		kind: detected.kind === "dividends" ? "manual_entry" : detected.kind,
+		broker: detected.broker,
+		analysis,
+	});
+}
+
+/**
+ * Write an analysed statement — the verbatim source, its batch, its raw rows
+ * and what Kosh makes of them — in one transaction. Used by uploads and by
+ * a broker sync (whose "file" is the broker's API answer, kept verbatim).
+ * The caller has checked the level and that the analysis may be applied.
+ */
+export async function applyAnalysis(input: {
+	accountId: string;
+	userId: string;
+	fileName: string;
+	bytes: Buffer;
+	sha256: string;
+	kind: "tradebook" | "ledger" | "holdings" | "manual_entry";
+	broker: string;
+	analysis: Analysis;
+}) {
+	const { accountId, userId, fileName, bytes, sha256, analysis } = input;
 	return db.$transaction(async () => {
 		const file = await db.importFiles.create({
-			accountId: input.accountId,
-			fileName: input.fileName,
+			accountId,
+			fileName,
 			sizeBytes: bytes.length,
 			sha256,
 			content: bytes,
 			uploadedByUserId: userId,
 		});
 		const batch = await db.importBatches.create({
-			accountId: input.accountId,
-			kind: detected.kind === "dividends" ? "manual_entry" : detected.kind,
+			accountId,
+			kind: input.kind,
 			status: "applied",
 			contentSha256: sha256,
 			uploadedByUserId: userId,
 			appliedAt: Date.now(),
 			stats: analysis.summary,
 			importFileId: file.id,
-			fileName: input.fileName,
-			broker: detected.broker,
+			fileName,
+			broker: input.broker,
 			spanFrom: analysis.span?.from ?? null,
 			spanTo: analysis.span?.to ?? null,
 			meta: analysis.meta,
 		});
 		await analysis.write(batch.id);
-		await onLedgerChanged(input.accountId);
+		await onLedgerChanged(accountId);
 		return {
 			batchId: batch.id,
 			added: analysis.summary.new,

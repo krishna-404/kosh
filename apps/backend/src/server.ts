@@ -12,6 +12,7 @@ import {
 	isStaging,
 	isTest,
 } from "@backend/configs/env.config";
+import { startBrokerSyncCron } from "@backend/cron_jobs/broker_sync.cron";
 import { startMarketDataCron } from "@backend/cron_jobs/market_data.cron";
 import { startReconcileFcmTokensCron } from "@backend/cron_jobs/reconcile_fcm_tokens.cron";
 import { startEventBus } from "@backend/events/events.utils";
@@ -154,6 +155,7 @@ try {
 	}
 
 	startMarketDataCron();
+	startBrokerSyncCron();
 
 	handleServerClose(server);
 } catch (err) {
