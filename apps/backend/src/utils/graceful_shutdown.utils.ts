@@ -4,6 +4,7 @@ import { stopReconcileFcmTokensCron } from "@backend/cron_jobs/reconcile_fcm_tok
 import { db } from "@backend/db/db";
 import { getTbusStartPromise } from "@backend/events/events.utils";
 import { tbus } from "@backend/events/tbus";
+import { stopRealtime } from "@backend/modules/realtime/services/realtime.service";
 import { otelNodeSdk } from "@backend/otel.sdk";
 import {
 	captureBackendException,
@@ -98,6 +99,8 @@ export const handleServerClose = (server: Server) => {
 				]);
 			}
 
+			// Live streams hold their requests open: end them, or every deploy waits out the timeout.
+			await stopRealtime();
 			stopReconcileFcmTokensCron();
 			stopMarketDataCron();
 
@@ -232,7 +235,11 @@ export const handleServerClose = (server: Server) => {
 		// message/stack instead of stripping to just `code`. Keep `reason`
 		// as an extra key for anyone piping raw JSON.
 		logger.error(
-			{ err: reason instanceof Error ? reason : new Error(String(reason)), reason, promise },
+			{
+				err: reason instanceof Error ? reason : new Error(String(reason)),
+				reason,
+				promise,
+			},
 			"Unhandled rejection",
 		);
 		forceShutdown();

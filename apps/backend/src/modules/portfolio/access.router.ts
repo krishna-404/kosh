@@ -13,7 +13,11 @@ import {
 	getAccessNotices,
 	getInviteStatus,
 } from "@backend/modules/portfolio/services/directory.portfolio.service";
-import { notifyAccessChanged, notifyShared } from "@backend/modules/portfolio/services/notify.portfolio.service";
+import {
+	notifyAccessChanged,
+	notifyShared,
+} from "@backend/modules/portfolio/services/notify.portfolio.service";
+import { announceQuietly } from "@backend/modules/realtime/services/realtime.service";
 import { rpcPortfolioProcedure } from "@backend/procedures/protected.procedure";
 import { rpcPublicProcedure } from "@backend/procedures/public.procedure";
 import {
@@ -52,7 +56,12 @@ const grant = rpcPortfolioProcedure
 		});
 		// Sharing the same thing again is not news: nobody is written to twice for it.
 		// A new level for someone who had one is a change, told as such.
-		if (result.unchanged) return { grantId: result.grantId, pending: result.pending };
+		if (result.unchanged)
+			return { grantId: result.grantId, pending: result.pending };
+		announceQuietly({
+			type: "access",
+			userIds: [user.id, ...(result.userId ? [result.userId] : [])],
+		});
 		if (result.previousLevel !== null && result.userId !== null)
 			notifyAccessChanged({
 				userId: result.userId,
@@ -61,7 +70,12 @@ const grant = rpcPortfolioProcedure
 				change: { level: input.level },
 				by: user,
 			});
-		else notifyShared({ grantId: result.grantId, inviteToken: result.inviteToken, by: user });
+		else
+			notifyShared({
+				grantId: result.grantId,
+				inviteToken: result.inviteToken,
+				by: user,
+			});
 		return { grantId: result.grantId, pending: result.pending };
 	});
 
@@ -71,6 +85,10 @@ const revoke = rpcPortfolioProcedure
 	.output(ok)
 	.handler(async ({ input, context: { user } }) => {
 		const removed = await revokeAccess(input.grantId);
+		announceQuietly({
+			type: "access",
+			userIds: [user.id, ...(removed.toldUserId ? [removed.toldUserId] : [])],
+		});
 		if (removed.toldUserId)
 			notifyAccessChanged({
 				userId: removed.toldUserId,
@@ -88,7 +106,11 @@ const resend = rpcPortfolioProcedure
 	.output(grantId)
 	.handler(async ({ input, context: { user } }) => {
 		const result = await resendInvite(input.grantId);
-		notifyShared({ grantId: result.grantId, inviteToken: result.inviteToken, by: user });
+		notifyShared({
+			grantId: result.grantId,
+			inviteToken: result.inviteToken,
+			by: user,
+		});
 		return { grantId: result.grantId };
 	});
 
@@ -128,7 +150,9 @@ const acknowledge = rpcPortfolioProcedure
 const inviteStatus = rpcPortfolioProcedure
 	.input(inviteToken)
 	.output(inviteStatusZod)
-	.handler(({ input, context: { user } }) => getInviteStatus(user, input.token));
+	.handler(({ input, context: { user } }) =>
+		getInviteStatus(user, input.token),
+	);
 
 // "This reached the wrong person" — from the email, no sign-in needed.
 const reportWrong = rpcPublicProcedure

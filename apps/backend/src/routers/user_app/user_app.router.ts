@@ -12,6 +12,7 @@ import { notificationsRouter } from "@backend/modules/notifications/notification
 import { accessRouter } from "@backend/modules/portfolio/access.router";
 import { portfolioRouter } from "@backend/modules/portfolio/portfolio.router";
 import { questionsRouter } from "@backend/modules/questions/questions.router";
+import { realtimeRouter } from "@backend/modules/realtime/realtime.router";
 import { meRouter } from "@backend/modules/users/me.user_app.router";
 import { rpcPublicProcedure } from "@backend/procedures/public.procedure";
 import type {
@@ -61,6 +62,7 @@ export const userAppRouter = {
 	devices: devicesRouter,
 	portfolio: portfolioRouter,
 	questions: questionsRouter,
+	realtime: realtimeRouter,
 };
 
 export type UserAppRouter = RouterClient<typeof userAppRouter>;

@@ -1,16 +1,32 @@
 import { createHash } from "node:crypto";
 import { db } from "@backend/db/db";
-import { getRequestContext, requestContext } from "@backend/lib/request-context";
+import {
+	getRequestContext,
+	requestContext,
+} from "@backend/lib/request-context";
 import {
 	settleActions,
 	syncCorporateActions,
 } from "@backend/modules/corporate-actions/services/corporate_actions.service";
 import { settleDividends } from "@backend/modules/dividends/services/dividends.service";
-import { adoptIsin, shareLineOf } from "@backend/modules/instruments/services/isin.instruments.service";
+import {
+	adoptIsin,
+	shareLineOf,
+} from "@backend/modules/instruments/services/isin.instruments.service";
+import { announceQuietly } from "@backend/modules/realtime/services/realtime.service";
 import { captureBackendException } from "@backend/utils/backend-error-tracking.utils";
 import { logger } from "@backend/utils/logger.utils";
-import { bhavcopyUrls, companyName, parseBhavcopy } from "../lib/bhavcopy.market";
-import { AMFI_NAV_ALL_URL, mfapiUrl, parseAmfiNavAll, parseMfapi } from "../lib/funds.market";
+import {
+	bhavcopyUrls,
+	companyName,
+	parseBhavcopy,
+} from "../lib/bhavcopy.market";
+import {
+	AMFI_NAV_ALL_URL,
+	mfapiUrl,
+	parseAmfiNavAll,
+	parseMfapi,
+} from "../lib/funds.market";
 import { fetchMarketFile } from "./fetcher.market";
 
 // Keeping prices up to date. A system job: it sees every account's
@@ -53,16 +69,22 @@ export interface SyncOptions {
 	today?: string;
 }
 
-const todayInIndia = (): string => new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+const todayInIndia = (): string =>
+	new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
 const addDays = (date: string, days: number): string =>
-	new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+	new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS)
+		.toISOString()
+		.slice(0, 10);
 const isWeekday = (date: string): boolean => {
 	const day = new Date(`${date}T00:00:00Z`).getUTCDay();
 	return day !== 0 && day !== 6;
 };
-const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
-const minDate = (a: string | null, b: string | null) => (a && b ? (a < b ? a : b) : (a ?? b));
-const maxDate = (a: string | null, b: string | null) => (a && b ? (a > b ? a : b) : (a ?? b));
+const sha256 = (bytes: Uint8Array) =>
+	createHash("sha256").update(bytes).digest("hex");
+const minDate = (a: string | null, b: string | null) =>
+	a && b ? (a < b ? a : b) : (a ?? b);
+const maxDate = (a: string | null, b: string | null) =>
+	a && b ? (a > b ? a : b) : (a ?? b);
 
 async function savePayload(row: {
 	source: string;
@@ -79,12 +101,24 @@ async function savePayload(row: {
 		content: row.bytes,
 		fetchedAt: Date.now(),
 	};
-	const updated = await db.providerPayloads.where({ source: row.source, key: row.key }).update(data);
-	if (updated === 0) await db.providerPayloads.create({ source: row.source, key: row.key, ...data });
+	const updated = await db.providerPayloads
+		.where({ source: row.source, key: row.key })
+		.update(data);
+	if (updated === 0)
+		await db.providerPayloads.create({
+			source: row.source,
+			key: row.key,
+			...data,
+		});
 }
 
 async function insertBars(
-	bars: { instrumentId: string; barDate: string; close: string; source: string }[],
+	bars: {
+		instrumentId: string;
+		barDate: string;
+		close: string;
+		source: string;
+	}[],
 ): Promise<number> {
 	let written = 0;
 	for (let i = 0; i < bars.length; i += 1000) {
@@ -113,10 +147,10 @@ async function trackInstruments(): Promise<void> {
 	// When something turns out to have been held earlier than known, its
 	// prices are gone through again from the new start.
 	for (const row of held.rows)
-		await db.instruments
-			.where({ id: row.instrument_id })
-			.whereSql`"tracked_since" IS NULL OR "tracked_since" > ${row.since}::date`
-			.update({ trackedSince: row.since, pricedFrom: null, pricedThrough: null });
+		await db.instruments.where({ id: row.instrument_id })
+			.whereSql`"tracked_since" IS NULL OR "tracked_since" > ${row.since}::date`.update(
+			{ trackedSince: row.since, pricedFrom: null, pricedThrough: null },
+		);
 
 	// The benchmarks are needed from the first day anyone has money in.
 	const first = await db.$query<{ since: string | null }>`
@@ -127,8 +161,13 @@ async function trackInstruments(): Promise<void> {
 	const since = first.rows[0]?.since;
 	if (since)
 		await db.instruments
-			.whereSql`"slug" IS NOT NULL AND ("tracked_since" IS NULL OR "tracked_since" > ${addDays(since, -7)}::date)`
-			.update({ trackedSince: addDays(since, -7), pricedFrom: null, pricedThrough: null });
+			.whereSql`"slug" IS NOT NULL AND ("tracked_since" IS NULL OR "tracked_since" > ${addDays(since, -7)}::date)`.update(
+			{
+				trackedSince: addDays(since, -7),
+				pricedFrom: null,
+				pricedThrough: null,
+			},
+		);
 }
 
 // ── 2. Fetch the days that are not held yet ─────────────────────────────
@@ -145,7 +184,8 @@ async function fetchBhavcopies(
 			.pluck("key"),
 	);
 	const wanted: string[] = [];
-	for (let d = from; d <= today; d = addDays(d, 1)) if (isWeekday(d) && !held.has(d)) wanted.push(d);
+	for (let d = from; d <= today; d = addDays(d, 1))
+		if (isWeekday(d) && !held.has(d)) wanted.push(d);
 	// The last few days first, so today's value is right early; then the
 	// history, oldest first, so the series fills in without holes.
 	const recent = wanted.filter((d) => d > addDays(today, -7)).reverse();
@@ -159,7 +199,13 @@ async function fetchBhavcopies(
 		for (const url of bhavcopyUrls(date)) {
 			const file = await fetchMarketFile(url);
 			if (file.status === 200 && file.bytes.length > 100) {
-				await savePayload({ source: BHAVCOPY, key: date, url, status: "ok", bytes: file.bytes });
+				await savePayload({
+					source: BHAVCOPY,
+					key: date,
+					url,
+					status: "ok",
+					bytes: file.bytes,
+				});
 				report.daysFetched++;
 				return;
 			}
@@ -192,10 +238,20 @@ async function fetchBhavcopies(
 
 // ── 3. Closes for tracked instruments, from the files held ──────────────
 
-async function applyBhavcopies(today: string, report: SyncReport): Promise<void> {
+async function applyBhavcopies(
+	today: string,
+	report: SyncReport,
+): Promise<void> {
 	const instruments = await db.instruments
-		.whereSql`"tracked_since" IS NOT NULL AND "isin" IS NOT NULL AND ("price_source" IS NULL OR "price_source" = 'nse')`
-		.select("id", "isin", "priceSource", "trackedSince", "pricedThrough", "name", "symbolCanonical");
+		.whereSql`"tracked_since" IS NOT NULL AND "isin" IS NOT NULL AND ("price_source" IS NULL OR "price_source" = 'nse')`.select(
+		"id",
+		"isin",
+		"priceSource",
+		"trackedSince",
+		"pricedThrough",
+		"name",
+		"symbolCanonical",
+	);
 	if (instruments.length === 0) return;
 	// A statement's word for a share is only a hint — and the first statement
 	// to mention a share is whoever uploaded it. The exchange's own file says
@@ -203,7 +259,9 @@ async function applyBhavcopies(today: string, report: SyncReport): Promise<void>
 	// so announcements are never fetched under a symbol an upload made up.
 	const named = new Map<string, { symbol: string; name: string | null }>();
 
-	const from = instruments.map((i) => i.trackedSince as string).sort()[0] as string;
+	const from = instruments
+		.map((i) => i.trackedSince as string)
+		.sort()[0] as string;
 	const held = await db.providerPayloads
 		.where({ source: BHAVCOPY, key: { gte: from, lte: today } })
 		.order({ key: "ASC" })
@@ -216,14 +274,21 @@ async function applyBhavcopies(today: string, report: SyncReport): Promise<void>
 	// the history), so a day is read again until the frontier has passed it —
 	// reading one twice adds nothing, and no day in between is ever skipped.
 	const needs = (i: (typeof instruments)[number], day: string) =>
-		day >= (i.trackedSince as string) && (i.pricedThrough === null || day > i.pricedThrough);
+		day >= (i.trackedSince as string) &&
+		(i.pricedThrough === null || day > i.pricedThrough);
 	const todo = days.filter((day) => instruments.some((i) => needs(i, day)));
 
 	const formerIsins = new Map<string, string[]>();
 	for (const a of await db.instrumentAliases
-		.where({ aliasKind: "old_isin", instrumentId: { in: instruments.map((i) => i.id) } })
+		.where({
+			aliasKind: "old_isin",
+			instrumentId: { in: instruments.map((i) => i.id) },
+		})
 		.select("instrumentId", "alias"))
-		formerIsins.set(a.instrumentId, [...(formerIsins.get(a.instrumentId) ?? []), a.alias]);
+		formerIsins.set(a.instrumentId, [
+			...(formerIsins.get(a.instrumentId) ?? []),
+			a.alias,
+		]);
 
 	const found = new Set<string>();
 	for (let offset = 0; offset < todo.length; offset += 20) {
@@ -244,10 +309,15 @@ async function applyBhavcopies(today: string, report: SyncReport): Promise<void>
 					if (!row?.symbol) continue;
 					// Keep a name someone gave it; replace one that was only ever the symbol.
 					const plain = i.name === i.symbolCanonical || i.name === row.symbol;
-					named.set(i.id, { symbol: row.symbol, name: plain && row.name ? companyName(row.name) : null });
+					named.set(i.id, {
+						symbol: row.symbol,
+						name: plain && row.name ? companyName(row.name) : null,
+					});
 				}
 			} catch (error) {
-				report.problems.push(`Could not read the bhavcopy for ${file.key}: ${error}`);
+				report.problems.push(
+					`Could not read the bhavcopy for ${file.key}: ${error}`,
+				);
 				continue;
 			}
 			// Built only if a share is missing under every number known for it.
@@ -273,13 +343,20 @@ async function applyBhavcopies(today: string, report: SyncReport): Promise<void>
 						if (next) {
 							const was = i.isin as string;
 							i.isin = await adoptIsin(i, next, file.key);
-							formerIsins.set(i.id, [...new Set([...(formerIsins.get(i.id) ?? []), was, next])]);
+							formerIsins.set(i.id, [
+								...new Set([...(formerIsins.get(i.id) ?? []), was, next]),
+							]);
 							close = closes.get(next);
 						}
 					}
 				}
 				if (!close) continue;
-				bars.push({ instrumentId: i.id, barDate: file.key, close, source: "nse" });
+				bars.push({
+					instrumentId: i.id,
+					barDate: file.key,
+					close,
+					source: "nse",
+				});
 				found.add(i.id);
 			}
 		}
@@ -289,15 +366,23 @@ async function applyBhavcopies(today: string, report: SyncReport): Promise<void>
 	for (const i of instruments) {
 		const exchange = named.get(i.id);
 		if (!exchange) continue;
-		const name = exchange.name ?? (i.name === i.symbolCanonical ? exchange.symbol : i.name);
+		const name =
+			exchange.name ??
+			(i.name === i.symbolCanonical ? exchange.symbol : i.name);
 		if (exchange.symbol !== i.symbolCanonical || name !== i.name)
-			await db.instruments.where({ id: i.id }).update({ symbolCanonical: exchange.symbol, name });
+			await db.instruments
+				.where({ id: i.id })
+				.update({ symbolCanonical: exchange.symbol, name });
 	}
 
 	for (const i of instruments) {
 		// Move the frontier to the last day before the first one not fetched yet.
 		let frontier = i.pricedThrough;
-		for (let d = frontier ? addDays(frontier, 1) : (i.trackedSince as string); d <= today; d = addDays(d, 1)) {
+		for (
+			let d = frontier ? addDays(frontier, 1) : (i.trackedSince as string);
+			d <= today;
+			d = addDays(d, 1)
+		) {
 			if (isWeekday(d) && !fetched.has(d)) break;
 			frontier = d;
 		}
@@ -317,15 +402,19 @@ async function applyBhavcopies(today: string, report: SyncReport): Promise<void>
 async function resolveFunds(report: SyncReport): Promise<void> {
 	// Fund ISINs (INF…) that NSE's files have been checked for and do not carry.
 	const unknown = await db.instruments
-		.whereSql`"tracked_since" IS NOT NULL AND "price_source" IS NULL AND "isin" LIKE 'INF%' AND "priced_through" IS NOT NULL`
-		.select("id", "isin");
+		.whereSql`"tracked_since" IS NOT NULL AND "price_source" IS NULL AND "isin" LIKE 'INF%' AND "priced_through" IS NOT NULL`.select(
+		"id",
+		"isin",
+	);
 	if (unknown.length === 0) return;
 
 	const cached = await db.providerPayloads
 		.where({ source: AMFI_ALL, key: "latest" })
 		.select("fetchedAt", "content")
 		.takeOptional();
-	let text = cached?.content ? Buffer.from(cached.content).toString("utf8") : null;
+	let text = cached?.content
+		? Buffer.from(cached.content).toString("utf8")
+		: null;
 	if (!text || Date.now() - (cached?.fetchedAt ?? 0) > AMFI_MAX_AGE_MS) {
 		const file = await fetchMarketFile(AMFI_NAV_ALL_URL);
 		if (file.status !== 200) {
@@ -333,53 +422,90 @@ async function resolveFunds(report: SyncReport): Promise<void> {
 			if (!text) return;
 		} else {
 			text = file.bytes.toString("utf8");
-			await savePayload({ source: AMFI_ALL, key: "latest", url: AMFI_NAV_ALL_URL, status: "ok", bytes: file.bytes });
+			await savePayload({
+				source: AMFI_ALL,
+				key: "latest",
+				url: AMFI_NAV_ALL_URL,
+				status: "ok",
+				bytes: file.bytes,
+			});
 		}
 	}
 	const schemes = parseAmfiNavAll(text);
 	for (const i of unknown) {
 		const scheme = schemes.get(i.isin as string);
 		if (!scheme) continue;
-		await db.instruments
-			.where({ id: i.id })
-			.update({ priceSource: "amfi", amfiCode: scheme.code, kind: "mf", name: scheme.name, pricedFrom: null, pricedThrough: null });
+		await db.instruments.where({ id: i.id }).update({
+			priceSource: "amfi",
+			amfiCode: scheme.code,
+			kind: "mf",
+			name: scheme.name,
+			pricedFrom: null,
+			pricedThrough: null,
+		});
 	}
 }
 
 async function syncNavs(today: string, report: SyncReport): Promise<void> {
 	const funds = await db.instruments
-		.whereSql`"tracked_since" IS NOT NULL AND "price_source" = 'amfi' AND "amfi_code" IS NOT NULL`
-		.select("id", "amfiCode", "trackedSince", "pricedFrom", "pricedThrough");
+		.whereSql`"tracked_since" IS NOT NULL AND "price_source" = 'amfi' AND "amfi_code" IS NOT NULL`.select(
+		"id",
+		"amfiCode",
+		"trackedSince",
+		"pricedFrom",
+		"pricedThrough",
+	);
 	for (const fund of funds) {
 		const code = fund.amfiCode as string;
 		const since = fund.trackedSince as string;
 		// The whole history the first time (or when it must reach further back);
 		// after that, only the days since the last one held.
-		const backfill = fund.pricedThrough === null || since < (fund.pricedFrom ?? since);
+		const backfill =
+			fund.pricedThrough === null || since < (fund.pricedFrom ?? since);
 		if (!backfill && (fund.pricedThrough as string) >= today) continue;
-		const url = backfill ? mfapiUrl(code) : mfapiUrl(code, addDays(fund.pricedThrough as string, 1), today);
+		const url = backfill
+			? mfapiUrl(code)
+			: mfapiUrl(code, addDays(fund.pricedThrough as string, 1), today);
 		try {
 			const file = await fetchMarketFile(url);
 			if (file.status !== 200) {
-				report.problems.push(`mfapi answered ${file.status} for scheme ${code}`);
+				report.problems.push(
+					`mfapi answered ${file.status} for scheme ${code}`,
+				);
 				continue;
 			}
 			const points = parseMfapi(file.bytes.toString("utf8"));
-			if (backfill) await savePayload({ source: MFAPI, key: code, url, status: "ok", bytes: file.bytes });
+			if (backfill)
+				await savePayload({
+					source: MFAPI,
+					key: code,
+					url,
+					status: "ok",
+					bytes: file.bytes,
+				});
 			report.barsWritten += await insertBars(
 				points
 					.filter((p) => p.date >= addDays(since, -10))
-					.map((p) => ({ instrumentId: fund.id, barDate: p.date, close: p.nav, source: "amfi" })),
+					.map((p) => ({
+						instrumentId: fund.id,
+						barDate: p.date,
+						close: p.nav,
+						source: "amfi",
+					})),
 			);
 			const last = points[points.length - 1]?.date ?? null;
 			await db.instruments.where({ id: fund.id }).update({
 				// After a full pull, everything from `since` on is covered — even when
 				// the scheme itself only began later (there is nothing earlier to get).
-				pricedFrom: backfill ? minDate(since, points[0]?.date ?? since) : fund.pricedFrom,
+				pricedFrom: backfill
+					? minDate(since, points[0]?.date ?? since)
+					: fund.pricedFrom,
 				pricedThrough: maxDate(fund.pricedThrough, last),
 			});
 		} catch (error) {
-			report.problems.push(`Could not reach mfapi for scheme ${code}: ${error instanceof Error ? error.message : error}`);
+			report.problems.push(
+				`Could not reach mfapi for scheme ${code}: ${error instanceof Error ? error.message : error}`,
+			);
 		}
 	}
 }
@@ -388,10 +514,10 @@ async function syncNavs(today: string, report: SyncReport): Promise<void> {
 
 async function acquireLease(): Promise<boolean> {
 	const now = Date.now();
-	const taken = await db.marketState
-		.where({ id: 1 })
-		.whereSql`"sync_lease_until" IS NULL OR "sync_lease_until" < now()`
-		.update({ syncLeaseUntil: now + LEASE_MS });
+	const taken = await db.marketState.where({ id: 1 })
+		.whereSql`"sync_lease_until" IS NULL OR "sync_lease_until" < now()`.update({
+		syncLeaseUntil: now + LEASE_MS,
+	});
 	return taken > 0;
 }
 
@@ -438,7 +564,11 @@ async function run(options: SyncOptions): Promise<SyncReport> {
 			lastSyncNote: note,
 			lastSyncOk: report.problems.length === 0,
 		});
-		if (report.barsWritten > 0) await db.marketState.where({ id: 1 }).increment("pricesVersion");
+		if (report.barsWritten > 0)
+			await db.marketState.where({ id: 1 }).increment("pricesVersion");
+		// Open screens read again: new prices, or splits and dividends settled across accounts.
+		if (report.barsWritten + report.actionsApplied + report.dividendsFound > 0)
+			announceQuietly({ type: "prices" });
 	}
 	return report;
 }
@@ -446,7 +576,9 @@ async function run(options: SyncOptions): Promise<SyncReport> {
 /** Bring prices up to date. Bounded per run; see `SyncReport.daysRemaining`. */
 export function syncMarketData(options: SyncOptions = {}): Promise<SyncReport> {
 	// Never inside someone's request scope: this job is about every account.
-	return getRequestContext() ? requestContext.exit(() => run(options)) : run(options);
+	return getRequestContext()
+		? requestContext.exit(() => run(options))
+		: run(options);
 }
 
 let background: Promise<void> | null = null;
@@ -487,7 +619,10 @@ export function kickMarketSync(): void {
 		for (let round = 0; round < 200; round++) {
 			const report = await syncMarketData({ maxDays: 120 });
 			if (report.problems.length > 0) {
-				logger.warn({ problems: report.problems }, "Market data sync stopped early");
+				logger.warn(
+					{ problems: report.problems },
+					"Market data sync stopped early",
+				);
 				return;
 			}
 			if (report.daysRemaining === 0) return;
@@ -496,7 +631,10 @@ export function kickMarketSync(): void {
 		.catch((error) => {
 			// Logged and sent to Sentry: a failing sync only logged went unseen.
 			logger.error({ error }, "Market data sync failed");
-			captureBackendException(error, { captureAll: true, tags: { handler: "market_sync" } });
+			captureBackendException(error, {
+				captureAll: true,
+				tags: { handler: "market_sync" },
+			});
 		})
 		.finally(() => {
 			background = null;

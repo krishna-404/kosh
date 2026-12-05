@@ -4,6 +4,7 @@ import { useMediaQuery, useTheme } from "@connected-repo/ui-mui/theme/useTheme";
 import { PushAsk } from "@frontend/components/notifications/PushAsk";
 import type { SessionInfo } from "@frontend/contexts/UserContext";
 import { userContext } from "@frontend/contexts/UserContext";
+import { useRealtime } from "@frontend/hooks/use-realtime";
 import { getDeviceEnv } from "@frontend/lib/device/device-env";
 import { useDeviceReport } from "@frontend/lib/device/use-device-report";
 import { bindPushAccount, syncPushIfGranted } from "@frontend/utils/push.utils";
@@ -46,6 +47,9 @@ export const AppShell = () => {
 	// to the front and when a permission changes (lib/device).
 	const userId = sessionInfo.user?.id ?? null;
 	useDeviceReport(userId);
+	// What others change (an upload on a shared account, new prices, a share)
+	// shows without a reload.
+	useRealtime(userId);
 
 	// Silent push registration on sign-in. NEVER prompts for permission —
 	// browsers permanently disable the prompt for the origin if a person

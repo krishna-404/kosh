@@ -18,8 +18,9 @@ async function createAuthState<T extends typeof devices>(deviceConfig: T[keyof T
 		// Wait for the redirect to the signed-in home page
 		await page.waitForURL(/\/overview/);
 
-		// Webkit/Safari fix: wait for network to settle and a small grace period for cookies
-		await page.waitForLoadState('networkidle');
+		// Webkit/Safari fix: a grace period for cookies. Not 'networkidle': the
+		// live-updates stream stays open, so the network is never idle.
+		await page.waitForLoadState('load');
 		await new Promise(r => setTimeout(r, 1000));
 
 		// Save the authenticated state
