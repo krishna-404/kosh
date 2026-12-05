@@ -32,4 +32,5 @@ const buildVersion = (): string => {
 };
 
 /** Sentry release name, `<service>@<commit>`: the same shape the frontend uses. */
-export const buildRelease = (serviceName: string): string => `${serviceName}@${buildVersion()}`;
+export const buildRelease = (serviceName: string): string =>
+	`${serviceName}@${buildVersion()}`;
