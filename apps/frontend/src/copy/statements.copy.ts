@@ -50,7 +50,7 @@ export const LINE_ANSWER_EFFECT: Record<LineAnswer, string> = {
 };
 
 /** What Kosh calls each kind of statement, mid-sentence. */
-export const STATEMENT_KIND: Record<StatementKind, string> = {
+const STATEMENT_KIND: Record<StatementKind, string> = {
 	tradebook: "tradebook",
 	ledger: "ledger",
 	holdings: "holdings statement",

@@ -30,7 +30,7 @@ import {
 } from "./dividends.utils";
 import { useDividendActions } from "./useDividendActions";
 
-export interface DividendsPanelProps {
+interface DividendsPanelProps {
 	accountId: string;
 }
 

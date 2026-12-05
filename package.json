@@ -2,7 +2,6 @@
 	"author": "Balkrishna Agarwal <krishna@shipmyapp.in>",
 	"dependencies": {
 		"@orpc/server": "^1.14.6",
-		"ulid": "^3.0.1",
 		"zod": "^4.3.6"
 	},
 	"description": "Starter Monorepo using Turbo of Nodejs + OrchidORM + oRPC + Reactjs with opentelemetry setup",
@@ -32,6 +31,7 @@
 		"knip": "knip",
 		"lint": "turbo run lint",
 		"lint:design": "node scripts/lint-design.mjs",
+		"prepare": "node -e \"try{require('child_process').execSync('git config core.hooksPath .githooks',{stdio:'ignore'})}catch{}\"",
 		"test": "turbo run test",
 		"test:build": "turbo run test:build",
 		"test:coverage": "turbo run test:coverage",

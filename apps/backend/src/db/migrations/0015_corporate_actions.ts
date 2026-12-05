@@ -32,11 +32,17 @@ change(async (db) => {
 			/** Set for an action a person recorded: it is theirs, for this account only. */
 			accountId: t
 				.string(26)
-				.foreignKey("broker_accounts", "id", { onUpdate: "RESTRICT", onDelete: "CASCADE" })
+				.foreignKey("broker_accounts", "id", {
+					onUpdate: "RESTRICT",
+					onDelete: "CASCADE",
+				})
 				.nullable(),
 			createdByUserId: t
 				.uuid()
-				.foreignKey("users", "id", { onUpdate: "RESTRICT", onDelete: "SET NULL" })
+				.foreignKey("users", "id", {
+					onUpdate: "RESTRICT",
+					onDelete: "SET NULL",
+				})
 				.nullable(),
 			createdAt: t.timestamps().createdAt,
 			updatedAt: t.timestamps().updatedAt,
@@ -71,13 +77,19 @@ change(async (db) => {
 			}),
 			decidedByUserId: t
 				.uuid()
-				.foreignKey("users", "id", { onUpdate: "RESTRICT", onDelete: "SET NULL" })
+				.foreignKey("users", "id", {
+					onUpdate: "RESTRICT",
+					onDelete: "SET NULL",
+				})
 				.nullable(),
 			isLive: t.boolean().default(true),
 			createdAt: t.timestamps().createdAt,
 			updatedAt: t.timestamps().updatedAt,
 		}),
-		(t) => [t.index(["accountId", "isLive"]), t.index(["corporateActionId", "accountId"])],
+		(t) => [
+			t.index(["accountId", "isLive"]),
+			t.index(["corporateActionId", "accountId"]),
+		],
 	);
 });
 

@@ -30,7 +30,7 @@ export type PushStanding = "on" | "off" | "blocked" | "install_first" | "open_in
 
 export const pushConfigured = () => Boolean(env.VITE_FIREBASE_VAPID_KEY && env.VITE_FIREBASE_API_KEY);
 
-export function pushStandingHere(installedHere: boolean): PushStanding {
+function pushStandingHere(installedHere: boolean): PushStanding {
 	if (!pushConfigured()) return "unsupported";
 	const device = getDeviceEnv();
 	if (device.needsInstallForPush) return installedHere ? "open_installed" : "install_first";

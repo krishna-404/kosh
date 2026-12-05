@@ -36,9 +36,20 @@ export const listDevices = async (
 			"pushOffReason",
 			"lastSeenAt",
 		);
-	const facts = rows.map((row) => ({ row, facts: factsOf({ ...row, userId, installTries: null, pushPermission: null }) }));
+	const facts = rows.map((row) => ({
+		row,
+		facts: factsOf({
+			...row,
+			userId,
+			installTries: null,
+			pushPermission: null,
+		}),
+	}));
 	return facts
-		.filter(({ row, facts: device }) => !row.deviceKey.startsWith("legacy-") || device.hasLivePush)
+		.filter(
+			({ row, facts: device }) =>
+				!row.deviceKey.startsWith("legacy-") || device.hasLivePush,
+		)
 		.map(({ row, facts: device }) => ({
 			id: row.id,
 			platform: row.platform,

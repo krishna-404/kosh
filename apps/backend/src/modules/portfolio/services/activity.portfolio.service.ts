@@ -125,8 +125,20 @@ export async function listActivity(
 	const batches =
 		wantsUploads && accountIds.length > 0
 			? await db.importBatches
-					.where({ accountId: { in: accountIds }, status: { in: ["applied", "retracted"] } })
-					.select("id", "accountId", "fileName", "kind", "uploadedByUserId", "appliedAt", "createdAt", "stats")
+					.where({
+						accountId: { in: accountIds },
+						status: { in: ["applied", "retracted"] },
+					})
+					.select(
+						"id",
+						"accountId",
+						"fileName",
+						"kind",
+						"uploadedByUserId",
+						"appliedAt",
+						"createdAt",
+						"stats",
+					)
 			: [];
 	const ledgerEvents =
 		(wantsUploads || wantsAnswers) && accountIds.length > 0
@@ -148,7 +160,10 @@ export async function listActivity(
 					"createdAt",
 				)
 			).filter(
-				(l) => !input.accountId || l.outAccountId === input.accountId || l.inAccountId === input.accountId,
+				(l) =>
+					!input.accountId ||
+					l.outAccountId === input.accountId ||
+					l.inAccountId === input.accountId,
 			)
 		: [];
 
@@ -162,13 +177,27 @@ export async function listActivity(
 	const person = (userId: string | null) => {
 		if (!userId) return null;
 		const u = users.get(userId);
-		return { key: userId, name: u?.name ?? u?.email ?? "Someone", isMe: userId === meId };
+		return {
+			key: userId,
+			name: u?.name ?? u?.email ?? "Someone",
+			isMe: userId === meId,
+		};
 	};
-	const subjectOf = (g: { userId: string | null; invitedEmail: string | null }) =>
+	const subjectOf = (g: {
+		userId: string | null;
+		invitedEmail: string | null;
+	}) =>
 		g.userId
-			? { name: person(g.userId)?.name ?? "Someone", isMe: g.userId === meId, pending: false }
+			? {
+					name: person(g.userId)?.name ?? "Someone",
+					isMe: g.userId === meId,
+					pending: false,
+				}
 			: { name: g.invitedEmail ?? "", isMe: false, pending: true };
-	const targetOf = (g: { accountId: string | null; personId: string | null }) =>
+	const targetOf = (g: {
+		accountId: string | null;
+		personId: string | null;
+	}) =>
 		g.accountId
 			? {
 					kind: "account" as const,
@@ -192,8 +221,12 @@ export async function listActivity(
 		};
 		// An invite nobody has used yet, and that still works.
 		const open =
-			g.userId === null && g.revokedAt === null && (g.expiresAt === null || g.expiresAt > now);
-		const previous = g.supersedesGrantId ? byId.get(g.supersedesGrantId) : undefined;
+			g.userId === null &&
+			g.revokedAt === null &&
+			(g.expiresAt === null || g.expiresAt > now);
+		const previous = g.supersedesGrantId
+			? byId.get(g.supersedesGrantId)
+			: undefined;
 
 		// How the row began.
 		if (previous?.endReason === "claimed") {
@@ -225,14 +258,15 @@ export async function listActivity(
 		} else if (g.personId && g.userId && g.userId === g.grantedByUserId) {
 			// Adding a person is not about any one account: left out when
 			// the record is being read for a single account.
-			if (!input.accountId) items.push({
-				...base,
-				id: `${g.id}:holder`,
-				at: g.createdAt,
-				kind: "holder_added",
-				actor: person(g.userId),
-				subject: null,
-			});
+			if (!input.accountId)
+				items.push({
+					...base,
+					id: `${g.id}:holder`,
+					at: g.createdAt,
+					kind: "holder_added",
+					actor: person(g.userId),
+					subject: null,
+				});
 		} else {
 			items.push({
 				...base,
@@ -262,7 +296,14 @@ export async function listActivity(
 				expired: "invite_expired",
 				reported_wrong: "invite_reported_wrong",
 			} as const
-		)[g.endReason as "removed" | "left" | "cancelled" | "expired" | "reported_wrong"];
+		)[
+			g.endReason as
+				| "removed"
+				| "left"
+				| "cancelled"
+				| "expired"
+				| "reported_wrong"
+		];
 		if (g.revokedAt !== null && endKind)
 			items.push({
 				...base,
@@ -277,7 +318,12 @@ export async function listActivity(
 		const a = accountId ? accountById.get(accountId) : undefined;
 		return a ? { kind: "account" as const, id: a.id, label: a.label } : null;
 	};
-	const plain = { subject: null, level: null, fromLevel: null, inviteOpen: false };
+	const plain = {
+		subject: null,
+		level: null,
+		fromLevel: null,
+		inviteOpen: false,
+	};
 
 	for (const b of batches) {
 		const stats = (b.stats ?? {}) as { new?: number; questions?: number };
@@ -293,7 +339,11 @@ export async function listActivity(
 			detail: [
 				b.fileName ?? `A ${b.kind}`,
 				`${lines} ${lines === 1 ? "line" : "lines"}`,
-				...(questions > 0 ? [`${questions} ${questions === 1 ? "question" : "questions"} raised`] : []),
+				...(questions > 0
+					? [
+							`${questions} ${questions === 1 ? "question" : "questions"} raised`,
+						]
+					: []),
 			].join(" — "),
 		});
 	}
@@ -309,7 +359,8 @@ export async function listActivity(
 		};
 		if (e.kind === "retraction") {
 			// Undoing an upload; taking an answer back is told with the answers.
-			const isUpload = payload.batchId !== undefined && payload.cashFlowId === undefined;
+			const isUpload =
+				payload.batchId !== undefined && payload.cashFlowId === undefined;
 			if (isUpload ? !wantsUploads : !wantsAnswers) continue;
 			items.push({
 				...plain,
@@ -318,7 +369,9 @@ export async function listActivity(
 				kind: isUpload ? "undo" : "answer",
 				actor: person(e.userId),
 				target: accountTarget(e.accountId),
-				detail: isUpload ? (payload.fileName ?? "an upload") : "took an answer back",
+				detail: isUpload
+					? (payload.fileName ?? "an upload")
+					: "took an answer back",
 			});
 		} else if (wantsAnswers) {
 			items.push({
@@ -385,6 +438,7 @@ export async function listActivity(
 	const last = shown[shown.length - 1];
 	return {
 		items: shown,
-		nextBefore: page.length > shown.length && last ? `${last.at}|${last.id}` : null,
+		nextBefore:
+			page.length > shown.length && last ? `${last.at}|${last.id}` : null,
 	};
 }

@@ -48,7 +48,7 @@ export const inList = (ids: Iterable<string>): string[] => {
 // ─── Invites ────────────────────────────────────────────────────────────
 
 /** An invite nobody has accepted stops working after 14 days. */
-export const INVITE_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+const INVITE_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
 const newInviteToken = (): string => randomBytes(32).toString("base64url");
 
@@ -77,7 +77,7 @@ async function endGrant(
 
 // ─── Resolving a caller's access ────────────────────────────────────────
 
-export interface AccessUser {
+interface AccessUser {
 	id: string;
 	email: string | null;
 }
@@ -282,7 +282,7 @@ export function requirePersonLevel(
 // ─── Sharing ────────────────────────────────────────────────────────────
 
 /** What a grant is on: one account, or a holder (all of that holder's accounts). */
-export type AccessTarget =
+type AccessTarget =
 	| { accountId: string; personId?: undefined }
 	| { personId: string; accountId?: undefined };
 
@@ -606,7 +606,8 @@ export async function grantAccess(input: {
 			pending: !user,
 			inviteToken,
 			unchanged: false,
-			previousLevel: existing && existing.level !== input.level ? existing.level : null,
+			previousLevel:
+				existing && existing.level !== input.level ? existing.level : null,
 			userId: user?.id ?? null,
 		};
 	});
@@ -653,7 +654,12 @@ export async function revokeAccess(grantId: string): Promise<{
 			.find(grant.accountId)
 			.get("personId");
 		silent = await db.accessGrants
-			.where({ revokedAt: null, personId, accountId: null, userId: grant.userId })
+			.where({
+				revokedAt: null,
+				personId,
+				accountId: null,
+				userId: grant.userId,
+			})
 			.exists();
 	}
 
@@ -674,7 +680,8 @@ export async function revokeAccess(grantId: string): Promise<{
 					.where({ revokedAt: null, userId: me, accountId: { in: accountIds } })
 					.select("id", "level");
 				for (const own of covered)
-					if (atLeast(grant.level, own.level)) await endGrant(own.id, "left", me, true);
+					if (atLeast(grant.level, own.level))
+						await endGrant(own.id, "left", me, true);
 			}
 		}
 	});

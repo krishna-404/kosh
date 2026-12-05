@@ -3,15 +3,26 @@
 	"ignoreDependencies": [
 		"@orpc/server"
 	],
+	// `yarn audit` in CI is a yarn built-in, not a package binary.
+	"ignoreBinaries": [
+		"audit"
+	],
 	"rules": {
 		"exports": "error",
 		"files": "error"
 	},
 	"workspaces": {
-		"apps/backend": {
+		".": {
+			// Run by hand to redraw the app icons, not imported.
 			"entry": [
-				"src/server.ts"
+				"scripts/*.{cjs,mjs}"
 			],
+			// The icon script uses the browser installed on the machine.
+			"ignoreDependencies": [
+				"playwright"
+			]
+		},
+		"apps/backend": {
 			"ignoreDependencies": [],
 			"ignoreFiles": [
 				"src/db/migrations/**",
@@ -24,7 +35,10 @@
 		},
 		"apps/frontend": {
 			"entry": [
-				"src/main.tsx",
+				// Service worker built by vite-plugin-pwa (injectManifest, see vite.config.ts).
+				"src/sw/sw.ts",
+				// Ambient types for the install prompt, reached through the global scope.
+				"src/types/*.d.ts",
 				"index.html"
 			],
 			"project": [

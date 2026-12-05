@@ -219,7 +219,6 @@ export const LineChart = ({
 				ref={frame}
 				role="img"
 				aria-label={labels.summary}
-				// biome-ignore lint/a11y/noNoninteractiveTabindex: the chart is explored with the arrow keys
 				tabIndex={0}
 				onPointerMove={onPointer}
 				onPointerDown={onPointer}

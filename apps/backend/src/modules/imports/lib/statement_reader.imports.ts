@@ -19,11 +19,16 @@ export interface ReadStatement {
 export class UnreadableStatementError extends Error {}
 
 const isZip = (bytes: Buffer): boolean =>
-	bytes.length > 3 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04;
+	bytes.length > 3 &&
+	bytes[0] === 0x50 &&
+	bytes[1] === 0x4b &&
+	bytes[2] === 0x03 &&
+	bytes[3] === 0x04;
 
 /** The old binary .xls format (OLE compound file). */
 const isLegacyXls = (bytes: Buffer): boolean =>
-	bytes.length > 7 && bytes.subarray(0, 8).equals(Buffer.from("d0cf11e0a1b11ae1", "hex"));
+	bytes.length > 7 &&
+	bytes.subarray(0, 8).equals(Buffer.from("d0cf11e0a1b11ae1", "hex"));
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -40,7 +45,8 @@ const cellText = (value: unknown): string => {
 const MAX_UNPACKED_BYTES = 150 * 1024 * 1024;
 const MAX_ZIP_ENTRIES = 2000;
 const MAX_ROWS = 200_000;
-const TOO_BIG = "This file is far larger than any statement Kosh reads. Upload one statement at a time.";
+const TOO_BIG =
+	"This file is far larger than any statement Kosh reads. Upload one statement at a time.";
 
 /**
  * A spreadsheet is a zip. Before anything is unpacked, add up what its own
@@ -54,14 +60,16 @@ function refuseOversizedZip(bytes: Buffer): void {
 		filter: (file) => {
 			total += file.originalSize;
 			entries += 1;
-			if (total > MAX_UNPACKED_BYTES || entries > MAX_ZIP_ENTRIES) throw new UnreadableStatementError(TOO_BIG);
+			if (total > MAX_UNPACKED_BYTES || entries > MAX_ZIP_ENTRIES)
+				throw new UnreadableStatementError(TOO_BIG);
 			return false; // look only; unpack nothing
 		},
 	});
 }
 
 export async function readStatement(bytes: Buffer): Promise<ReadStatement> {
-	if (bytes.length === 0) throw new UnreadableStatementError("This file is empty.");
+	if (bytes.length === 0)
+		throw new UnreadableStatementError("This file is empty.");
 	if (isLegacyXls(bytes))
 		throw new UnreadableStatementError(
 			"This is an old-style .xls file. Open it and save it as .xlsx or .csv, then upload that.",
@@ -78,7 +86,10 @@ export async function readStatement(bytes: Buffer): Promise<ReadStatement> {
 		}
 		try {
 			const workbook = await readXlsxFile(bytes);
-			if (workbook.reduce((rows, sheet) => rows + sheet.data.length, 0) > MAX_ROWS) throw new UnreadableStatementError(TOO_BIG);
+			if (
+				workbook.reduce((rows, sheet) => rows + sheet.data.length, 0) > MAX_ROWS
+			)
+				throw new UnreadableStatementError(TOO_BIG);
 			return {
 				format: "xlsx",
 				text: null,
@@ -103,10 +114,17 @@ export async function readStatement(bytes: Buffer): Promise<ReadStatement> {
 		);
 	const text = bytes.toString("utf8").replace(/^﻿/, "");
 	if (text.includes("\u0000"))
-		throw new UnreadableStatementError("Kosh reads .csv and .xlsx statements. This file is neither.");
+		throw new UnreadableStatementError(
+			"Kosh reads .csv and .xlsx statements. This file is neither.",
+		);
 	// Counted before parsing, so an enormous file costs one pass over its bytes and no more.
 	let lines = 0;
-	for (let i = text.indexOf("\n"); i !== -1; i = text.indexOf("\n", i + 1)) if (++lines > MAX_ROWS) throw new UnreadableStatementError(TOO_BIG);
+	for (let i = text.indexOf("\n"); i !== -1; i = text.indexOf("\n", i + 1))
+		if (++lines > MAX_ROWS) throw new UnreadableStatementError(TOO_BIG);
 	const csv = parseCsv(text);
-	return { format: "csv", text, sheets: [{ name: "csv", rows: [csv.header, ...csv.records] }] };
+	return {
+		format: "csv",
+		text,
+		sheets: [{ name: "csv", rows: [csv.header, ...csv.records] }],
+	};
 }

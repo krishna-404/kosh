@@ -22,7 +22,7 @@ const urgentEmailOn = (preferences: NotificationPreferences): boolean =>
 const withUrgentEmail = (preferences: NotificationPreferences): NotificationPreferences =>
 	URGENT.reduce((next, kind) => withChannel(next, kind, "email", true), preferences);
 
-export type GetNotifiedWay = "push" | "email" | "email_too" | null;
+type GetNotifiedWay = "push" | "email" | "email_too" | null;
 
 /**
  * The next way a person lacks (ported from MyPropInfo's "Get notified" rule):

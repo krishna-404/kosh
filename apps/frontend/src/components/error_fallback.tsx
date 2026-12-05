@@ -9,7 +9,7 @@ import { useInRouterContext, useRouteError } from "react-router";
  * when there is one (an old build is the usual cause), and Reset app clears the
  * saved app while keeping the sign-in (lib/app-update).
  */
-export const ErrorFallback = ({ error }: { error?: unknown }) => {
+const ErrorFallback = ({ error }: { error?: unknown }) => {
 	const message = error instanceof Error ? error.message : null;
 	return (
 		<Box

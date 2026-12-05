@@ -40,13 +40,19 @@ export class CorporateActionApplicationTable extends BaseTable {
 			}),
 			decidedByUserId: t
 				.uuid()
-				.foreignKey("users", "id", { onUpdate: "RESTRICT", onDelete: "SET NULL" })
+				.foreignKey("users", "id", {
+					onUpdate: "RESTRICT",
+					onDelete: "SET NULL",
+				})
 				.nullable(),
 			isLive: t.boolean().default(true),
 
 			...t.timestampsAsNumbers(),
 		}),
-		(t) => [t.index(["accountId", "isLive"]), t.index(["corporateActionId", "accountId"])],
+		(t) => [
+			t.index(["accountId", "isLive"]),
+			t.index(["corporateActionId", "accountId"]),
+		],
 	);
 
 	scopes = this.setScopes({

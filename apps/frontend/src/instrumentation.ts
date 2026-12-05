@@ -152,30 +152,6 @@ export async function initInstrumentation() {
 };
 
 /**
- * Reports a failure the app caught and showed on screen itself, which Sentry
- * would otherwise never see. Tags name where it failed; nothing a person typed.
- */
-export async function captureHandledError(error: unknown, tags: Record<string, string | number>) {
-  if (!env.VITE_SENTRY_DSN) return;
-  const Sentry = await import("@sentry/react");
-  Sentry.withScope((scope) => {
-    for (const [key, value] of Object.entries(tags)) scope.setTag(key, String(value));
-    Sentry.captureException(error instanceof Error ? error : new Error(String(error)));
-  });
-}
-
-/**
- * Lazily capture a message in Sentry.
- */
-export async function captureSentryMessage(
-  message: string,
-  options?: Parameters<typeof import("@sentry/react").captureMessage>[1],
-) {
-  const Sentry = await import("@sentry/react");
-  return Sentry.captureMessage(message, options);
-}
-
-/**
  * Lazily set the Sentry user.
  */
 export async function setSentryUser(user: { email?: string; username?: string; id?: string }) {

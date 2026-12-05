@@ -33,7 +33,10 @@ change(async (db) => {
 		linkedUserId: t.add(
 			t
 				.uuid()
-				.foreignKey("users", "id", { onUpdate: "RESTRICT", onDelete: "SET NULL" })
+				.foreignKey("users", "id", {
+					onUpdate: "RESTRICT",
+					onDelete: "SET NULL",
+				})
 				.nullable(),
 		),
 	}));
@@ -43,7 +46,10 @@ change(async (db) => {
 		createdByUserId: t.add(
 			t
 				.uuid()
-				.foreignKey("users", "id", { onUpdate: "RESTRICT", onDelete: "SET NULL" })
+				.foreignKey("users", "id", {
+					onUpdate: "RESTRICT",
+					onDelete: "SET NULL",
+				})
 				.nullable(),
 		),
 	}));

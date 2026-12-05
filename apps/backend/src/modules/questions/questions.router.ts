@@ -61,7 +61,13 @@ const giveIsin = rpcPortfolioProcedure
 
 // "Is this the same money moving between two accounts?"
 const transfer = rpcPortfolioProcedure
-	.input(z.object({ outFlowId: z.string(), inFlowId: z.string(), same: z.boolean() }))
+	.input(
+		z.object({
+			outFlowId: z.string(),
+			inFlowId: z.string(),
+			same: z.boolean(),
+		}),
+	)
 	.output(z.object({ linkId: z.string() }))
 	.handler(({ input }) => answerTransfer(input));
 
@@ -112,7 +118,13 @@ const corporateActions = rpcPortfolioProcedure
 
 // "I know the statement differs" — stop asking about this share for this statement.
 const dismissHoldingMismatch = rpcPortfolioProcedure
-	.input(z.object({ accountId: z.string(), symbol: z.string().max(60), asOf: z.iso.date() }))
+	.input(
+		z.object({
+			accountId: z.string(),
+			symbol: z.string().max(60),
+			asOf: z.iso.date(),
+		}),
+	)
 	.output(ok)
 	.handler(async ({ input }) => {
 		await dismissMismatch(input);

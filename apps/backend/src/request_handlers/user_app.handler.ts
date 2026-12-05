@@ -24,7 +24,10 @@ import {
 	SimpleCsrfProtectionHandlerPlugin,
 	StrictGetMethodPlugin,
 } from "@orpc/server/plugins";
-import type { NodeHttpRequest, NodeHttpResponse } from "@orpc/standard-server-node";
+import type {
+	NodeHttpRequest,
+	NodeHttpResponse,
+} from "@orpc/standard-server-node";
 
 /**
  * A build the server refuses (426) is also told, by the browser's own header,
@@ -37,7 +40,9 @@ export const markRefusedBuild = (
 	res: NodeHttpResponse,
 ): void => {
 	const build = headers[APP_BUILD_HEADER];
-	if (isBuildTooOld(Array.isArray(build) ? build[0] : build, MINIMUM_APP_BUILD)) {
+	if (
+		isBuildTooOld(Array.isArray(build) ? build[0] : build, MINIMUM_APP_BUILD)
+	) {
 		res.setHeader("Clear-Site-Data", '"cache", "storage"');
 	}
 };
@@ -100,10 +105,16 @@ export const reactAppHandler = new RPCHandler(userAppRouter, {
 			// app takes the new version (frontend lib/app-update). A request
 			// naming no build (a script, an old app) is never refused.
 			const build = request.headers[APP_BUILD_HEADER];
-			if (isBuildTooOld(Array.isArray(build) ? build[0] : build, MINIMUM_APP_BUILD)) {
+			if (
+				isBuildTooOld(
+					Array.isArray(build) ? build[0] : build,
+					MINIMUM_APP_BUILD,
+				)
+			) {
 				throw new ORPCError(UPDATE_REQUIRED, {
 					status: 426,
-					message: "This version of the app is out of date. Update to continue.",
+					message:
+						"This version of the app is out of date. Update to continue.",
 				});
 			}
 

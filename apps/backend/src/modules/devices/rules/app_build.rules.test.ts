@@ -1,4 +1,8 @@
-import { type CompatShim, isBuildTooOld, overdueShims } from "@connected-repo/zod-schemas/device/app_build";
+import {
+	type CompatShim,
+	isBuildTooOld,
+	overdueShims,
+} from "@connected-repo/zod-schemas/device/app_build";
 import { describe, expect, it } from "vitest";
 
 describe("isBuildTooOld", () => {
@@ -31,10 +35,14 @@ describe("overdueShims", () => {
 	};
 
 	it("keeps a shim through the end of its last day in India", () => {
-		expect(overdueShims([shim], Date.parse("2026-12-03T23:00:00+05:30"))).toEqual([]);
+		expect(
+			overdueShims([shim], Date.parse("2026-12-03T23:00:00+05:30")),
+		).toEqual([]);
 	});
 
 	it("names it the day after", () => {
-		expect(overdueShims([shim], Date.parse("2026-12-04T00:01:00+05:30"))).toEqual([shim]);
+		expect(
+			overdueShims([shim], Date.parse("2026-12-04T00:01:00+05:30")),
+		).toEqual([shim]);
 	});
 });

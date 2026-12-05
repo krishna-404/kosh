@@ -38,7 +38,7 @@ export async function loadCloses(
 }
 
 /** Index of the last entry on or before `date`, or -1. */
-export function indexOnOrBefore(dates: readonly string[], date: string): number {
+function indexOnOrBefore(dates: readonly string[], date: string): number {
 	let lo = 0;
 	let hi = dates.length - 1;
 	let found = -1;
@@ -53,17 +53,24 @@ export function indexOnOrBefore(dates: readonly string[], date: string): number 
 }
 
 /** The close on or before `date`; null when the series starts later. */
-export function closeOn(series: CloseSeries | undefined, date: string): number | null {
+export function closeOn(
+	series: CloseSeries | undefined,
+	date: string,
+): number | null {
 	if (!series) return null;
 	const i = indexOnOrBefore(series.dates, date);
 	return i === -1 ? null : (series.closes[i] as number);
 }
 
 /** The first close on or after `date` — what money arriving that day could buy at. */
-export function closeOnOrAfter(series: CloseSeries | undefined, date: string): number | null {
+export function closeOnOrAfter(
+	series: CloseSeries | undefined,
+	date: string,
+): number | null {
 	if (!series) return null;
 	const before = indexOnOrBefore(series.dates, date);
-	if (before !== -1 && series.dates[before] === date) return series.closes[before] as number;
+	if (before !== -1 && series.dates[before] === date)
+		return series.closes[before] as number;
 	const next = series.closes[before + 1];
 	return next ?? (before === -1 ? null : (series.closes[before] as number));
 }
@@ -76,14 +83,18 @@ export interface Benchmark {
 
 /** What "the same money" is compared with, in display order. */
 export async function listBenchmarks(): Promise<Benchmark[]> {
-	const rows = await db.instruments.whereSql`"slug" IS NOT NULL`.select("id", "slug", "name");
+	const rows = await db.instruments.whereSql`"slug" IS NOT NULL`.select(
+		"id",
+		"slug",
+		"name",
+	);
 	const order = ["nifty50", "gold"];
 	return rows
 		.map((r) => ({ slug: r.slug as string, instrumentId: r.id, name: r.name }))
 		.sort((a, b) => order.indexOf(a.slug) - order.indexOf(b.slug));
 }
 
-export interface MarketState {
+interface MarketState {
 	pricesVersion: number;
 	lastSyncAt: number | null;
 	lastSyncNote: string | null;
@@ -95,5 +106,12 @@ export async function getMarketState(): Promise<MarketState> {
 		.where({ id: 1 })
 		.select("pricesVersion", "lastSyncAt", "lastSyncNote", "lastSyncOk")
 		.takeOptional();
-	return row ?? { pricesVersion: 0, lastSyncAt: null, lastSyncNote: null, lastSyncOk: true };
+	return (
+		row ?? {
+			pricesVersion: 0,
+			lastSyncAt: null,
+			lastSyncNote: null,
+			lastSyncOk: true,
+		}
+	);
 }

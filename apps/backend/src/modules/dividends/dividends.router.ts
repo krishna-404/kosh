@@ -60,4 +60,11 @@ const record = rpcPortfolioProcedure
 	.output(z.object({ id: z.string() }))
 	.handler(({ input }) => recordDividend(input));
 
-export const dividendsRouter = { list, confirm, change, notReceived, reopen, record };
+export const dividendsRouter = {
+	list,
+	confirm,
+	change,
+	notReceived,
+	reopen,
+	record,
+};

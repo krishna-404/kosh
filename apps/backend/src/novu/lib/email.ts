@@ -13,7 +13,8 @@ const ENTITIES: Record<string, string> = {
 };
 
 /** Names and labels are typed by people, so they never reach an email unescaped. */
-export const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, (char) => ENTITIES[char] ?? char);
+const escapeHtml = (text: string): string =>
+	text.replace(/[&<>"']/g, (char) => ENTITIES[char] ?? char);
 
 const INK = "#1c2421";
 const MUTED = "#5d6863";

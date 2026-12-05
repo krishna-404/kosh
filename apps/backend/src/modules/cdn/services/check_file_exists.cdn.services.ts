@@ -24,10 +24,23 @@ export const checkFileExistsInCdnService = async (
 			}),
 		);
 		return { exists: true, key, fetchUrl: generatePublicUrl(key) };
-	} catch (error: any) {
-		if (error.name === "NotFound" || error.$metadata?.httpStatusCode === 404) {
+	} catch (error) {
+		if (isNotFound(error)) {
 			return { exists: false, key, fetchUrl: "" };
 		}
 		throw error;
 	}
 };
+
+/** S3 says "no such object" as a NotFound name or a 404 status. */
+function isNotFound(error: unknown): boolean {
+	if (typeof error !== "object" || error === null) return false;
+	if ("name" in error && error.name === "NotFound") return true;
+	const meta = "$metadata" in error ? error.$metadata : null;
+	return (
+		typeof meta === "object" &&
+		meta !== null &&
+		"httpStatusCode" in meta &&
+		meta.httpStatusCode === 404
+	);
+}

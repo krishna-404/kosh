@@ -48,7 +48,7 @@ const LEASE_MS = 10 * 60 * 1000;
 const FETCH_AT_ONCE = 4;
 const AMFI_MAX_AGE_MS = 7 * DAY_MS;
 
-export interface SyncReport {
+interface SyncReport {
 	daysFetched: number;
 	daysRemaining: number;
 	barsWritten: number;
@@ -62,7 +62,7 @@ export interface SyncReport {
 	problems: string[];
 }
 
-export interface SyncOptions {
+interface SyncOptions {
 	/** How many days' files to download at most in this run. */
 	maxDays?: number;
 	/** "Today" as YYYY-MM-DD — fixed in tests. Defaults to the date in India. */

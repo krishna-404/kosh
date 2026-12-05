@@ -45,7 +45,10 @@ change(async (db) => {
 		importFileId: t.add(
 			t
 				.string(26)
-				.foreignKey("import_files", "id", { onUpdate: "RESTRICT", onDelete: "RESTRICT" })
+				.foreignKey("import_files", "id", {
+					onUpdate: "RESTRICT",
+					onDelete: "RESTRICT",
+				})
 				.nullable(),
 		),
 		fileName: t.add(t.string(255).nullable()),
@@ -93,7 +96,10 @@ change(async (db) => {
 			same: t.boolean(),
 			decidedByUserId: t
 				.uuid()
-				.foreignKey("users", "id", { onUpdate: "RESTRICT", onDelete: "SET NULL" })
+				.foreignKey("users", "id", {
+					onUpdate: "RESTRICT",
+					onDelete: "SET NULL",
+				})
 				.nullable(),
 			isLive: t.boolean().default(true),
 			createdAt: t.timestamps().createdAt,

@@ -22,7 +22,10 @@ const parseList = (
 };
 
 const superAdminEmails = parseList(env.SUPER_ADMIN_EMAILS);
-const superAdminPhones = parseList(env.SUPER_ADMIN_PHONE_NUMBERS, normalizePhone);
+const superAdminPhones = parseList(
+	env.SUPER_ADMIN_PHONE_NUMBERS,
+	normalizePhone,
+);
 
 /**
  * Super-admin gate. Allows access only when the authenticated user's email
@@ -41,7 +44,9 @@ const superAdminPhones = parseList(env.SUPER_ADMIN_PHONE_NUMBERS, normalizePhone
 export const rpcSuperAdminProcedure = rpcProtectedProcedure
 	.use(({ context, next }) => {
 		// An address counts only once its owner has proved it is theirs.
-		const email = context.user.emailVerified ? context.user.email?.toLowerCase() : undefined;
+		const email = context.user.emailVerified
+			? context.user.email?.toLowerCase()
+			: undefined;
 		const phone = normalizePhone(context.user.phoneNumber ?? "");
 
 		const allowed =

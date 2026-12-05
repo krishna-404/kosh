@@ -9,4 +9,3 @@ describe("buildInboxCredentials", () => {
 		expect(buildInboxCredentials("any-subscriber")).toBeNull();
 	});
 });
-

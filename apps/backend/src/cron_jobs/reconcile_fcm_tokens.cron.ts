@@ -19,25 +19,29 @@ let scheduledTask: ScheduledTask | null = null;
  * subscriber.retrieve() calls is easier to 429 than to control. Nightly
  * cadence means even N=10k users at 200ms each finishes in under an hour.
  */
-export async function reconcileFcmTokensTick(): Promise<void> {
-	await underLock(RECONCILE_LOCK_KEY, "FCM token reconciliation tick", async () => {
-		const usersResult = await db.$query<{ user_id: string }>`
+async function reconcileFcmTokensTick(): Promise<void> {
+	await underLock(
+		RECONCILE_LOCK_KEY,
+		"FCM token reconciliation tick",
+		async () => {
+			const usersResult = await db.$query<{ user_id: string }>`
 			SELECT DISTINCT user_id FROM devices
 			WHERE fcm_token IS NOT NULL AND push_off_at IS NULL
 		`;
-		const userIds = usersResult.rows.map((r) => r.user_id);
-		let totalPruned = 0;
-		let failures = 0;
-		for (const userId of userIds) {
-			try {
-				const { pruned } = await reconcileUserFcmDevices(userId);
-				totalPruned += pruned;
-			} catch {
-				failures += 1;
+			const userIds = usersResult.rows.map((r) => r.user_id);
+			let totalPruned = 0;
+			let failures = 0;
+			for (const userId of userIds) {
+				try {
+					const { pruned } = await reconcileUserFcmDevices(userId);
+					totalPruned += pruned;
+				} catch {
+					failures += 1;
+				}
 			}
-		}
-		return { users: userIds.length, totalPruned, failures };
-	});
+			return { users: userIds.length, totalPruned, failures };
+		},
+	);
 }
 
 export function startReconcileFcmTokensCron(): void {

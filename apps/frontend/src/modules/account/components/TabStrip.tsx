@@ -12,7 +12,7 @@ import { type KeyboardEvent, type ReactNode, useEffect, useRef } from "react";
  * should move to the kit (or give way to it) rather than gain a second user.
  */
 
-export interface TabOption<T extends string> {
+interface TabOption<T extends string> {
 	value: T;
 	label: string;
 	/** Something small after the words — a count. */

@@ -147,16 +147,15 @@ describe("Account access", () => {
 		// Each account-scoped table filters itself to the caller's accounts, so
 		// a handler that forgets to check still cannot read someone else's rows.
 		const visibleRows = (user: Person) =>
-			loadAccess({ id: user.id, email: user.email }).then(
-				(access) =>
-					requestContext.run(access, async () => ({
-						persons: await db.persons.count(),
-						accounts: await db.brokerAccounts.count(),
-						batches: await db.importBatches.count(),
-						ledgerLines: await db.rawLedgerLines.count(),
-						cashFlows: await db.cashFlows.count(),
-						events: await db.events.count(),
-					})),
+			loadAccess({ id: user.id, email: user.email }).then((access) =>
+				requestContext.run(access, async () => ({
+					persons: await db.persons.count(),
+					accounts: await db.brokerAccounts.count(),
+					batches: await db.importBatches.count(),
+					ledgerLines: await db.rawLedgerLines.count(),
+					cashFlows: await db.cashFlows.count(),
+					events: await db.events.count(),
+				})),
 			);
 
 		it("limits every table to the accounts the caller can see", async () => {
@@ -235,10 +234,17 @@ describe("Account access", () => {
 
 			const applied = await ramesh.imports.apply(ledger(zerodha));
 			expect(applied.added).toBe(1);
-			await ramesh.imports.undo({ batchId: applied.batchId, reason: "wrong file" });
+			await ramesh.imports.undo({
+				batchId: applied.batchId,
+				reason: "wrong file",
+			});
 			// The owner sees the manager's work, attributed to the manager.
 			const [batch] = await anil.imports.list({ accountId: zerodha });
-			expect(batch).toMatchObject({ status: "retracted", byMe: false, fileName: "ledger.csv" });
+			expect(batch).toMatchObject({
+				status: "retracted",
+				byMe: false,
+				fileName: "ledger.csv",
+			});
 			const retraction = await db.events
 				.where({ accountId: zerodha, kind: "retraction" })
 				.take();
@@ -328,8 +334,12 @@ describe("Account access", () => {
 			});
 			// The account's access list shows both routes in.
 			const list = await anil.access.list({ accountId: zerodha });
-			expect(list.holderWide.find((e) => e.userId === sunita.id)?.level).toBe("view");
-			expect(list.direct.find((e) => e.userId === sunita.id)?.level).toBe("edit");
+			expect(list.holderWide.find((e) => e.userId === sunita.id)?.level).toBe(
+				"view",
+			);
+			expect(list.direct.find((e) => e.userId === sunita.id)?.level).toBe(
+				"edit",
+			);
 		});
 	});
 
@@ -372,7 +382,8 @@ describe("Account access", () => {
 		});
 
 		it("never leaves a holder without an owner", async () => {
-			const [mine] = (await anil.access.list({ personId: holderId })).holderWide;
+			const [mine] = (await anil.access.list({ personId: holderId }))
+				.holderWide;
 			if (!mine) throw new Error("expected the creator's grant");
 
 			await expect(
@@ -492,8 +503,14 @@ describe("Account access", () => {
 			).rejects.toMatchObject({ code: "NOT_FOUND" });
 
 			const groupsOf = async (who: Person) =>
-				(await who.portfolio.listGroups()).map((g) => [g.name, g.kind, g.accountIds]);
-			expect(await groupsOf(ramesh)).toEqual([["Clients", "fund_manager", [zerodha]]]);
+				(await who.portfolio.listGroups()).map((g) => [
+					g.name,
+					g.kind,
+					g.accountIds,
+				]);
+			expect(await groupsOf(ramesh)).toEqual([
+				["Clients", "fund_manager", [zerodha]],
+			]);
 			// Anil has his own groups; Ramesh's are not among them, nor his to touch.
 			expect(await groupsOf(anil)).toEqual([]);
 			await expect(
@@ -506,11 +523,15 @@ describe("Account access", () => {
 				name: "Mehta household",
 				kind: "family",
 			});
-			expect(await groupsOf(ramesh)).toEqual([["Mehta household", "family", [zerodha]]]);
+			expect(await groupsOf(ramesh)).toEqual([
+				["Mehta household", "family", [zerodha]],
+			]);
 
 			// When access goes, the account drops out of the group.
 			await anil.access.revoke({ grantId });
-			expect(await groupsOf(ramesh)).toEqual([["Mehta household", "family", []]]);
+			expect(await groupsOf(ramesh)).toEqual([
+				["Mehta household", "family", []],
+			]);
 
 			await ramesh.portfolio.deleteGroup({ groupId: clients.id });
 			expect(await groupsOf(ramesh)).toEqual([]);
@@ -520,11 +541,19 @@ describe("Account access", () => {
 	describe("holders", () => {
 		it("can be a person with a login, one without, or an HUF — and one can be 'me'", async () => {
 			await anil.portfolio.updatePerson({ personId: holderId, isMe: true });
-			await anil.portfolio.createPerson({ displayName: "Kabir", kind: "no_login" });
-			await anil.portfolio.createPerson({ displayName: "Anil Mehta HUF", kind: "huf" });
+			await anil.portfolio.createPerson({
+				displayName: "Kabir",
+				kind: "no_login",
+			});
+			await anil.portfolio.createPerson({
+				displayName: "Anil Mehta HUF",
+				kind: "huf",
+			});
 
 			const { holders } = await anil.portfolio.directory();
-			expect(holders.map((h) => [h.displayName, h.kind, h.isMe, h.myLevel])).toEqual([
+			expect(
+				holders.map((h) => [h.displayName, h.kind, h.isMe, h.myLevel]),
+			).toEqual([
 				["Anil", "login", true, "owner"],
 				["Kabir", "no_login", false, "owner"],
 				["Anil Mehta HUF", "huf", false, "owner"],
@@ -539,7 +568,10 @@ describe("Account access", () => {
 				level: "edit",
 			});
 			await expect(
-				sunita.portfolio.updatePerson({ personId: holderId, displayName: "Mine" }),
+				sunita.portfolio.updatePerson({
+					personId: holderId,
+					displayName: "Mine",
+				}),
 			).rejects.toMatchObject({ code: "FORBIDDEN" });
 			await expect(
 				sunita.portfolio.updateAccount({ accountId: zerodha, label: "Mine" }),
@@ -552,7 +584,10 @@ describe("Account access", () => {
 				level: "owner",
 			});
 			// A second owner may rename, but cannot say the holder is no longer Anil.
-			await sunita.portfolio.updatePerson({ personId: holderId, displayName: "Anil Mehta" });
+			await sunita.portfolio.updatePerson({
+				personId: holderId,
+				displayName: "Anil Mehta",
+			});
 			await expect(
 				sunita.portfolio.updatePerson({ personId: holderId, isMe: false }),
 			).rejects.toMatchObject({ code: "FORBIDDEN" });
@@ -560,7 +595,11 @@ describe("Account access", () => {
 			await expect(
 				sunita.portfolio.updatePerson({ personId: holderId, isMe: true }),
 			).rejects.toMatchObject({ code: "FORBIDDEN" });
-			expect((await anil.portfolio.directory()).holders.find((h) => h.id === holderId)?.isMe).toBe(true);
+			expect(
+				(await anil.portfolio.directory()).holders.find(
+					(h) => h.id === holderId,
+				)?.isMe,
+			).toBe(true);
 			expect(await holderNames(anil)).toEqual(["Anil Mehta"]);
 		});
 	});
@@ -625,11 +664,19 @@ describe("Account access", () => {
 			});
 
 			const matrix = await anil.access.matrix();
-			expect(matrix.holders.map((h) => [h.displayName, h.ownsHolder, h.accounts.length])).toEqual([
-				["Anil", true, 2],
-			]);
 			expect(
-				matrix.people.map((p) => [p.email, p.holders.map((h) => h.level), p.accounts.map((a) => a.level)]),
+				matrix.holders.map((h) => [
+					h.displayName,
+					h.ownsHolder,
+					h.accounts.length,
+				]),
+			).toEqual([["Anil", true, 2]]);
+			expect(
+				matrix.people.map((p) => [
+					p.email,
+					p.holders.map((h) => h.level),
+					p.accounts.map((a) => a.level),
+				]),
 			).toEqual([
 				[anil.email, ["owner"], []],
 				[sunita.email, ["view"], []],
@@ -658,14 +705,20 @@ describe("Account access", () => {
 
 		it("stops working after 14 days, until it is sent again", async () => {
 			const { grantId } = await invite("late@example.com");
-			await db.accessGrants.where({ id: grantId }).update({ expiresAt: Date.now() - 1000 });
+			await db.accessGrants
+				.where({ id: grantId })
+				.update({ expiresAt: Date.now() - 1000 });
 			const [expired] = (await anil.access.list({ accountId: zerodha })).direct;
 			expect(expired).toMatchObject({ pending: true, expired: true });
 
 			const sent = await anil.access.resend({ grantId });
 			expect(sent.grantId).not.toBe(grantId);
 			const [fresh] = (await anil.access.list({ accountId: zerodha })).direct;
-			expect(fresh).toMatchObject({ grantId: sent.grantId, pending: true, expired: false });
+			expect(fresh).toMatchObject({
+				grantId: sent.grantId,
+				pending: true,
+				expired: false,
+			});
 
 			const late = await signUp("late@example.com");
 			expect(await levels(late)).toEqual({ [zerodha]: "view" });
@@ -673,7 +726,9 @@ describe("Account access", () => {
 
 		it("gives nothing once it has run out", async () => {
 			const { grantId } = await invite("gone@example.com");
-			await db.accessGrants.where({ id: grantId }).update({ expiresAt: Date.now() - 1000 });
+			await db.accessGrants
+				.where({ id: grantId })
+				.update({ expiresAt: Date.now() - 1000 });
 			const gone = await signUp("gone@example.com");
 			expect(await levels(gone)).toEqual({});
 		});
@@ -681,7 +736,9 @@ describe("Account access", () => {
 		it("can be cancelled before anyone signs in", async () => {
 			const { grantId } = await invite("typo@gmial.com");
 			await anil.access.revoke({ grantId });
-			expect((await anil.access.list({ accountId: zerodha })).direct).toEqual([]);
+			expect((await anil.access.list({ accountId: zerodha })).direct).toEqual(
+				[],
+			);
 
 			const stranger = await signUp("typo@gmial.com");
 			expect(await levels(stranger)).toEqual({});
@@ -735,11 +792,15 @@ describe("Account access", () => {
 				context: { reqHeaders: new Headers() },
 			});
 			await anyone.reportWrong({ token });
-			expect(await other.access.inviteStatus({ token })).toMatchObject({ state: "cancelled" });
+			expect(await other.access.inviteStatus({ token })).toMatchObject({
+				state: "cancelled",
+			});
 			const ramesh = await signUp("ramesh@example.com");
 			expect(await levels(ramesh)).toEqual({});
 
-			expect(await other.access.inviteStatus({ token: "x".repeat(43) })).toMatchObject({
+			expect(
+				await other.access.inviteStatus({ token: "x".repeat(43) }),
+			).toMatchObject({
 				state: "not_found",
 				maskedEmail: null,
 			});
@@ -755,11 +816,22 @@ describe("Account access", () => {
 				level: "edit",
 			});
 			await expect(
-				anil.access.grant({ target: { accountId: zerodha }, email: sunita.email, level: "view" }),
+				anil.access.grant({
+					target: { accountId: zerodha },
+					email: sunita.email,
+					level: "view",
+				}),
 			).rejects.toMatchObject({ code: "CONFLICT" });
 			// More on one account is a real change, and allowed.
-			await anil.access.grant({ target: { accountId: zerodha }, email: sunita.email, level: "owner" });
-			expect(await levels(sunita)).toEqual({ [zerodha]: "owner", [groww]: "edit" });
+			await anil.access.grant({
+				target: { accountId: zerodha },
+				email: sunita.email,
+				level: "owner",
+			});
+			expect(await levels(sunita)).toEqual({
+				[zerodha]: "owner",
+				[groww]: "edit",
+			});
 		});
 
 		it("lets anyone leave, and nobody but an owner remove someone else", async () => {
@@ -776,7 +848,9 @@ describe("Account access", () => {
 				level: "view",
 			});
 
-			await expect(ramesh.access.revoke({ grantId: hers.grantId })).rejects.toMatchObject({
+			await expect(
+				ramesh.access.revoke({ grantId: hers.grantId }),
+			).rejects.toMatchObject({
 				code: "FORBIDDEN",
 			});
 			// The directory hands each person the id of their own access to leave with.
@@ -790,9 +864,20 @@ describe("Account access", () => {
 		it("leaving all of a holder's accounts leaves them — a covered entry does not keep one in view", async () => {
 			const sunita = await signUp();
 			// Shared one account first, then all of the holder's: the first entry is now covered.
-			await anil.access.grant({ target: { accountId: zerodha }, email: sunita.email, level: "view" });
-			const wide = await anil.access.grant({ target: { personId: holderId }, email: sunita.email, level: "edit" });
-			expect(await levels(sunita)).toEqual({ [zerodha]: "edit", [groww]: "edit" });
+			await anil.access.grant({
+				target: { accountId: zerodha },
+				email: sunita.email,
+				level: "view",
+			});
+			const wide = await anil.access.grant({
+				target: { personId: holderId },
+				email: sunita.email,
+				level: "edit",
+			});
+			expect(await levels(sunita)).toEqual({
+				[zerodha]: "edit",
+				[groww]: "edit",
+			});
 
 			await sunita.access.revoke({ grantId: wide.grantId });
 			expect(await levels(sunita)).toEqual({});
@@ -801,8 +886,16 @@ describe("Account access", () => {
 
 		it("…but more on one account than on the rest is kept until that is given up too", async () => {
 			const sunita = await signUp();
-			const wide = await anil.access.grant({ target: { personId: holderId }, email: sunita.email, level: "view" });
-			await anil.access.grant({ target: { accountId: zerodha }, email: sunita.email, level: "edit" });
+			const wide = await anil.access.grant({
+				target: { personId: holderId },
+				email: sunita.email,
+				level: "view",
+			});
+			await anil.access.grant({
+				target: { accountId: zerodha },
+				email: sunita.email,
+				level: "edit",
+			});
 
 			await sunita.access.revoke({ grantId: wide.grantId });
 			expect(await levels(sunita)).toEqual({ [zerodha]: "edit" });
@@ -815,34 +908,66 @@ describe("Account access", () => {
 			const viewer = await signUp();
 			const wide = await signUp();
 			const coOwner = await signUp();
-			await anil.access.grant({ target: { accountId: zerodha }, email: editor.email, level: "edit" });
-			await anil.access.grant({ target: { accountId: zerodha }, email: viewer.email, level: "view" });
-			await anil.access.grant({ target: { personId: holderId }, email: wide.email, level: "edit" });
-			await anil.access.grant({ target: { accountId: zerodha }, email: coOwner.email, level: "owner" });
+			await anil.access.grant({
+				target: { accountId: zerodha },
+				email: editor.email,
+				level: "edit",
+			});
+			await anil.access.grant({
+				target: { accountId: zerodha },
+				email: viewer.email,
+				level: "view",
+			});
+			await anil.access.grant({
+				target: { personId: holderId },
+				email: wide.email,
+				level: "edit",
+			});
+			await anil.access.grant({
+				target: { accountId: zerodha },
+				email: coOwner.email,
+				level: "owner",
+			});
 			// An invite nobody has signed in with reaches nobody.
-			await anil.access.grant({ target: { accountId: zerodha }, email: "not.yet@example.com", level: "edit" });
+			await anil.access.grant({
+				target: { accountId: zerodha },
+				email: "not.yet@example.com",
+				level: "edit",
+			});
 
-			expect((await answerersOf(zerodha, editor.id)).sort()).toEqual([anil.id, wide.id, coOwner.id].sort());
+			expect((await answerersOf(zerodha, editor.id)).sort()).toEqual(
+				[anil.id, wide.id, coOwner.id].sort(),
+			);
 			expect((await answerersOf(groww, anil.id)).sort()).toEqual([wide.id]);
-			expect(await answerersOf("01HNOSUCHACCOUNT0000000000", anil.id)).toEqual([]);
+			expect(await answerersOf("01HNOSUCHACCOUNT0000000000", anil.id)).toEqual(
+				[],
+			);
 		});
 	});
 
 	describe("being told, once", () => {
 		it("about accounts newly shared with you", async () => {
 			const ramesh = await signUp();
-			await anil.access.grant({ target: { accountId: zerodha }, email: ramesh.email, level: "edit" });
+			await anil.access.grant({
+				target: { accountId: zerodha },
+				email: ramesh.email,
+				level: "edit",
+			});
 
 			const { arrivals } = await ramesh.access.notices();
-			expect(arrivals.map((a) => [a.sharedBy.userId, a.target.label, a.level])).toEqual([
-				[anil.id, "Anil Zerodha", "edit"],
-			]);
+			expect(
+				arrivals.map((a) => [a.sharedBy.userId, a.target.label, a.level]),
+			).toEqual([[anil.id, "Anil Zerodha", "edit"]]);
 			// Your own additions are not news to you.
 			expect((await anil.access.notices()).arrivals).toEqual([]);
 
-			await ramesh.access.acknowledge({ arrivals: arrivals.map((a) => a.grantId) });
+			await ramesh.access.acknowledge({
+				arrivals: arrivals.map((a) => a.grantId),
+			});
 			expect((await ramesh.access.notices()).arrivals).toEqual([]);
-			expect((await ramesh.portfolio.directory()).accounts[0]?.isNew).toBe(false);
+			expect((await ramesh.portfolio.directory()).accounts[0]?.isNew).toBe(
+				false,
+			);
 		});
 
 		it("about access you no longer have — by name, and then never again", async () => {
@@ -855,7 +980,9 @@ describe("Account access", () => {
 			await anil.access.revoke({ grantId });
 
 			const { lost } = await ramesh.access.notices();
-			expect(lost.map((l) => [l.kind, l.label, l.byName])).toEqual([["account", "Anil Zerodha", expect.any(String)]]);
+			expect(lost.map((l) => [l.kind, l.label, l.byName])).toEqual([
+				["account", "Anil Zerodha", expect.any(String)],
+			]);
 			// One person's notice is not another's to dismiss.
 			await anil.access.acknowledge({ lost: [grantId] });
 			expect((await ramesh.access.notices()).lost).toHaveLength(1);
@@ -866,7 +993,11 @@ describe("Account access", () => {
 
 		it("but not when you can still see it another way, or when you left", async () => {
 			const sunita = await signUp();
-			await anil.access.grant({ target: { personId: holderId }, email: sunita.email, level: "view" });
+			await anil.access.grant({
+				target: { personId: holderId },
+				email: sunita.email,
+				level: "view",
+			});
 			const extra = await anil.access.grant({
 				target: { accountId: zerodha },
 				email: sunita.email,
@@ -875,9 +1006,9 @@ describe("Account access", () => {
 			await anil.access.revoke({ grantId: extra.grantId });
 			expect((await sunita.access.notices()).lost).toEqual([]);
 
-			const [onHolder] = (await anil.access.list({ personId: holderId })).holderWide.filter(
-				(e) => e.userId === sunita.id,
-			);
+			const [onHolder] = (
+				await anil.access.list({ personId: holderId })
+			).holderWide.filter((e) => e.userId === sunita.id);
 			if (!onHolder) throw new Error("expected Sunita on the holder");
 			await sunita.access.revoke({ grantId: onHolder.grantId });
 			expect((await sunita.access.notices()).lost).toEqual([]);
@@ -888,18 +1019,33 @@ describe("Account access", () => {
 		it("shows access changes to owners, and to others only what happened to them", async () => {
 			const ramesh = await signUp();
 			const priya = await signUp();
-			await anil.access.grant({ target: { accountId: zerodha }, email: ramesh.email, level: "view" });
-			await anil.access.grant({ target: { accountId: zerodha }, email: ramesh.email, level: "edit" });
+			await anil.access.grant({
+				target: { accountId: zerodha },
+				email: ramesh.email,
+				level: "view",
+			});
+			await anil.access.grant({
+				target: { accountId: zerodha },
+				email: ramesh.email,
+				level: "edit",
+			});
 			const hers = await anil.access.grant({
 				target: { accountId: zerodha },
 				email: priya.email,
 				level: "view",
 			});
 			await anil.access.revoke({ grantId: hers.grantId });
-			await anil.access.grant({ target: { accountId: zerodha }, email: "vikram@example.com", level: "view" });
+			await anil.access.grant({
+				target: { accountId: zerodha },
+				email: "vikram@example.com",
+				level: "view",
+			});
 
 			const kinds = async (who: Person) =>
-				(await who.activity.list({})).items.map((i) => [i.kind, i.subject?.name ?? i.target?.label]);
+				(await who.activity.list({})).items.map((i) => [
+					i.kind,
+					i.subject?.name ?? i.target?.label,
+				]);
 
 			const owners = await kinds(anil);
 			expect(owners).toEqual(
@@ -919,17 +1065,30 @@ describe("Account access", () => {
 			expect(his.items.map((i) => i.kind).sort()).toEqual(
 				["access_given", "account_added", "level_changed"].sort(),
 			);
-			expect(his.items.every((i) => i.subject === null || i.subject.isMe)).toBe(true);
+			expect(his.items.every((i) => i.subject === null || i.subject.isMe)).toBe(
+				true,
+			);
 
 			// An invite reads as open only while nobody has used or stopped it.
-			const invite = (await anil.activity.list({})).items.find((i) => i.kind === "invited");
-			expect(invite).toMatchObject({ inviteOpen: true, actor: { key: anil.id, isMe: true } });
+			const invite = (await anil.activity.list({})).items.find(
+				(i) => i.kind === "invited",
+			);
+			expect(invite).toMatchObject({
+				inviteOpen: true,
+				actor: { key: anil.id, isMe: true },
+			});
 
 			const change = his.items.find((i) => i.kind === "level_changed");
-			expect(change).toMatchObject({ fromLevel: "view", level: "edit", actor: { isMe: false } });
+			expect(change).toMatchObject({
+				fromLevel: "view",
+				level: "edit",
+				actor: { isMe: false },
+			});
 
 			// An account you cannot see has no activity to ask for.
-			await expect(priya.activity.list({ accountId: zerodha })).rejects.toMatchObject({
+			await expect(
+				priya.activity.list({ accountId: zerodha }),
+			).rejects.toMatchObject({
 				code: "NOT_FOUND",
 			});
 		});

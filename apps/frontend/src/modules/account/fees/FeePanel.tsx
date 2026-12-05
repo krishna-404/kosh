@@ -20,7 +20,7 @@ import { SetFeeDialog } from "./components/SetFeeDialog";
 import { StopFeeDialog } from "./components/StopFeeDialog";
 import { splitEarlier, todayInIndia } from "./fees.utils";
 
-export interface FeePanelProps {
+interface FeePanelProps {
 	accountId: string;
 }
 

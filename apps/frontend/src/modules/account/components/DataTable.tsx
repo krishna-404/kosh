@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
  * In the page for screen readers, out of sight for everyone else. The sizes
  * are strings on purpose: in `sx`, a bare 1 means 100%.
  */
-export const visuallyHidden = {
+const visuallyHidden = {
 	position: "absolute",
 	width: "1px",
 	height: "1px",

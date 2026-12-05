@@ -1,6 +1,6 @@
 const LAST_LOGIN_KEY = "last_login_info";
 
-export interface LastLoginInfo {
+interface LastLoginInfo {
 	name: string;
 	email: string;
 	image?: string | null;

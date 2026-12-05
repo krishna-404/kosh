@@ -2,7 +2,10 @@ import { novu } from "@backend/configs/novu.config";
 import { db } from "@backend/db/db";
 import { describeClientDevice } from "@backend/utils/client-info.utils";
 import { upsertSubscriber } from "@backend/utils/notifications.utils";
-import type { AppPlatform, DeviceReportInput } from "@connected-repo/zod-schemas/device/device.zod";
+import type {
+	AppPlatform,
+	DeviceReportInput,
+} from "@connected-repo/zod-schemas/device/device.zod";
 import { UAParser } from "ua-parser-js";
 import { ulid } from "ulid";
 import { syncNovuFcmCredentials } from "./push.devices.service";

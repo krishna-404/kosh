@@ -1,5 +1,8 @@
 import { db } from "@backend/db/db";
-import { addMoney, toMoney } from "@backend/modules/imports/lib/decimal.imports";
+import {
+	addMoney,
+	toMoney,
+} from "@backend/modules/imports/lib/decimal.imports";
 import {
 	requireAccess,
 	requireAccountLevel,
@@ -25,13 +28,16 @@ const parseCursor = (cursor: string | undefined) => {
 
 const EXTERNAL = ["external_deposit", "external_withdrawal"] as const;
 
-export async function listCashFlows(input: PageInput & { show: "external" | "all" }) {
+export async function listCashFlows(
+	input: PageInput & { show: "external" | "all" },
+) {
 	requireAccountLevel(input.accountId, "view");
 	const ctx = requireAccess();
 	const cursor = parseCursor(input.before);
 
 	let query = db.cashFlows.where({ accountId: input.accountId, isLive: true });
-	if (input.show === "external") query = query.where({ classification: { in: [...EXTERNAL] } });
+	if (input.show === "external")
+		query = query.where({ classification: { in: [...EXTERNAL] } });
 	if (cursor)
 		query = query.where({
 			OR: [
@@ -42,13 +48,25 @@ export async function listCashFlows(input: PageInput & { show: "external" | "all
 	const flows = await query
 		.order({ flowDate: "DESC", id: "DESC" })
 		.limit(input.limit + 1)
-		.select("id", "flowDate", "amount", "classification", "sourceLedgerLineId", "classifiedEventId", "origin");
+		.select(
+			"id",
+			"flowDate",
+			"amount",
+			"classification",
+			"sourceLedgerLineId",
+			"classifiedEventId",
+			"origin",
+		);
 	const page = flows.slice(0, input.limit);
 
-	const lineIds = page.map((f) => f.sourceLedgerLineId).filter((id): id is string => id !== null);
+	const lineIds = page
+		.map((f) => f.sourceLedgerLineId)
+		.filter((id): id is string => id !== null);
 	const lines =
 		lineIds.length > 0
-			? await db.rawLedgerLines.where({ id: { in: lineIds } }).select("id", "narration")
+			? await db.rawLedgerLines
+					.where({ id: { in: lineIds } })
+					.select("id", "narration")
 			: [];
 	const narration = new Map(lines.map((l) => [l.id, l.narration]));
 	const events =
@@ -77,19 +95,24 @@ export async function listCashFlows(input: PageInput & { show: "external" | "all
 	);
 	const others =
 		otherIds.length > 0
-			? await db.brokerAccounts.where({ id: { in: otherIds } }).select("id", "label")
+			? await db.brokerAccounts
+					.where({ id: { in: otherIds } })
+					.select("id", "label")
 			: [];
 	const otherLabel = new Map(others.map((a) => [a.id, a.label]));
 
 	const rows: CashFlowRow[] = page.map((f) => {
 		const link = links.find((l) => l.outFlowId === f.id || l.inFlowId === f.id);
-		const otherId = link && (link.outFlowId === f.id ? link.inAccountId : link.outAccountId);
+		const otherId =
+			link && (link.outFlowId === f.id ? link.inAccountId : link.outAccountId);
 		return {
 			id: f.id,
 			date: f.flowDate,
 			amount: toMoney(f.amount),
 			classification: f.classification,
-			narration: f.sourceLedgerLineId ? (narration.get(f.sourceLedgerLineId) ?? null) : null,
+			narration: f.sourceLedgerLineId
+				? (narration.get(f.sourceLedgerLineId) ?? null)
+				: null,
 			source:
 				f.origin === "opening_balance"
 					? "opening_balance"
@@ -101,7 +124,10 @@ export async function listCashFlows(input: PageInput & { show: "external" | "all
 						linkId: link.id,
 						otherAccount:
 							otherId && ctx.accountLevels.has(otherId)
-								? { id: otherId, label: otherLabel.get(otherId) ?? "Another account" }
+								? {
+										id: otherId,
+										label: otherLabel.get(otherId) ?? "Another account",
+									}
 								: null,
 					}
 				: null,
@@ -110,12 +136,17 @@ export async function listCashFlows(input: PageInput & { show: "external" | "all
 
 	// Money put in and taken out over the account's whole life.
 	const external = await db.cashFlows
-		.where({ accountId: input.accountId, isLive: true, classification: { in: [...EXTERNAL] } })
+		.where({
+			accountId: input.accountId,
+			isLive: true,
+			classification: { in: [...EXTERNAL] },
+		})
 		.select("amount", "classification");
 	let moneyIn = "0.00";
 	let moneyOut = "0.00";
 	for (const f of external) {
-		if (f.classification === "external_deposit") moneyIn = addMoney(moneyIn, f.amount);
+		if (f.classification === "external_deposit")
+			moneyIn = addMoney(moneyIn, f.amount);
 		else moneyOut = addMoney(moneyOut, f.amount);
 	}
 
@@ -123,7 +154,9 @@ export async function listCashFlows(input: PageInput & { show: "external" | "all
 	return {
 		rows,
 		nextBefore:
-			flows.length > input.limit && last ? cursorOf({ date: last.flowDate, id: last.id }) : null,
+			flows.length > input.limit && last
+				? cursorOf({ date: last.flowDate, id: last.id })
+				: null,
 		totals: { in: moneyIn, out: moneyOut },
 	};
 }
@@ -143,7 +176,15 @@ export async function listTrades(input: PageInput) {
 	const trades = await query
 		.order({ tradeDate: "DESC", id: "DESC" })
 		.limit(input.limit + 1)
-		.select("id", "tradeDate", "instrumentId", "side", "quantity", "price", "grossValue");
+		.select(
+			"id",
+			"tradeDate",
+			"instrumentId",
+			"side",
+			"quantity",
+			"price",
+			"grossValue",
+		);
 	const page = trades.slice(0, input.limit);
 	const instruments =
 		page.length > 0
@@ -166,7 +207,11 @@ export async function listTrades(input: PageInput) {
 			value: toMoney(t.grossValue),
 		})),
 		nextBefore:
-			trades.length > input.limit && last ? cursorOf({ date: last.tradeDate, id: last.id }) : null,
-		total: await db.trades.where({ accountId: input.accountId, isLive: true }).count(),
+			trades.length > input.limit && last
+				? cursorOf({ date: last.tradeDate, id: last.id })
+				: null,
+		total: await db.trades
+			.where({ accountId: input.accountId, isLive: true })
+			.count(),
 	};
 }

@@ -25,7 +25,10 @@ export class BrokerAccountTable extends BaseTable {
 			label: t.string(),
 			createdByUserId: t
 				.uuid()
-				.foreignKey("users", "id", { onUpdate: "RESTRICT", onDelete: "SET NULL" })
+				.foreignKey("users", "id", {
+					onUpdate: "RESTRICT",
+					onDelete: "SET NULL",
+				})
 				.nullable(),
 			baseCurrency: t.string(3).default("INR"),
 			// 'file_drop' | 'api' — 'api' reserved for a later phase.

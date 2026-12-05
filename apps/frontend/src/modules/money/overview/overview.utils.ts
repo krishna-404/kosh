@@ -28,7 +28,7 @@ export const staleSx = (stale: boolean) => ({ opacity: stale ? 0.55 : 1, transit
 
 // ─── Greeting ───────────────────────────────────────────────────────────
 
-export type DayPart = keyof typeof OVERVIEW.greeting;
+type DayPart = keyof typeof OVERVIEW.greeting;
 
 /** Morning from 5, afternoon from noon, evening from 5pm (and through the night). */
 export const dayPart = (hour: number): DayPart => {
@@ -86,7 +86,7 @@ export interface MovedRow {
 	size: number;
 }
 
-export interface MovedChart {
+interface MovedChart {
 	rows: MovedRow[];
 	/** Where zero sits, as a share of the chart's height — above the floor only if the running total dips below zero. */
 	zero: number;
@@ -148,7 +148,7 @@ export const movedChart = (moved: Returns["moved"]): MovedChart => {
 type Benchmark = Returns["benchmarks"][number];
 
 /** Where the money stands against one benchmark — or why that cannot be said. */
-export type Standing =
+type Standing =
 	| { slug: string; name: string; state: "ahead" | "behind" | "level"; amount: number }
 	| { slug: string; name: string; state: "none"; why: "startsLater"; from: string }
 	| { slug: string; name: string; state: "none"; why: "loading" | "unknown" };
@@ -174,7 +174,7 @@ export const standingOf = (benchmark: Benchmark, pricesLoading: boolean): Standi
 };
 
 /** A run of words; `strong` runs are the figures, set in bold. */
-export interface Segment {
+interface Segment {
 	text: string;
 	strong?: true;
 }

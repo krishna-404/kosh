@@ -8,11 +8,20 @@ export class FeePaymentTable extends BaseTable {
 	columns = this.setColumns(
 		(t) => ({
 			id: t.ulidWithDefault().primaryKey(),
-			accountId: t.ulid().foreignKey("broker_accounts", "id", { onUpdate: "RESTRICT", onDelete: "RESTRICT" }),
+			accountId: t.ulid().foreignKey("broker_accounts", "id", {
+				onUpdate: "RESTRICT",
+				onDelete: "RESTRICT",
+			}),
 			paidOn: t.date(),
 			amount: t.decimal(20, 2),
 			note: t.string(200).nullable(),
-			createdByUserId: t.uuid().foreignKey("users", "id", { onUpdate: "RESTRICT", onDelete: "SET NULL" }).nullable(),
+			createdByUserId: t
+				.uuid()
+				.foreignKey("users", "id", {
+					onUpdate: "RESTRICT",
+					onDelete: "SET NULL",
+				})
+				.nullable(),
 			isLive: t.boolean().default(true),
 
 			...t.timestampsAsNumbers(),

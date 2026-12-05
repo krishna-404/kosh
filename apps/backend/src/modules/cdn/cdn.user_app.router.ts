@@ -16,7 +16,7 @@ const generateUrlOutput = z.object({
 /**
  * Generates a presigned URL for uploading a file to S3.
  */
-export const generatePresignedUrl = rpcPortfolioProcedure
+const generatePresignedUrl = rpcPortfolioProcedure
 	.route({ method: "GET", tags: ["CDN"] })
 	.input(generateUrlInput)
 	.output(generateUrlOutput)
@@ -34,7 +34,7 @@ export const generatePresignedUrl = rpcPortfolioProcedure
 /**
  * Generates multiple presigned URLs for batch uploads.
  */
-export const generateBatchPresignedUrls = rpcPortfolioProcedure
+const generateBatchPresignedUrls = rpcPortfolioProcedure
 	.route({ method: "POST", tags: ["CDN"] })
 	.input(z.array(generateUrlInput).max(100))
 	.output(z.array(generateUrlOutput))
@@ -54,7 +54,7 @@ export const generateBatchPresignedUrls = rpcPortfolioProcedure
 /**
  * Checks if a file exists in S3.
  */
-export const checkFileExistsInCdn = rpcPortfolioProcedure
+const checkFileExistsInCdn = rpcPortfolioProcedure
 	.route({ method: "GET", tags: ["CDN"] })
 	.input(cdnFileLocatorInput)
 	.output(

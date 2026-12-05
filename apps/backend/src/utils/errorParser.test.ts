@@ -40,16 +40,25 @@ describe("the error boundary", () => {
 	});
 
 	it("says nothing about what went wrong inside when it was not expected", () => {
-		const sent = handleBoundaryError(new Error("relation \"secrets\" exploded"), "money.returns");
+		const sent = handleBoundaryError(
+			new Error('relation "secrets" exploded'),
+			"money.returns",
+		);
 		expect(sent.status).toBe(500);
 		expect(sent.message).toBe("An unexpected error occurred");
 		expect(sent.data).toEqual({ domainCode: "INTERNAL_SERVER_ERROR" });
 	});
 
 	it("keeps a missing column a server fault, not a missing resource", () => {
-		const schema = handleBoundaryError(new Error('column "old_name" does not exist'), "money.returns");
+		const schema = handleBoundaryError(
+			new Error('column "old_name" does not exist'),
+			"money.returns",
+		);
 		expect(schema.status).toBe(500);
-		const missing = handleBoundaryError(new Error("Record not found"), "money.returns");
+		const missing = handleBoundaryError(
+			new Error("Record not found"),
+			"money.returns",
+		);
 		expect(missing.status).toBe(404);
 	});
 });

@@ -26,7 +26,7 @@ export interface FeeTerms {
 	endsOn: string | null;
 }
 
-export interface FeeCharge {
+interface FeeCharge {
 	date: string;
 	amount: number;
 	accrued: boolean;
@@ -45,7 +45,8 @@ export interface FeeInput {
 	flows: readonly { date: string; amount: number }[];
 }
 
-const isQuarterEnd = (date: string): boolean => ["03-31", "06-30", "09-30", "12-31"].includes(date.slice(5));
+const isQuarterEnd = (date: string): boolean =>
+	["03-31", "06-30", "09-30", "12-31"].includes(date.slice(5));
 const isYearEnd = (date: string): boolean => date.slice(5) === "03-31";
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 
@@ -53,14 +54,22 @@ export function feeCharges(input: FeeInput): FeeCharge[] {
 	const charges: FeeCharge[] = [];
 	for (const terms of input.terms) {
 		const from = terms.startsOn > input.start ? terms.startsOn : input.start;
-		const until = terms.endsOn !== null && terms.endsOn < input.today ? terms.endsOn : input.today;
+		const until =
+			terms.endsOn !== null && terms.endsOn < input.today
+				? terms.endsOn
+				: input.today;
 		if (from > until) continue;
 		// Still running on its last day: what has built up is not billed yet.
 		const open = terms.endsOn === null || terms.endsOn > input.today;
 
 		if (terms.kind === "invoiced") {
 			for (const p of input.payments)
-				if (p.date >= terms.startsOn && p.date <= until) charges.push({ date: p.date, amount: round2(p.amount), accrued: false });
+				if (p.date >= terms.startsOn && p.date <= until)
+					charges.push({
+						date: p.date,
+						amount: round2(p.amount),
+						accrued: false,
+					});
 			continue;
 		}
 
@@ -73,7 +82,12 @@ export function feeCharges(input: FeeInput): FeeCharge[] {
 						: (terms.amountPerYear ?? 0) / 365;
 				const billed = isQuarterEnd(day);
 				if (billed || day === until) {
-					if (round2(built) > 0) charges.push({ date: day, amount: round2(built), accrued: !billed && open });
+					if (round2(built) > 0)
+						charges.push({
+							date: day,
+							amount: round2(built),
+							accrued: !billed && open,
+						});
 					built = 0;
 				}
 			}
@@ -91,11 +105,16 @@ export function feeCharges(input: FeeInput): FeeCharge[] {
 			if (!billed && day !== until) continue;
 			const opening = input.valueOn(addDays(segmentStart, -1));
 			const closing = input.valueOn(day);
-			const net = input.flows.reduce((total, f) => (f.date >= segmentStart && f.date <= day ? total + f.amount : total), 0);
+			const net = input.flows.reduce(
+				(total, f) =>
+					f.date >= segmentStart && f.date <= day ? total + f.amount : total,
+				0,
+			);
 			const profit = closing - opening - net;
 			const hurdle = (terms.hurdleRate ?? 0) * (sum / days) * (days / 365);
 			const fee = round2((terms.rate ?? 0) * Math.max(0, profit - hurdle));
-			if (fee > 0) charges.push({ date: day, amount: fee, accrued: !billed && open });
+			if (fee > 0)
+				charges.push({ date: day, amount: fee, accrued: !billed && open });
 			segmentStart = addDays(day, 1);
 			sum = 0;
 			days = 0;

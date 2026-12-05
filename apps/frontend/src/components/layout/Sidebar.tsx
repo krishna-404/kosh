@@ -12,7 +12,7 @@ import { Link } from "react-router";
 import { NavLinkItem } from "./NavLinkItem";
 import { UserMenu } from "./UserMenu";
 
-export const SIDEBAR_WIDTH = 252;
+const SIDEBAR_WIDTH = 252;
 
 /** Desktop navigation: brand, the two groups of destinations, and you. */
 export const Sidebar = () => {

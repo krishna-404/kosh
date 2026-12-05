@@ -46,8 +46,17 @@ const apply = rpcPortfolioProcedure
 		const applied = await applyStatement(input);
 		// The uploader has just been shown the questions; the others who can answer are told.
 		const by = { id: user.id, name: user.name };
-		notifyQuestions({ accountId: input.accountId, count: applied.questions, by });
-		notifyStatementAdded({ accountId: input.accountId, fileName: input.fileName, questions: applied.questions, by });
+		notifyQuestions({
+			accountId: input.accountId,
+			count: applied.questions,
+			by,
+		});
+		notifyStatementAdded({
+			accountId: input.accountId,
+			fileName: input.fileName,
+			questions: applied.questions,
+			by,
+		});
 		return applied;
 	});
 

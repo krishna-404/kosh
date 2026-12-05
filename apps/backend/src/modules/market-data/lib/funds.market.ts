@@ -4,9 +4,10 @@
  * statement. A scheme's NAV history comes from mfapi.in, which republishes
  * AMFI's history per scheme.
  */
-export const AMFI_NAV_ALL_URL = "https://portal.amfiindia.com/spages/NAVAll.txt";
+export const AMFI_NAV_ALL_URL =
+	"https://portal.amfiindia.com/spages/NAVAll.txt";
 
-export interface AmfiScheme {
+interface AmfiScheme {
 	code: string;
 	name: string;
 }
@@ -21,7 +22,10 @@ export function parseAmfiNavAll(text: string): Map<string, AmfiScheme> {
 	for (const line of text.split(/\r?\n/)) {
 		const parts = line.split(";");
 		if (parts.length < 6 || !/^\d+$/.test((parts[0] ?? "").trim())) continue;
-		const scheme = { code: (parts[0] as string).trim(), name: (parts[3] ?? "").trim() };
+		const scheme = {
+			code: (parts[0] as string).trim(),
+			name: (parts[3] ?? "").trim(),
+		};
 		for (const isin of [parts[1], parts[2]]) {
 			const clean = (isin ?? "").trim();
 			if (/^[A-Z]{2}[A-Z0-9]{9}\d$/.test(clean)) byIsin.set(clean, scheme);
@@ -31,10 +35,14 @@ export function parseAmfiNavAll(text: string): Map<string, AmfiScheme> {
 }
 
 /** A scheme's NAV history; `from` (YYYY-MM-DD) asks only for days since then. */
-export const mfapiUrl = (schemeCode: string, from?: string, to?: string): string =>
+export const mfapiUrl = (
+	schemeCode: string,
+	from?: string,
+	to?: string,
+): string =>
 	`https://api.mfapi.in/mf/${schemeCode}${from ? `?startDate=${from}&endDate=${to ?? from}` : ""}`;
 
-export interface NavPoint {
+interface NavPoint {
 	/** YYYY-MM-DD */
 	date: string;
 	nav: string;

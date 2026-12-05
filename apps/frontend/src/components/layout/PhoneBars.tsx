@@ -9,7 +9,7 @@ import { useState } from "react";
 import { NavLink } from "react-router";
 import { UserMenu } from "./UserMenu";
 
-export const TOP_BAR_HEIGHT = 60;
+const TOP_BAR_HEIGHT = 60;
 export const BOTTOM_NAV_HEIGHT = 70;
 
 interface TopBarProps {

@@ -30,19 +30,36 @@ async function signUp(): Promise<Person> {
 	return as(session);
 }
 
-type Sent = { userId: string; kind: string; title: string; body: string; path: string; inApp: boolean; push: boolean; email: boolean };
+type Sent = {
+	userId: string;
+	kind: string;
+	title: string;
+	body: string;
+	path: string;
+	inApp: boolean;
+	push: boolean;
+	email: boolean;
+};
 
 const isSent = (value: unknown): value is Sent =>
-	typeof value === "object" && value !== null && "userId" in value && "kind" in value;
+	typeof value === "object" &&
+	value !== null &&
+	"userId" in value &&
+	"kind" in value;
 
 /** What the bus was given, read as messages. */
 const sent = (): Sent[] =>
 	vi
 		.mocked(tbus.publish)
-		.mock.calls.map(([event]) => (typeof event === "object" && event !== null && "data" in event ? event.data : null))
+		.mock.calls.map(([event]) =>
+			typeof event === "object" && event !== null && "data" in event
+				? event.data
+				: null,
+		)
 		.filter(isSent);
 
-const sentTo = (userId: string, kind: string) => sent().filter((m) => m.userId === userId && m.kind === kind);
+const sentTo = (userId: string, kind: string) =>
+	sent().filter((m) => m.userId === userId && m.kind === kind);
 
 const TRADEBOOK = [
 	"symbol,isin,trade_date,exchange,segment,series,trade_type,auction,quantity,price,trade_id,order_id,order_execution_time",
@@ -56,17 +73,33 @@ describe("notifications", () => {
 
 	beforeEach(async () => {
 		if (!defaultContext) throw new Error("defaultContext not initialized");
-		await db.users.where({ id: defaultContext.user.id }).update({ emailVerified: true });
+		await db.users
+			.where({ id: defaultContext.user.id })
+			.update({ emailVerified: true });
 		anil = as(defaultContext);
-		const holderId = (await anil.portfolio.createPerson({ displayName: "Anil" })).id;
-		zerodha = (await anil.portfolio.createAccount({ personId: holderId, broker: "zerodha", label: "Anil Zerodha" })).id;
+		const holderId = (
+			await anil.portfolio.createPerson({ displayName: "Anil" })
+		).id;
+		zerodha = (
+			await anil.portfolio.createAccount({
+				personId: holderId,
+				broker: "zerodha",
+				label: "Anil Zerodha",
+			})
+		).id;
 		vi.mocked(tbus.publish).mockClear();
 	});
 
 	it("tells someone who uses Kosh about a share, by email while they have no device to push to", async () => {
 		const priya = await signUp();
-		await anil.access.grant({ target: { accountId: zerodha }, email: priya.email, level: "view" });
-		await vi.waitFor(() => expect(sentTo(priya.id, "access_shared")).toHaveLength(1));
+		await anil.access.grant({
+			target: { accountId: zerodha },
+			email: priya.email,
+			level: "view",
+		});
+		await vi.waitFor(() =>
+			expect(sentTo(priya.id, "access_shared")).toHaveLength(1),
+		);
 		expect(sentTo(priya.id, "access_shared")[0]).toMatchObject({
 			title: expect.stringContaining("shared Anil Zerodha with you"),
 			path: "/shared",
@@ -78,23 +111,49 @@ describe("notifications", () => {
 
 	it("tells a change of level and a removal as access changes, never a second share", async () => {
 		const priya = await signUp();
-		const first = await anil.access.grant({ target: { accountId: zerodha }, email: priya.email, level: "view" });
-		await anil.access.grant({ target: { accountId: zerodha }, email: priya.email, level: "edit" });
-		await vi.waitFor(() => expect(sentTo(priya.id, "access_changed")).toHaveLength(1));
-		expect(sentTo(priya.id, "access_changed")[0]?.title).toContain("changed your access");
+		const first = await anil.access.grant({
+			target: { accountId: zerodha },
+			email: priya.email,
+			level: "view",
+		});
+		await anil.access.grant({
+			target: { accountId: zerodha },
+			email: priya.email,
+			level: "edit",
+		});
+		await vi.waitFor(() =>
+			expect(sentTo(priya.id, "access_changed")).toHaveLength(1),
+		);
+		expect(sentTo(priya.id, "access_changed")[0]?.title).toContain(
+			"changed your access",
+		);
 		expect(sentTo(priya.id, "access_shared")).toHaveLength(1);
 
-		const live = await db.accessGrants.where({ userId: priya.id, revokedAt: null }).select("id").take();
+		const live = await db.accessGrants
+			.where({ userId: priya.id, revokedAt: null })
+			.select("id")
+			.take();
 		expect(live.id).not.toBe(first.grantId);
 		await anil.access.revoke({ grantId: live.id });
-		await vi.waitFor(() => expect(sentTo(priya.id, "access_changed")).toHaveLength(2));
-		expect(sentTo(priya.id, "access_changed")[1]?.title).toContain("removed your access");
+		await vi.waitFor(() =>
+			expect(sentTo(priya.id, "access_changed")).toHaveLength(2),
+		);
+		expect(sentTo(priya.id, "access_changed")[1]?.title).toContain(
+			"removed your access",
+		);
 	});
 
 	it("does not tell someone who leaves", async () => {
 		const priya = await signUp();
-		await anil.access.grant({ target: { accountId: zerodha }, email: priya.email, level: "view" });
-		const grant = await db.accessGrants.where({ userId: priya.id, revokedAt: null }).select("id").take();
+		await anil.access.grant({
+			target: { accountId: zerodha },
+			email: priya.email,
+			level: "view",
+		});
+		const grant = await db.accessGrants
+			.where({ userId: priya.id, revokedAt: null })
+			.select("id")
+			.take();
 		await priya.access.revoke({ grantId: grant.id });
 		await new Promise((resolve) => setTimeout(resolve, 200));
 		expect(sentTo(priya.id, "access_changed")).toHaveLength(0);
@@ -103,8 +162,16 @@ describe("notifications", () => {
 	it("tells editors about questions and viewers about the statement, never the uploader", async () => {
 		const ramesh = await signUp();
 		const priya = await signUp();
-		await anil.access.grant({ target: { accountId: zerodha }, email: ramesh.email, level: "edit" });
-		await anil.access.grant({ target: { accountId: zerodha }, email: priya.email, level: "view" });
+		await anil.access.grant({
+			target: { accountId: zerodha },
+			email: ramesh.email,
+			level: "edit",
+		});
+		await anil.access.grant({
+			target: { accountId: zerodha },
+			email: priya.email,
+			level: "view",
+		});
 		vi.mocked(tbus.publish).mockClear();
 
 		await anil.imports.apply({
@@ -120,12 +187,20 @@ describe("notifications", () => {
 		expect(sentTo(ramesh.id, "statement_added")).toHaveLength(0);
 		expect(sent().filter((m) => m.userId === anil.id)).toHaveLength(0);
 		// Quiet by default: a statement is in the app only.
-		expect(sentTo(priya.id, "statement_added")[0]).toMatchObject({ inApp: true, push: false, email: false });
+		expect(sentTo(priya.id, "statement_added")[0]).toMatchObject({
+			inApp: true,
+			push: false,
+			email: false,
+		});
 	});
 
 	it("tells viewers when an upload is undone", async () => {
 		const priya = await signUp();
-		await anil.access.grant({ target: { accountId: zerodha }, email: priya.email, level: "view" });
+		await anil.access.grant({
+			target: { accountId: zerodha },
+			email: priya.email,
+			level: "view",
+		});
 		const applied = await anil.imports.apply({
 			accountId: zerodha,
 			fileName: "tradebook.csv",
@@ -133,21 +208,38 @@ describe("notifications", () => {
 		});
 		vi.mocked(tbus.publish).mockClear();
 		await anil.imports.undo({ batchId: applied.batchId });
-		await vi.waitFor(() => expect(sentTo(priya.id, "upload_undone")).toHaveLength(1));
-		expect(sentTo(priya.id, "upload_undone")[0]?.body).toContain("tradebook.csv");
+		await vi.waitFor(() =>
+			expect(sentTo(priya.id, "upload_undone")).toHaveLength(1),
+		);
+		expect(sentTo(priya.id, "upload_undone")[0]?.body).toContain(
+			"tradebook.csv",
+		);
 	});
 
 	it("follows the person's choices, and sends nothing when every channel is off", async () => {
 		const priya = await signUp();
-		await priya.notifications.setPreferences({ statement_added: { inApp: false }, upload_undone: { email: true } });
+		await priya.notifications.setPreferences({
+			statement_added: { inApp: false },
+			upload_undone: { email: true },
+		});
 		expect(await priya.notifications.preferences()).toEqual({
 			statement_added: { inApp: false },
 			upload_undone: { email: true },
 		});
-		await notify([priya.id], "statement_added", { title: "t", body: "b", path: "/" });
-		await notify([priya.id, priya.id, null], "upload_undone", { title: "t", body: "b", path: "/" });
+		await notify([priya.id], "statement_added", {
+			title: "t",
+			body: "b",
+			path: "/",
+		});
+		await notify([priya.id, priya.id, null], "upload_undone", {
+			title: "t",
+			body: "b",
+			path: "/",
+		});
 		expect(sentTo(priya.id, "statement_added")).toHaveLength(0);
-		expect(sentTo(priya.id, "upload_undone")).toEqual([expect.objectContaining({ inApp: true, email: true, push: false })]);
+		expect(sentTo(priya.id, "upload_undone")).toEqual([
+			expect.objectContaining({ inApp: true, email: true, push: false }),
+		]);
 	});
 
 	it("pushes only to a person with a live push address", async () => {
@@ -161,12 +253,18 @@ describe("notifications", () => {
 			firstSeenAt: now,
 			lastSeenAt: now,
 		});
-		await notify([priya.id], "questions_waiting", { title: "t", body: "b", path: "/" });
+		await notify([priya.id], "questions_waiting", {
+			title: "t",
+			body: "b",
+			path: "/",
+		});
 		expect(sentTo(priya.id, "questions_waiting")[0]?.push).toBe(true);
 	});
 
 	it("refuses choices for kinds or channels that do not exist", async () => {
-		const choices: Record<string, { push: boolean }> = { nonsense: { push: true } };
+		const choices: Record<string, { push: boolean }> = {
+			nonsense: { push: true },
+		};
 		await expect(anil.notifications.setPreferences(choices)).rejects.toThrow();
 	});
 });

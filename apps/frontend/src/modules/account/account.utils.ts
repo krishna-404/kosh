@@ -105,7 +105,7 @@ export const absAmount = (amount: string): string => amount.replace(/^[-−]/, "
 const flowsBetween = (flows: readonly TrailFlow[], opening: string): TrailFlow[] =>
 	flows.slice(hasValue(opening) ? 1 : 0, Math.max(0, flows.length - 1));
 
-export interface FlowCount {
+interface FlowCount {
 	deposits: number;
 	withdrawals: number;
 	/** The window starts with money already in the account. */
@@ -148,7 +148,7 @@ export const sameMoneyLine = ({ deposits, withdrawals, hasOpening, capped }: Flo
 		: `Same ${what}, on the same dates. ${ACCOUNT.onlyWhere}`;
 };
 
-export interface TrailRow {
+interface TrailRow {
 	key: string;
 	date: string;
 	what: string;
@@ -180,9 +180,9 @@ export const trailRows = (
 
 // ─── Ahead or behind ─────────────────────────────────────────────────────
 
-export type AheadState = "ahead" | "behind" | "level";
+type AheadState = "ahead" | "behind" | "level";
 
-export interface AheadPart {
+interface AheadPart {
 	slug: string;
 	name: string;
 	state: AheadState;

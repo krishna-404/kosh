@@ -40,11 +40,22 @@ export async function adoptIsin(
 			.where({ instrumentId: instrument.id, aliasKind: "old_isin", alias })
 			.exists();
 		if (!have)
-			await db.instrumentAliases.create({ instrumentId: instrument.id, aliasKind: "old_isin", alias, validTo });
+			await db.instrumentAliases.create({
+				instrumentId: instrument.id,
+				aliasKind: "old_isin",
+				alias,
+				validTo,
+			});
 	};
 	if (instrument.isin !== null && serialOf(isin) > serialOf(instrument.isin)) {
 		await remember(instrument.isin, seenOn);
-		await db.instrumentAliases.where({ instrumentId: instrument.id, aliasKind: "old_isin", alias: isin }).delete();
+		await db.instrumentAliases
+			.where({
+				instrumentId: instrument.id,
+				aliasKind: "old_isin",
+				alias: isin,
+			})
+			.delete();
 		await db.instruments.where({ id: instrument.id }).update({ isin });
 		return isin;
 	}
@@ -63,12 +74,16 @@ export async function adoptIsin(
  * Only the price sync, on seeing a new number in the exchange's own file,
  * records it (`adoptIsin`).
  */
-export async function findInstrumentsByIsin(isins: string[]): Promise<Map<string, string>> {
+export async function findInstrumentsByIsin(
+	isins: string[],
+): Promise<Map<string, string>> {
 	const found = new Map<string, string>();
 	let rest = [...new Set(isins)];
 	if (rest.length === 0) return found;
 
-	for (const i of await db.instruments.where({ isin: { in: rest } }).select("id", "isin"))
+	for (const i of await db.instruments
+		.where({ isin: { in: rest } })
+		.select("id", "isin"))
 		found.set(i.isin as string, i.id);
 	rest = rest.filter((isin) => !found.has(isin));
 	if (rest.length === 0) return found;
@@ -79,7 +94,11 @@ export async function findInstrumentsByIsin(isins: string[]): Promise<Map<string
 		found.set(a.alias, a.instrumentId);
 	rest = rest.filter((isin) => !found.has(isin));
 
-	const lines = [...new Set(rest.map(shareLineOf).filter((line): line is string => line !== null))];
+	const lines = [
+		...new Set(
+			rest.map(shareLineOf).filter((line): line is string => line !== null),
+		),
+	];
 	if (lines.length === 0) return found;
 	const sameLine = await db.instruments
 		.where({ OR: lines.map((line) => ({ isin: { startsWith: line } })) })
@@ -89,7 +108,8 @@ export async function findInstrumentsByIsin(isins: string[]): Promise<Map<string
 		if (!line) continue;
 		const matches = sameLine.filter((i) => (i.isin as string).startsWith(line));
 		// Two instruments on one line would be a surprise; guess at neither.
-		if (matches.length === 1) found.set(isin, (matches[0] as { id: string }).id);
+		if (matches.length === 1)
+			found.set(isin, (matches[0] as { id: string }).id);
 	}
 	return found;
 }

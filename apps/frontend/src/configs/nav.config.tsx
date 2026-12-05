@@ -20,7 +20,7 @@ export interface NavItem {
 	tab?: boolean;
 }
 
-export interface NavSection {
+interface NavSection {
 	title: string;
 	items: NavItem[];
 }
@@ -52,7 +52,7 @@ export const navSections: NavSection[] = [
 	},
 ];
 
-export const navItems: NavItem[] = navSections.flatMap((section) => section.items);
+const navItems: NavItem[] = navSections.flatMap((section) => section.items);
 export const tabItems: NavItem[] = navItems.filter((item) => item.tab);
 /** Destinations a phone reaches from the menu rather than a tab. */
 export const menuItems: NavItem[] = navItems.filter((item) => !item.tab);

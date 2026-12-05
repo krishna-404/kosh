@@ -9,7 +9,7 @@ import { unzipSync } from "fflate";
  * Two layouts exist: the old one (to early July 2024) and the UDiFF layout
  * since. Both carry the ISIN, which is how Kosh matches a row to a holding.
  */
-export interface BhavRow {
+interface BhavRow {
 	isin: string;
 	symbol: string;
 	series: string;
@@ -20,7 +20,20 @@ export interface BhavRow {
 
 /** The first trading day published in the UDiFF layout. */
 const UDIFF_FROM = "2024-07-08";
-const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+const MONTHS = [
+	"JAN",
+	"FEB",
+	"MAR",
+	"APR",
+	"MAY",
+	"JUN",
+	"JUL",
+	"AUG",
+	"SEP",
+	"OCT",
+	"NOV",
+	"DEC",
+];
 const ARCHIVE = "https://nsearchives.nseindia.com/content";
 
 /** Where a day's file may be, most likely first. `date` is YYYY-MM-DD. */
@@ -34,7 +47,13 @@ export function bhavcopyUrls(date: string): string[] {
 }
 
 /** When a security is listed under several series on one day, which row to trust. */
-const SERIES_RANK: Record<string, number> = { EQ: 0, BE: 1, BZ: 2, SM: 3, ST: 4 };
+const SERIES_RANK: Record<string, number> = {
+	EQ: 0,
+	BE: 1,
+	BZ: 2,
+	SM: 3,
+	ST: 4,
+};
 const rank = (series: string) => SERIES_RANK[series] ?? 9;
 
 /** A day's zip → one row per ISIN. Throws if it is not a bhavcopy. */
@@ -59,7 +78,9 @@ export function parseBhavcopy(zip: Uint8Array): BhavRow[] {
 		name: at("FININSTRMNM"),
 	};
 	if (col.isin === -1 || col.symbol === -1 || col.close === -1)
-		throw new Error(`Not a bhavcopy: columns are ${header.slice(0, 8).join(", ")}…`);
+		throw new Error(
+			`Not a bhavcopy: columns are ${header.slice(0, 8).join(", ")}…`,
+		);
 
 	const best = new Map<string, BhavRow>();
 	for (const record of csv.records) {
@@ -81,8 +102,34 @@ export function parseBhavcopy(zip: Uint8Array): BhavRow[] {
 
 /** Words the exchange writes in capitals that are not acronyms are set in ordinary case; these stay as they are. */
 const KEEP_UPPER = new Set([
-	"ICICI", "ITC", "SBI", "LIC", "IDFC", "IDBI", "HCL", "ONGC", "GAIL", "SAIL", "UPL", "DLF", "IRCTC", "ETF", "NIFTY",
-	"UTI", "AU", "IIFL", "REC", "PFC", "NHPC", "IOB", "UCO", "AIA", "IT", "II", "III", "IV",
+	"ICICI",
+	"ITC",
+	"SBI",
+	"LIC",
+	"IDFC",
+	"IDBI",
+	"HCL",
+	"ONGC",
+	"GAIL",
+	"SAIL",
+	"UPL",
+	"DLF",
+	"IRCTC",
+	"ETF",
+	"NIFTY",
+	"UTI",
+	"AU",
+	"IIFL",
+	"REC",
+	"PFC",
+	"NHPC",
+	"IOB",
+	"UCO",
+	"AIA",
+	"IT",
+	"II",
+	"III",
+	"IV",
 ]);
 const SMALL = new Set(["of", "and", "the", "for", "in"]);
 
@@ -98,10 +145,17 @@ export function companyName(raw: string): string {
 		.map((word, index) => {
 			const bare = word.replace(/[^A-Za-z]/g, "").toUpperCase();
 			if (bare === "LIMITED" || bare === "LTD") return "Ltd";
-			if (KEEP_UPPER.has(bare) || (bare.length >= 2 && bare.length <= 5 && !/[AEIOUY]/.test(bare))) return word.toUpperCase();
+			if (
+				KEEP_UPPER.has(bare) ||
+				(bare.length >= 2 && bare.length <= 5 && !/[AEIOUY]/.test(bare))
+			)
+				return word.toUpperCase();
 			const lower = word.toLowerCase();
 			if (index > 0 && SMALL.has(lower)) return lower;
-			return lower.replace(/(^|[-&(/.])([a-z])/g, (_match, lead: string, letter: string) => lead + letter.toUpperCase());
+			return lower.replace(
+				/(^|[-&(/.])([a-z])/g,
+				(_match, lead: string, letter: string) => lead + letter.toUpperCase(),
+			);
 		})
 		.join(" ");
 }

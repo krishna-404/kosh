@@ -40,7 +40,10 @@ export class TransferLinkTable extends BaseTable {
 			same: t.boolean(),
 			decidedByUserId: t
 				.uuid()
-				.foreignKey("users", "id", { onUpdate: "RESTRICT", onDelete: "SET NULL" })
+				.foreignKey("users", "id", {
+					onUpdate: "RESTRICT",
+					onDelete: "SET NULL",
+				})
 				.nullable(),
 			isLive: t.boolean().default(true),
 
@@ -54,7 +57,9 @@ export class TransferLinkTable extends BaseTable {
 			const ctx = getRequestContext();
 			if (!ctx) return q;
 			const ids = [...ctx.accountIds];
-			return q.where({ OR: [{ outAccountId: { in: ids } }, { inAccountId: { in: ids } }] });
+			return q.where({
+				OR: [{ outAccountId: { in: ids } }, { inAccountId: { in: ids } }],
+			});
 		},
 	});
 }

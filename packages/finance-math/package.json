@@ -27,5 +27,8 @@
 		"@connected-repo/typescript-config": "*",
 		"typescript": "^5.9.3",
 		"vitest": "^4.0.18"
+	},
+	"dependencies": {
+		"@connected-repo/zod-schemas": "*"
 	}
 }

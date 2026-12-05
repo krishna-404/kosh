@@ -72,7 +72,10 @@ export async function mainRequestDispatcher(
 	// is a statement upload (16 MB of base64 at most). nginx caps the same way
 	// in production; this holds when the process is reached without it.
 	const declaredLength = Number(req.headers["content-length"]);
-	if (Number.isFinite(declaredLength) && declaredLength > MAX_REQUEST_BODY_BYTES) {
+	if (
+		Number.isFinite(declaredLength) &&
+		declaredLength > MAX_REQUEST_BODY_BYTES
+	) {
 		res.statusCode = 413;
 		res.setHeader("Content-Type", "application/json");
 		res.setHeader("Connection", "close");

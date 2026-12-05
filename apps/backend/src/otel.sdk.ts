@@ -1,6 +1,9 @@
 // Initialize OpenTelemetry + Sentry before the HTTP server (or any instrumented module) loads.
 import { env, isDev, isProd } from "@backend/configs/env.config";
-import { normalizeUrl, normalizeUrlPath } from "@backend/utils/sentry_url_template";
+import {
+	normalizeUrl,
+	normalizeUrlPath,
+} from "@backend/utils/sentry_url_template";
 import {
 	CompositePropagator,
 	W3CBaggagePropagator,
@@ -25,7 +28,12 @@ import { nodeProfilingIntegration } from "@sentry/profiling-node";
  * Requests never traced (ported from MyPropInfo): health checks, the Sentry
  * tunnel and the root. They would spend the trace allowance on nothing.
  */
-const UNTRACED_PATHS = [/^\/health\b/, /^\/api\/health\b/, /^\/api\/sentry-tunnel\b/, /^\/?$/];
+const UNTRACED_PATHS = [
+	/^\/health\b/,
+	/^\/api\/health\b/,
+	/^\/api\/sentry-tunnel\b/,
+	/^\/?$/,
+];
 
 const sentryClient = Sentry.init({
 	dsn: env.SENTRY_DSN,
@@ -55,9 +63,13 @@ const sentryClient = Sentry.init({
 	sendDefaultPii: false,
 	profilesSampleRate: env.SENTRY_PROFILES_SAMPLE_RATE ?? 0,
 	tracesSampler: ({ name, attributes, inheritOrSampleWith }) => {
-		const path = String(attributes?.["url.path"] ?? attributes?.["http.target"] ?? name ?? "");
+		const path = String(
+			attributes?.["url.path"] ?? attributes?.["http.target"] ?? name ?? "",
+		);
 		if (UNTRACED_PATHS.some((pattern) => pattern.test(path))) return 0;
-		return inheritOrSampleWith(env.SENTRY_TRACES_SAMPLE_RATE ?? (isProd ? 0.1 : 1.0));
+		return inheritOrSampleWith(
+			env.SENTRY_TRACES_SAMPLE_RATE ?? (isProd ? 0.1 : 1.0),
+		);
 	},
 	// Strip bound SQL parameter values from Postgres spans before they leave the
 	// process. `PgInstrumentation({ enhancedDatabaseReporting: true })` attaches

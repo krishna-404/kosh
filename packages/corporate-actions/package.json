@@ -23,9 +23,7 @@
 		"test:run": "vitest run",
 		"typecheck": "tsc --noEmit"
 	},
-	"dependencies": {
-		"@connected-repo/zod-schemas": "*"
-	},
+	"dependencies": {},
 	"devDependencies": {
 		"@connected-repo/typescript-config": "*",
 		"typescript": "^5.9.3",

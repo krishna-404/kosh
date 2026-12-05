@@ -16,9 +16,9 @@ export type MatrixPerson = AccessMatrix["people"][number];
 export type ShareTarget = { accountId: string } | { personId: string };
 
 const RANK: Record<AccessLevel, number> = { view: 0, edit: 1, owner: 2 };
-export const LEVELS_HIGH_TO_LOW: readonly AccessLevel[] = ["owner", "edit", "view"];
+const LEVELS_HIGH_TO_LOW: readonly AccessLevel[] = ["owner", "edit", "view"];
 
-export const isHigher = (a: AccessLevel, b: AccessLevel): boolean => RANK[a] > RANK[b];
+const isHigher = (a: AccessLevel, b: AccessLevel): boolean => RANK[a] > RANK[b];
 
 /** One thing a person was given: a level, and the id to change or remove it by. */
 export interface Entry {
@@ -67,7 +67,7 @@ export const cellsFor = (
 	});
 
 /** One account a person can see, the level they end up with, and where it comes from. */
-export interface SeenAccount {
+interface SeenAccount {
 	account: MatrixAccount;
 	holder: MatrixHolder;
 	level: AccessLevel;

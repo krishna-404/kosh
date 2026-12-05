@@ -1,6 +1,5 @@
 import { BaseTable } from "@backend/db/base_table";
 import { UserTable } from "@backend/modules/users/tables/users.table";
-import type { DefaultSelect } from "orchid-orm";
 
 export class ApiProductRequestLogsTable extends BaseTable {
 	readonly table = "api_product_request_logs";
@@ -11,7 +10,7 @@ export class ApiProductRequestLogsTable extends BaseTable {
 			teamApiId: t.uuid(),
 			teamUserReferenceId: t.string(),
 			requestBodyText: t.text().nullable(),
-			requestBodyJson: t.json<{}>().nullable(),
+			requestBodyJson: t.json<Record<string, unknown>>().nullable(),
 			method: t.apiRequestMethodEnum(),
 			path: t.string(),
 			ip: t.string(),
@@ -32,5 +31,3 @@ export class ApiProductRequestLogsTable extends BaseTable {
 		}),
 	};
 }
-
-export type ApiProductRequestLog = DefaultSelect<ApiProductRequestLogsTable>;

@@ -130,7 +130,9 @@ export function describeClientDevice(headers: Headers): {
 	const userAgent = headers.get("user-agent") ?? "";
 	if (!userAgent) return { browser: null, os: null, device: null };
 	const parsed = new UAParser(userAgent).getResult();
-	const device = [parsed.device.vendor, parsed.device.model].filter(Boolean).join(" ");
+	const device = [parsed.device.vendor, parsed.device.model]
+		.filter(Boolean)
+		.join(" ");
 	return {
 		browser: parsed.browser.name ?? null,
 		os: parsed.os.name ?? null,

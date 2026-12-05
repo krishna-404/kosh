@@ -1,7 +1,9 @@
 import { db } from "@backend/db/db";
-import type { 
-	AppPlatform,DeviceHere, 
-	DevicePermission,} from "@connected-repo/zod-schemas/device/device.zod";
+import type {
+	AppPlatform,
+	DeviceHere,
+	DevicePermission,
+} from "@connected-repo/zod-schemas/device/device.zod";
 import {
 	type DeviceFacts,
 	isInstalledHere,
@@ -56,7 +58,7 @@ interface DeviceRow {
 }
 
 /** Every device of one account, or of several (the console's summary). */
-export const devicesOf = async (userIds: string[]): Promise<DeviceRow[]> =>
+const devicesOf = async (userIds: string[]): Promise<DeviceRow[]> =>
 	db.devices
 		.where({ userId: { in: userIds } })
 		.select("userId", ...DEVICE_COLUMNS);

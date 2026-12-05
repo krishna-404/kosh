@@ -1,7 +1,13 @@
 import { db } from "@backend/db/db";
 import { requireAccountLevel } from "@backend/modules/portfolio/services/access.portfolio.service";
 import type { History } from "@connected-repo/zod-schemas/kosh/statements.zod";
-import { addMoney, compareMoney, isZeroMoney, negateMoney, toMoney } from "../lib/decimal.imports";
+import {
+	addMoney,
+	compareMoney,
+	isZeroMoney,
+	negateMoney,
+	toMoney,
+} from "../lib/decimal.imports";
 
 // How complete an account's history is. True returns need every rupee that
 // went in or out since the account's first day, so this is checked from the
@@ -26,7 +32,9 @@ async function ledgerLinesInOrder(accountId: string): Promise<LedgerLine[]> {
 }
 
 /** What the account held just before `line`: its balance with the line taken back out. */
-export const balanceBefore = (line: Pick<LedgerLine, "debit" | "credit" | "runningBalance">): string =>
+export const balanceBefore = (
+	line: Pick<LedgerLine, "debit" | "credit" | "runningBalance">,
+): string =>
 	addMoney(
 		addMoney(toMoney(line.runningBalance), negateMoney(toMoney(line.credit))),
 		toMoney(line.debit),
@@ -34,7 +42,9 @@ export const balanceBefore = (line: Pick<LedgerLine, "debit" | "credit" | "runni
 
 /** Whether someone has accounted for the balance the account started with. */
 export async function openingIsExplained(accountId: string): Promise<boolean> {
-	return db.cashFlows.where({ accountId, isLive: true, origin: "opening_balance" }).exists();
+	return db.cashFlows
+		.where({ accountId, isLive: true, origin: "opening_balance" })
+		.exists();
 }
 
 const monthOf = (date: string, shiftDays = 0): string => {
@@ -72,7 +82,8 @@ export async function getHistory(accountId: string): Promise<History> {
 			to: last.postedDate,
 			lines: lines.length,
 			openingBalance,
-			openingExplained: isZeroMoney(openingBalance) || (await openingIsExplained(accountId)),
+			openingExplained:
+				isZeroMoney(openingBalance) || (await openingIsExplained(accountId)),
 			gaps,
 		};
 	}
@@ -91,7 +102,10 @@ export async function getHistory(accountId: string): Promise<History> {
 	const missingMonths = [
 		...new Set(
 			settlements
-				.filter((d) => !tradeMonths.has(monthOf(d)) && !tradeMonths.has(monthOf(d, -3)))
+				.filter(
+					(d) =>
+						!tradeMonths.has(monthOf(d)) && !tradeMonths.has(monthOf(d, -3)),
+				)
 				.map((d) => monthOf(d, -3)),
 		),
 	].sort();
@@ -99,7 +113,12 @@ export async function getHistory(accountId: string): Promise<History> {
 	const lastTrade = tradeDates[tradeDates.length - 1];
 	const trades: History["trades"] =
 		firstTrade && lastTrade
-			? { from: firstTrade, to: lastTrade, count: tradeDates.length, missingMonths }
+			? {
+					from: firstTrade,
+					to: lastTrade,
+					count: tradeDates.length,
+					missingMonths,
+				}
 			: missingMonths.length > 0
 				? { from: "", to: "", count: 0, missingMonths }
 				: null;
@@ -126,6 +145,8 @@ export async function getHistory(accountId: string): Promise<History> {
 			ledger !== null &&
 			ledger.gaps.length === 0 &&
 			ledger.openingExplained &&
-			(trades === null ? settlements.length === 0 : trades.missingMonths.length === 0),
+			(trades === null
+				? settlements.length === 0
+				: trades.missingMonths.length === 0),
 	};
 }

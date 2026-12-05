@@ -36,7 +36,7 @@ export const sharedAccounts = (directory: Directory): SharedAccount[] =>
 	);
 
 /** One card of the page: a heading and the accounts under it. */
-export interface SharedSection {
+interface SharedSection {
 	key: string;
 	sharer?: Sharer;
 	group?: Group;
@@ -79,7 +79,7 @@ export const totalValue = (accounts: readonly Pick<DirectoryAccount, "value">[])
 };
 
 /** "Mehta" from "Anil Mehta"; null for a single word. */
-export const lastNameOf = (name: string): string | null => {
+const lastNameOf = (name: string): string | null => {
 	const words = name.trim().split(/\s+/).filter(Boolean);
 	return words.length > 1 ? (words[words.length - 1] ?? null) : null;
 };
@@ -114,7 +114,7 @@ export interface ArrivalRow {
 	awaitingOwner: boolean;
 }
 
-export interface ArrivalSection {
+interface ArrivalSection {
 	sharer: Sharer;
 	rows: ArrivalRow[];
 }

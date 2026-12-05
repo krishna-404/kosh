@@ -35,7 +35,9 @@ change(async (db) => {
 			updatedAt: t.timestamp().default(t.sql`clock_timestamp()`),
 		}),
 		(t) => [
-			t.unique(["userId", "deviceKey"], { name: "devices_user_device_key_idx" }),
+			t.unique(["userId", "deviceKey"], {
+				name: "devices_user_device_key_idx",
+			}),
 			t.unique(["fcmToken"], {
 				name: "devices_fcm_token_live_idx",
 				where: "fcm_token IS NOT NULL AND push_off_at IS NULL",

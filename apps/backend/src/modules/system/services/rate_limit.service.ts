@@ -2,7 +2,7 @@ import { db } from "@backend/db/db";
 import { logger } from "@backend/utils/logger.utils";
 import { ulid } from "ulid";
 
-export interface RateLimitCheckResult {
+interface RateLimitCheckResult {
 	allowed: boolean;
 	/** Number of hits mathematically implied by the missing tokens. */
 	currentCount: number;
@@ -38,7 +38,8 @@ const logExhaustionOncePerMinute = (
 	// distinct hot keys over time. O(n) but only runs when we would have logged.
 	if (exhaustionLastLoggedAt.size > 1000) {
 		for (const [k, t] of exhaustionLastLoggedAt) {
-			if (now - t >= EXHAUSTION_LOG_DEBOUNCE_MS) exhaustionLastLoggedAt.delete(k);
+			if (now - t >= EXHAUSTION_LOG_DEBOUNCE_MS)
+				exhaustionLastLoggedAt.delete(k);
 		}
 	}
 
@@ -103,7 +104,11 @@ export const checkAndRecordRateLimit = async (
 	// Empty. How long until one whole token is back?
 	const current = await db.rateLimits.findByOptional({ key });
 	const tokens = current
-		? Math.min(limit, Number(current.tokens) + Math.max(0, (Date.now() - current.lastUpdatedAt) / 1000) * rate)
+		? Math.min(
+				limit,
+				Number(current.tokens) +
+					Math.max(0, (Date.now() - current.lastUpdatedAt) / 1000) * rate,
+			)
 		: 0;
 	logExhaustionOncePerMinute(key, limit, windowSeconds, 0);
 	return {

@@ -6,7 +6,11 @@ import {
 	setFeeArrangement,
 } from "@backend/modules/fees/services/fees.service";
 import { rpcPortfolioProcedure } from "@backend/procedures/protected.procedure";
-import { feeOverviewZod, feePaymentInputZod, feeSetInputZod } from "@connected-repo/zod-schemas/kosh/income.zod";
+import {
+	feeOverviewZod,
+	feePaymentInputZod,
+	feeSetInputZod,
+} from "@connected-repo/zod-schemas/kosh/income.zod";
 import { z } from "zod";
 
 // A fund manager's fee on one account. Anyone who can see the account sees

@@ -55,19 +55,19 @@ export const fileProblem = (file: { size: number }): "empty" | "too_big" | null 
  * (`packages/broker-parsers/src/detect.ts`). An account at any other named
  * broker cannot take an upload yet; one at "another broker" takes these.
  */
-export const BROKERS_READ: readonly Broker[] = ["zerodha"];
+const BROKERS_READ: readonly Broker[] = ["zerodha"];
 
 /**
  * Whether Kosh reads this broker's own files as downloaded. Every account
  * can be uploaded to either way — one at a broker Kosh has no reader for
  * takes Kosh's own layout.
  */
-export const readsOwnFiles = (broker: Broker): boolean => broker === "manual" || BROKERS_READ.includes(broker);
+const readsOwnFiles = (broker: Broker): boolean => broker === "manual" || BROKERS_READ.includes(broker);
 /** @deprecated name kept for callers; see `readsOwnFiles`. */
 export const canUploadTo = readsOwnFiles;
 
 /** What the server calls the "broker" of a file in Kosh's own layout (`packages/broker-parsers/src/detect.ts`). */
-export const OWN_LAYOUT = "template";
+const OWN_LAYOUT = "template";
 
 /** "zerodha" (as the server names a detected broker) → "Zerodha". */
 export const brokerLabelOf = (slug: string): string =>
@@ -243,7 +243,7 @@ export const previewFacts = (
 	return facts;
 };
 
-export interface ProblemWords {
+interface ProblemWords {
 	title: string;
 	body: string;
 	/** What to try next, for a file that cannot be read at all. */

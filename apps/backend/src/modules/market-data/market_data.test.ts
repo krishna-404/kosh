@@ -8,7 +8,12 @@ import { zipSync } from "fflate";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { companyName } from "./lib/bhavcopy.market";
 import { type FetchedFile, useMarketFetcher } from "./services/fetcher.market";
-import { closeOn, closeOnOrAfter, listBenchmarks, loadCloses } from "./services/prices.market.service";
+import {
+	closeOn,
+	closeOnOrAfter,
+	listBenchmarks,
+	loadCloses,
+} from "./services/prices.market.service";
 import { syncMarketData } from "./services/sync.market.service";
 
 // Prices are fetched through one door; here a made-up exchange stands behind
@@ -19,14 +24,18 @@ const ALPHAX = "INE001A01011";
 const BETAX = "INE002B01010";
 const FUND = "INF000F01019"; // a mutual fund: not listed on NSE
 
-const zip = (name: string, text: string) => Buffer.from(zipSync({ [name]: Buffer.from(text) }));
+const zip = (name: string, text: string) =>
+	Buffer.from(zipSync({ [name]: Buffer.from(text) }));
 
 const oldBhavcopy = (rows: [string, string, string][]) =>
 	zip(
 		"cm.csv",
 		[
 			"SYMBOL,SERIES,OPEN,HIGH,LOW,CLOSE,LAST,PREVCLOSE,TOTTRDQTY,TOTTRDVAL,TIMESTAMP,TOTALTRADES,ISIN,",
-			...rows.map(([symbol, isin, close]) => `${symbol},EQ,1,1,1,${close},1,1,1,1,X,1,${isin},`),
+			...rows.map(
+				([symbol, isin, close]) =>
+					`${symbol},EQ,1,1,1,${close},1,1,1,1,X,1,${isin},`,
+			),
 		].join("\n"),
 	);
 const udiffBhavcopy = (rows: [string, string, string][]) =>
@@ -34,17 +43,32 @@ const udiffBhavcopy = (rows: [string, string, string][]) =>
 		"BhavCopy.csv",
 		[
 			"TradDt,BizDt,Sgmt,Src,FinInstrmTp,FinInstrmId,ISIN,TckrSymb,SctySrs,XpryDt,FininstrmActlXpryDt,StrkPric,OptnTp,FinInstrmNm,OpnPric,HghPric,LwPric,ClsPric",
-			...rows.map(([symbol, isin, close]) => `d,d,CM,NSE,STK,1,${isin},${symbol},EQ,,,,,${symbol} LTD,1,1,1,${close}`),
+			...rows.map(
+				([symbol, isin, close]) =>
+					`d,d,CM,NSE,STK,1,${isin},${symbol},EQ,,,,,${symbol} LTD,1,1,1,${close}`,
+			),
 		].join("\n"),
 	);
 
 /** What the made-up exchange publishes, by date. Absent = a holiday. */
 const DAYS: Record<string, Buffer> = {
-	"2024-07-04": oldBhavcopy([["ALPHAX", ALPHAX, "100"], ["BETAX", BETAX, "200"]]),
-	"2024-07-05": oldBhavcopy([["ALPHAX", ALPHAX, "101.5"], ["BETAX", BETAX, "198"]]),
-	"2024-07-08": udiffBhavcopy([["ALPHAX", ALPHAX, "103"], ["BETAX", BETAX, "199"]]),
+	"2024-07-04": oldBhavcopy([
+		["ALPHAX", ALPHAX, "100"],
+		["BETAX", BETAX, "200"],
+	]),
+	"2024-07-05": oldBhavcopy([
+		["ALPHAX", ALPHAX, "101.5"],
+		["BETAX", BETAX, "198"],
+	]),
+	"2024-07-08": udiffBhavcopy([
+		["ALPHAX", ALPHAX, "103"],
+		["BETAX", BETAX, "199"],
+	]),
 	// 2024-07-09: holiday
-	"2024-07-10": udiffBhavcopy([["ALPHAX", ALPHAX, "104.25"], ["BETAX", BETAX, "201"]]),
+	"2024-07-10": udiffBhavcopy([
+		["ALPHAX", ALPHAX, "104.25"],
+		["BETAX", BETAX, "201"],
+	]),
 };
 
 const NAV_ALL = [
@@ -55,11 +79,27 @@ const NAV_ALL = [
 ].join("\n");
 
 const navs = (points: [string, string][]) =>
-	Buffer.from(JSON.stringify({ meta: {}, data: points.map(([date, nav]) => ({ date, nav })).reverse() }));
+	Buffer.from(
+		JSON.stringify({
+			meta: {},
+			data: points.map(([date, nav]) => ({ date, nav })).reverse(),
+		}),
+	);
 const NAV_HISTORY: Record<string, Buffer> = {
-	"900001": navs([["04-07-2024", "54.00"], ["05-07-2024", "54.50"], ["10-07-2024", "55.1234"]]),
-	"100822": navs([["01-07-2024", "150.00"], ["04-07-2024", "151.00"], ["10-07-2024", "153.00"]]),
-	"114616": navs([["04-07-2024", "28.00"], ["10-07-2024", "28.50"]]),
+	"900001": navs([
+		["04-07-2024", "54.00"],
+		["05-07-2024", "54.50"],
+		["10-07-2024", "55.1234"],
+	]),
+	"100822": navs([
+		["01-07-2024", "150.00"],
+		["04-07-2024", "151.00"],
+		["10-07-2024", "153.00"],
+	]),
+	"114616": navs([
+		["04-07-2024", "28.00"],
+		["10-07-2024", "28.50"],
+	]),
 };
 
 describe("company names", () => {
@@ -67,11 +107,15 @@ describe("company names", () => {
 		expect(companyName("BHARTI AIRTEL LIMITED")).toBe("Bharti Airtel Ltd");
 		expect(companyName("HDFC BANK LTD")).toBe("HDFC Bank Ltd");
 		expect(companyName("ICICI BANK LIMITED")).toBe("ICICI Bank Ltd");
-		expect(companyName("TATA CONSULTANCY SERV LT")).toBe("Tata Consultancy Serv LT");
+		expect(companyName("TATA CONSULTANCY SERV LT")).toBe(
+			"Tata Consultancy Serv LT",
+		);
 		expect(companyName("STATE BANK OF INDIA")).toBe("State Bank of India");
 		expect(companyName("LARSEN & TOUBRO LTD.")).toBe("Larsen & Toubro Ltd");
 		expect(companyName("  ITC   LIMITED ")).toBe("ITC Ltd");
-		expect(companyName("NIPPON INDIA ETF GOLD BEES")).toBe("Nippon India ETF Gold Bees");
+		expect(companyName("NIPPON INDIA ETF GOLD BEES")).toBe(
+			"Nippon India ETF Gold Bees",
+		);
 	});
 });
 
@@ -93,14 +137,20 @@ describe("Market data", () => {
 			const isUdiffUrl = day !== null;
 			const publishedAsUdiff = date >= "2024-07-08";
 			const bytes = DAYS[date];
-			return bytes && isUdiffUrl === publishedAsUdiff ? { status: 200, bytes } : { status: 404, bytes: Buffer.alloc(0) };
+			return bytes && isUdiffUrl === publishedAsUdiff
+				? { status: 200, bytes }
+				: { status: 404, bytes: Buffer.alloc(0) };
 		}
 		// Nothing announced for these shares.
-		if (url.includes("corporates-corporateActions")) return { status: 200, bytes: Buffer.from("[]") };
-		if (url.includes("NAVAll")) return { status: 200, bytes: Buffer.from(NAV_ALL) };
+		if (url.includes("corporates-corporateActions"))
+			return { status: 200, bytes: Buffer.from("[]") };
+		if (url.includes("NAVAll"))
+			return { status: 200, bytes: Buffer.from(NAV_ALL) };
 		const scheme = /\/mf\/(\d+)/.exec(url)?.[1];
 		const history = scheme ? NAV_HISTORY[scheme] : undefined;
-		return history ? { status: 200, bytes: history } : { status: 404, bytes: Buffer.alloc(0) };
+		return history
+			? { status: 200, bytes: history }
+			: { status: 404, bytes: Buffer.alloc(0) };
 	};
 
 	const tradebook = (rows: string[]) =>
@@ -115,12 +165,24 @@ describe("Market data", () => {
 		calls = [];
 		refuse = false;
 		restore = useMarketFetcher(exchange);
-		const portfolio = createRouterClient(portfolioRouter, { context: defaultContext });
-		const imports = createRouterClient(importsRouter, { context: defaultContext });
+		const portfolio = createRouterClient(portfolioRouter, {
+			context: defaultContext,
+		});
+		const imports = createRouterClient(importsRouter, {
+			context: defaultContext,
+		});
 		const holder = await portfolio.createPerson({ displayName: "Anil" });
-		const account = await portfolio.createAccount({ personId: holder.id, broker: "zerodha", label: "Anil Zerodha" });
+		const account = await portfolio.createAccount({
+			personId: holder.id,
+			broker: "zerodha",
+			label: "Anil Zerodha",
+		});
 		upload = (name, text) =>
-			imports.apply({ accountId: account.id, fileName: name, contentBase64: Buffer.from(text).toString("base64") });
+			imports.apply({
+				accountId: account.id,
+				fileName: name,
+				contentBase64: Buffer.from(text).toString("base64"),
+			});
 		await upload(
 			"tb.csv",
 			tradebook([
@@ -132,9 +194,15 @@ describe("Market data", () => {
 	afterEach(() => restore());
 
 	const closes = async (isin: string) => {
-		const instrument = await db.instruments.where({ isin }).select("id", "priceSource", "kind").take();
+		const instrument = await db.instruments
+			.where({ isin })
+			.select("id", "priceSource", "kind")
+			.take();
 		const series = (await loadCloses([instrument.id])).get(instrument.id);
-		return { ...instrument, bars: series ? series.dates.map((d, i) => [d, series.closes[i]]) : [] };
+		return {
+			...instrument,
+			bars: series ? series.dates.map((d, i) => [d, series.closes[i]]) : [],
+		};
 	};
 
 	it("prices what is held from its first trade, from both bhavcopy layouts, skipping holidays", async () => {
@@ -146,14 +214,19 @@ describe("Market data", () => {
 		const alphax = await closes(ALPHAX);
 		expect(alphax.priceSource).toBe("nse");
 		// The statement named it only by its symbol; the price file gives the company.
-		expect(await db.instruments.where({ isin: ALPHAX }).get("name")).toBe("Alphax Ltd");
+		expect(await db.instruments.where({ isin: ALPHAX }).get("name")).toBe(
+			"Alphax Ltd",
+		);
 		expect(alphax.bars).toEqual([
 			["2024-07-05", 101.5],
 			["2024-07-08", 103],
 			["2024-07-10", 104.25],
 		]);
 		// The holiday is remembered, so it is never asked for again.
-		const days = await db.providerPayloads.where({ source: "nse_bhavcopy" }).order({ key: "ASC" }).select("key", "status");
+		const days = await db.providerPayloads
+			.where({ source: "nse_bhavcopy" })
+			.order({ key: "ASC" })
+			.select("key", "status");
 		expect(days.map((d) => [d.key, d.status])).toEqual([
 			["2024-07-05", "ok"],
 			["2024-07-08", "ok"],
@@ -192,18 +265,31 @@ describe("Market data", () => {
 		expect(version).toBe(1);
 		calls = [];
 		const again = await syncMarketData({ today: "2024-07-10" });
-		expect(again).toMatchObject({ daysFetched: 0, barsWritten: 0, problems: [] });
+		expect(again).toMatchObject({
+			daysFetched: 0,
+			barsWritten: 0,
+			problems: [],
+		});
 		expect(calls).toEqual([]);
-		expect(await db.marketState.where({ id: 1 }).get("pricesVersion")).toBe(version);
+		expect(await db.marketState.where({ id: 1 }).get("pricesVersion")).toBe(
+			version,
+		);
 	});
 
 	it("prices something bought later from the files already held, without downloading again", async () => {
 		await syncMarketData({ today: "2024-07-10" });
-		await upload("tb2.csv", tradebook([`BETAX,${BETAX},2024-07-04,NSE,EQ,EQ,buy,false,5,200,T3,O3,2024-07-04T10:00:00`]));
+		await upload(
+			"tb2.csv",
+			tradebook([
+				`BETAX,${BETAX},2024-07-04,NSE,EQ,EQ,buy,false,5,200,T3,O3,2024-07-04T10:00:00`,
+			]),
+		);
 		calls = [];
 		await syncMarketData({ today: "2024-07-10" });
 		// Only the one day nobody had needed before is fetched.
-		expect(calls.filter((u) => u.includes("bhav") || u.includes("BhavCopy"))).toHaveLength(1);
+		expect(
+			calls.filter((u) => u.includes("bhav") || u.includes("BhavCopy")),
+		).toHaveLength(1);
 		expect((await closes(BETAX)).bars).toEqual([
 			["2024-07-04", 200],
 			["2024-07-05", 198],
@@ -224,22 +310,41 @@ describe("Market data", () => {
 		// Five weeks of market days. Downloads go newest-first, then oldest-first,
 		// a few at a time — the days in between must not be passed over.
 		const days: string[] = [];
-		for (let ms = Date.parse("2024-06-03"); ms <= Date.parse("2024-07-10"); ms += 86_400_000) {
+		for (
+			let ms = Date.parse("2024-06-03");
+			ms <= Date.parse("2024-07-10");
+			ms += 86_400_000
+		) {
 			const d = new Date(ms);
-			if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6) days.push(d.toISOString().slice(0, 10));
+			if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6)
+				days.push(d.toISOString().slice(0, 10));
 		}
 		const saved = { ...DAYS };
 		for (const [n, day] of days.entries())
-			DAYS[day] = (day >= "2024-07-08" ? udiffBhavcopy : oldBhavcopy)([["BETAX", BETAX, String(200 + n)]]);
+			DAYS[day] = (day >= "2024-07-08" ? udiffBhavcopy : oldBhavcopy)([
+				["BETAX", BETAX, String(200 + n)],
+			]);
 		try {
-			await upload("early.csv", tradebook([`BETAX,${BETAX},2024-06-03,NSE,EQ,EQ,buy,false,5,200,T7,O7,2024-06-03T10:00:00`]));
+			await upload(
+				"early.csv",
+				tradebook([
+					`BETAX,${BETAX},2024-06-03,NSE,EQ,EQ,buy,false,5,200,T7,O7,2024-06-03T10:00:00`,
+				]),
+			);
 			let rounds = 0;
 			let report = await syncMarketData({ today: "2024-07-10", maxDays: 4 });
-			while (report.daysRemaining > 0 && rounds++ < 20) report = await syncMarketData({ today: "2024-07-10", maxDays: 4 });
+			while (report.daysRemaining > 0 && rounds++ < 20)
+				report = await syncMarketData({ today: "2024-07-10", maxDays: 4 });
 			expect(report.problems).toEqual([]);
 			expect((await closes(BETAX)).bars.map(([d]) => d)).toEqual(days);
-			const betax = await db.instruments.where({ isin: BETAX }).select("pricedFrom", "pricedThrough").take();
-			expect(betax).toEqual({ pricedFrom: "2024-06-03", pricedThrough: "2024-07-10" });
+			const betax = await db.instruments
+				.where({ isin: BETAX })
+				.select("pricedFrom", "pricedThrough")
+				.take();
+			expect(betax).toEqual({
+				pricedFrom: "2024-06-03",
+				pricedThrough: "2024-07-10",
+			});
 		} finally {
 			for (const key of Object.keys(DAYS)) delete DAYS[key];
 			Object.assign(DAYS, saved);
@@ -250,8 +355,14 @@ describe("Market data", () => {
 		// From the 11th ALPHAX trades under a new number on the same share line.
 		const NEXT = "INE001A01029";
 		const saved = { ...DAYS };
-		DAYS["2024-07-11"] = udiffBhavcopy([["ALPHAX", NEXT, "20.9"], ["BETAX", BETAX, "202"]]);
-		DAYS["2024-07-12"] = udiffBhavcopy([["ALPHAX", NEXT, "21"], ["BETAX", BETAX, "203"]]);
+		DAYS["2024-07-11"] = udiffBhavcopy([
+			["ALPHAX", NEXT, "20.9"],
+			["BETAX", BETAX, "202"],
+		]);
+		DAYS["2024-07-12"] = udiffBhavcopy([
+			["ALPHAX", NEXT, "21"],
+			["BETAX", BETAX, "203"],
+		]);
 		try {
 			const report = await syncMarketData({ today: "2024-07-12" });
 			expect(report.problems).toEqual([]);
@@ -259,11 +370,19 @@ describe("Market data", () => {
 			// The same instrument, now known by the new number; its prices carry on.
 			expect(await db.instruments.where({ isin: ALPHAX }).count()).toBe(0);
 			const alphax = await closes(NEXT);
-			expect(alphax.bars.map(([d]) => d)).toEqual(["2024-07-05", "2024-07-08", "2024-07-10", "2024-07-11", "2024-07-12"]);
-			expect(alphax.bars.at(-1)).toEqual(["2024-07-12", 21]);
-			expect(await db.instrumentAliases.where({ instrumentId: alphax.id, aliasKind: "old_isin" }).pluck("alias")).toEqual([
-				ALPHAX,
+			expect(alphax.bars.map(([d]) => d)).toEqual([
+				"2024-07-05",
+				"2024-07-08",
+				"2024-07-10",
+				"2024-07-11",
+				"2024-07-12",
 			]);
+			expect(alphax.bars.at(-1)).toEqual(["2024-07-12", 21]);
+			expect(
+				await db.instrumentAliases
+					.where({ instrumentId: alphax.id, aliasKind: "old_isin" })
+					.pluck("alias"),
+			).toEqual([ALPHAX]);
 
 			// A later statement names it either way; both are the one share.
 			await upload(
@@ -273,8 +392,12 @@ describe("Market data", () => {
 					`ALPHAX,${ALPHAX},2024-07-08,NSE,EQ,EQ,buy,false,1,103,T9,O9,2024-07-08T10:00:00`,
 				]),
 			);
-			expect(await db.trades.where({ instrumentId: alphax.id }).count()).toBe(3);
-			expect(await db.instruments.where({ symbolCanonical: "ALPHAX" }).count()).toBe(1);
+			expect(await db.trades.where({ instrumentId: alphax.id }).count()).toBe(
+				3,
+			);
+			expect(
+				await db.instruments.where({ symbolCanonical: "ALPHAX" }).count(),
+			).toBe(1);
 		} finally {
 			for (const key of Object.keys(DAYS)) delete DAYS[key];
 			Object.assign(DAYS, saved);
@@ -283,24 +406,56 @@ describe("Market data", () => {
 
 	it("takes a statement's newer ISIN as the same share — without letting the statement rename it", async () => {
 		const NEXT = "INE001A01029";
-		await upload("later.csv", tradebook([`ALPHAX,${NEXT},2024-07-09,NSE,EQ,EQ,buy,false,5,21,T8,O8,2024-07-09T10:00:00`]));
+		await upload(
+			"later.csv",
+			tradebook([
+				`ALPHAX,${NEXT},2024-07-09,NSE,EQ,EQ,buy,false,5,21,T8,O8,2024-07-09T10:00:00`,
+			]),
+		);
 		// One share still, and it keeps the number the exchange knows it by until the exchange says otherwise.
-		const instrument = await db.instruments.where({ symbolCanonical: "ALPHAX" }).select("id", "isin");
+		const instrument = await db.instruments
+			.where({ symbolCanonical: "ALPHAX" })
+			.select("id", "isin");
 		expect(instrument).toEqual([{ id: expect.any(String), isin: ALPHAX }]);
-		expect(await db.trades.where({ instrumentId: instrument[0]?.id }).count()).toBe(2);
-		expect(await db.instrumentAliases.where({ aliasKind: "old_isin" }).count()).toBe(0);
+		expect(
+			await db.trades.where({ instrumentId: instrument[0]?.id }).count(),
+		).toBe(2);
+		expect(
+			await db.instrumentAliases.where({ aliasKind: "old_isin" }).count(),
+		).toBe(0);
 		// A fund's ISIN is never matched this way.
-		await upload("fund.csv", tradebook([`OTHERFUND,INF000F01027,2024-07-09,NSE,MF,MF,buy,false,5,21,T9,O9,2024-07-09T10:00:00`]));
-		expect(await db.instruments.where({ isin: { in: [FUND, "INF000F01027"] } }).count()).toBe(2);
+		await upload(
+			"fund.csv",
+			tradebook([
+				`OTHERFUND,INF000F01027,2024-07-09,NSE,MF,MF,buy,false,5,21,T9,O9,2024-07-09T10:00:00`,
+			]),
+		);
+		expect(
+			await db.instruments
+				.where({ isin: { in: [FUND, "INF000F01027"] } })
+				.count(),
+		).toBe(2);
 	});
 
 	it("calls a share what the exchange calls it, whatever the first statement said", async () => {
 		// Someone's statement gave BETAX's ISIN under another company's symbol.
-		await upload("odd.csv", tradebook([`ALPHAX,${BETAX},2024-07-05,NSE,EQ,EQ,buy,false,1,200,T7,O7,2024-07-05T10:00:00`]));
-		expect(await db.instruments.where({ isin: BETAX }).get("symbolCanonical")).toBe("ALPHAX");
+		await upload(
+			"odd.csv",
+			tradebook([
+				`ALPHAX,${BETAX},2024-07-05,NSE,EQ,EQ,buy,false,1,200,T7,O7,2024-07-05T10:00:00`,
+			]),
+		);
+		expect(
+			await db.instruments.where({ isin: BETAX }).get("symbolCanonical"),
+		).toBe("ALPHAX");
 		await syncMarketData({ today: "2024-07-10" });
 		// The exchange's file for that ISIN says BETAX: announcements will be asked for under that.
-		expect(await db.instruments.where({ isin: BETAX }).select("symbolCanonical", "name").take()).toEqual({
+		expect(
+			await db.instruments
+				.where({ isin: BETAX })
+				.select("symbolCanonical", "name")
+				.take(),
+		).toEqual({
 			symbolCanonical: "BETAX",
 			name: "Betax Ltd",
 		});
@@ -311,10 +466,14 @@ describe("Market data", () => {
 		const report = await syncMarketData({ today: "2024-07-10" });
 		expect(report.problems[0]).toMatch(/NSE answered 403/);
 		expect(await db.providerPayloads.count()).toBe(0);
-		expect(await db.marketState.where({ id: 1 }).get("lastSyncNote")).toMatch(/403/);
+		expect(await db.marketState.where({ id: 1 }).get("lastSyncNote")).toMatch(
+			/403/,
+		);
 		expect(await db.marketState.where({ id: 1 }).get("lastSyncOk")).toBe(false);
 		// People are told that it did not finish — not the addresses and error text, which stay in the log.
-		const status = await createRouterClient(moneyRouter, { context: defaultContext as NonNullable<typeof defaultContext> }).market();
+		const status = await createRouterClient(moneyRouter, {
+			context: defaultContext as NonNullable<typeof defaultContext>,
+		}).market();
 		expect(status.trouble).toMatch(/couldn’t reach the exchange/);
 		expect(JSON.stringify(status)).not.toMatch(/403|nsearchives/);
 		// Nothing is marked as a holiday on the strength of a refusal.

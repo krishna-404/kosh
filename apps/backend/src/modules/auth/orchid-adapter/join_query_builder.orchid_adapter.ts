@@ -7,11 +7,13 @@ import type { JoinConfig } from "@better-auth/core/db/adapter";
  * @param db The Orchid ORM database instance (or a map of model names to Table objects).
  * @returns An object with the modified query and select objects for joined tables
  */
+// biome-ignore-start lint/suspicious/noExplicitAny: the adapter serves every auth table through one query; Orchid's per-table types do not unify.
 export const applyJoins = (
 	query: any,
 	joinConfig: JoinConfig | undefined,
 	db: Record<string, any>,
 ) => {
+	// biome-ignore-end lint/suspicious/noExplicitAny: see above
 	if (!joinConfig) return query;
 
 	let joinQuery = query;

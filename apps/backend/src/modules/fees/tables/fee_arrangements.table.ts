@@ -13,7 +13,10 @@ export class FeeArrangementTable extends BaseTable {
 	columns = this.setColumns(
 		(t) => ({
 			id: t.ulidWithDefault().primaryKey(),
-			accountId: t.ulid().foreignKey("broker_accounts", "id", { onUpdate: "RESTRICT", onDelete: "RESTRICT" }),
+			accountId: t.ulid().foreignKey("broker_accounts", "id", {
+				onUpdate: "RESTRICT",
+				onDelete: "RESTRICT",
+			}),
 			kind: t.string(20),
 			payee: t.string(120).nullable(),
 			rate: t.decimal(9, 6).nullable(),
@@ -21,7 +24,13 @@ export class FeeArrangementTable extends BaseTable {
 			hurdleRate: t.decimal(9, 6).nullable(),
 			startsOn: t.date(),
 			endsOn: t.date().nullable(),
-			createdByUserId: t.uuid().foreignKey("users", "id", { onUpdate: "RESTRICT", onDelete: "SET NULL" }).nullable(),
+			createdByUserId: t
+				.uuid()
+				.foreignKey("users", "id", {
+					onUpdate: "RESTRICT",
+					onDelete: "SET NULL",
+				})
+				.nullable(),
 			isLive: t.boolean().default(true),
 
 			...t.timestampsAsNumbers(),

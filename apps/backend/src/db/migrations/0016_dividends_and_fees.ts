@@ -30,7 +30,10 @@ change(async (db) => {
 			/** The announcement it was worked out from; null for one a person entered. */
 			corporateActionId: t
 				.string(26)
-				.foreignKey("corporate_actions", "id", { onUpdate: "RESTRICT", onDelete: "SET NULL" })
+				.foreignKey("corporate_actions", "id", {
+					onUpdate: "RESTRICT",
+					onDelete: "SET NULL",
+				})
 				.nullable(),
 			exDate: t.date(),
 			/** The day it is counted on: the ex-date until someone says when it arrived. */
@@ -44,7 +47,10 @@ change(async (db) => {
 			source: t.string(8),
 			decidedByUserId: t
 				.uuid()
-				.foreignKey("users", "id", { onUpdate: "RESTRICT", onDelete: "SET NULL" })
+				.foreignKey("users", "id", {
+					onUpdate: "RESTRICT",
+					onDelete: "SET NULL",
+				})
 				.nullable(),
 			isLive: t.boolean().default(true),
 			createdAt: t.timestamps().createdAt,
@@ -75,7 +81,10 @@ change(async (db) => {
 			endsOn: t.date().nullable(),
 			createdByUserId: t
 				.uuid()
-				.foreignKey("users", "id", { onUpdate: "RESTRICT", onDelete: "SET NULL" })
+				.foreignKey("users", "id", {
+					onUpdate: "RESTRICT",
+					onDelete: "SET NULL",
+				})
 				.nullable(),
 			isLive: t.boolean().default(true),
 			createdAt: t.timestamps().createdAt,
@@ -97,7 +106,10 @@ change(async (db) => {
 			note: t.string(200).nullable(),
 			createdByUserId: t
 				.uuid()
-				.foreignKey("users", "id", { onUpdate: "RESTRICT", onDelete: "SET NULL" })
+				.foreignKey("users", "id", {
+					onUpdate: "RESTRICT",
+					onDelete: "SET NULL",
+				})
 				.nullable(),
 			isLive: t.boolean().default(true),
 			createdAt: t.timestamps().createdAt,

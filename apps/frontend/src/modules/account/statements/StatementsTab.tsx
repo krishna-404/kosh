@@ -23,7 +23,7 @@ import { canUploadTo } from "./statements.utils";
 import { useStatementActions } from "./useStatementActions";
 import { useUploadFlow } from "./useUploadFlow";
 
-export interface StatementsTabProps {
+interface StatementsTabProps {
 	accountId: string;
 	/** The caller can edit this account: upload, undo, answer. Without it the tab is read-only. */
 	canEdit: boolean;

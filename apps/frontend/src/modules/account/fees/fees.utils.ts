@@ -73,9 +73,9 @@ export const amountWords = (amount: string): string =>
 
 // ─── What a person types → what the API wants ───────────────────────────
 
-export type PercentProblem = "empty" | "not_a_number" | "zero" | "too_big" | "too_fine";
-export type AmountProblem = "empty" | "not_an_amount" | "zero";
-export type Parsed<Value, Problem> = { ok: true; value: Value } | { ok: false; problem: Problem };
+type PercentProblem = "empty" | "not_a_number" | "zero" | "too_big" | "too_fine";
+type AmountProblem = "empty" | "not_an_amount" | "zero";
+type Parsed<Value, Problem> = { ok: true; value: Value } | { ok: false; problem: Problem };
 
 /**
  * "1.5" (or "1.5 %") → 0.015, the fraction the API takes. More than zero
@@ -111,7 +111,7 @@ export const parseAmount = (text: string): Parsed<string, AmountProblem> => {
 };
 
 /** The words for a percentage that could not be read. `what` picks the "nothing typed" line. */
-export const percentProblemWords = (problem: PercentProblem, what: "rate" | "share" | "hurdle"): string => {
+const percentProblemWords = (problem: PercentProblem, what: "rate" | "share" | "hurdle"): string => {
 	const p = FEES.form.problems;
 	if (problem === "empty") return what === "share" ? p.shareEmpty : p.rateEmpty;
 	return {
@@ -144,7 +144,7 @@ export interface FeeForm {
 	startsOn: string;
 }
 
-export interface FeeSetInput {
+interface FeeSetInput {
 	accountId: string;
 	kind: FeeKind;
 	payee?: string;

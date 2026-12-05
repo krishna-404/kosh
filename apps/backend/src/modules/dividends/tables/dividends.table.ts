@@ -16,11 +16,20 @@ export class DividendTable extends BaseTable {
 	columns = this.setColumns(
 		(t) => ({
 			id: t.ulidWithDefault().primaryKey(),
-			accountId: t.ulid().foreignKey("broker_accounts", "id", { onUpdate: "RESTRICT", onDelete: "RESTRICT" }),
-			instrumentId: t.ulid().foreignKey("instruments", "id", { onUpdate: "RESTRICT", onDelete: "RESTRICT" }),
+			accountId: t.ulid().foreignKey("broker_accounts", "id", {
+				onUpdate: "RESTRICT",
+				onDelete: "RESTRICT",
+			}),
+			instrumentId: t.ulid().foreignKey("instruments", "id", {
+				onUpdate: "RESTRICT",
+				onDelete: "RESTRICT",
+			}),
 			corporateActionId: t
 				.ulid()
-				.foreignKey("corporate_actions", "id", { onUpdate: "RESTRICT", onDelete: "SET NULL" })
+				.foreignKey("corporate_actions", "id", {
+					onUpdate: "RESTRICT",
+					onDelete: "SET NULL",
+				})
 				.nullable(),
 			exDate: t.date(),
 			receivedOn: t.date(),
@@ -29,7 +38,13 @@ export class DividendTable extends BaseTable {
 			amount: t.decimal(20, 2),
 			state: t.string(14),
 			source: t.string(8),
-			decidedByUserId: t.uuid().foreignKey("users", "id", { onUpdate: "RESTRICT", onDelete: "SET NULL" }).nullable(),
+			decidedByUserId: t
+				.uuid()
+				.foreignKey("users", "id", {
+					onUpdate: "RESTRICT",
+					onDelete: "SET NULL",
+				})
+				.nullable(),
 			isLive: t.boolean().default(true),
 
 			...t.timestampsAsNumbers(),

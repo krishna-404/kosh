@@ -13,7 +13,7 @@
  * one, so we race a 6s timer. If nothing installs by then the app is
  * genuinely up to date.
  */
-export type SwUpdateCheckResult =
+type SwUpdateCheckResult =
 	| "checking-failed"
 	| "already-updating"
 	| "up-to-date";

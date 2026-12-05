@@ -1,5 +1,8 @@
 import { deviceKeyOf } from "@backend/modules/devices/device_cookie.devices.middleware";
-import { asksOf, recordAsk } from "@backend/modules/devices/services/asks.devices.service";
+import {
+	asksOf,
+	recordAsk,
+} from "@backend/modules/devices/services/asks.devices.service";
 import { deviceStateFor } from "@backend/modules/devices/services/device_state.devices.service";
 import { recordDeviceInstallTry } from "@backend/modules/devices/services/install_tries.devices.service";
 import { listDevices } from "@backend/modules/devices/services/list.devices.service";
@@ -31,7 +34,12 @@ const report = rpcProtectedProcedure
 	.handler(async ({ input, context: { user, reqHeaders } }) => {
 		const deviceKey = deviceKeyOf(reqHeaders);
 		if (deviceKey)
-			await reportDevice({ userId: user.id, deviceKey, report: input, headers: reqHeaders });
+			await reportDevice({
+				userId: user.id,
+				deviceKey,
+				report: input,
+				headers: reqHeaders,
+			});
 		return { ok: true as const };
 	});
 
@@ -42,7 +50,12 @@ const recordInstallTry = rpcProtectedProcedure
 	.handler(async ({ input, context: { user, reqHeaders } }) => {
 		const deviceKey = deviceKeyOf(reqHeaders);
 		if (deviceKey)
-			await recordDeviceInstallTry({ userId: user.id, deviceKey, input, headers: reqHeaders });
+			await recordDeviceInstallTry({
+				userId: user.id,
+				deviceKey,
+				input,
+				headers: reqHeaders,
+			});
 		return { ok: true as const };
 	});
 
@@ -84,7 +97,11 @@ const recordAskAnswer = rpcProtectedProcedure
 	.input(recordAskInputZod)
 	.output(z.object({ asks: asksZod }))
 	.handler(async ({ input, context: { user } }) => ({
-		asks: await recordAsk({ userId: user.id, kind: input.kind, outcome: input.outcome }),
+		asks: await recordAsk({
+			userId: user.id,
+			kind: input.kind,
+			outcome: input.outcome,
+		}),
 	}));
 
 export const devicesRouter = {

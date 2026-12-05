@@ -21,25 +21,33 @@ export const activityWorkflow = workflow(
 	async ({ step, payload }) => {
 		await step.inApp(
 			"in-app",
-			async () => ({ subject: payload.title, body: payload.body, redirect: { url: payload.path } }),
+			async () => ({
+				subject: payload.title,
+				body: payload.body,
+				redirect: { url: payload.path },
+			}),
 			{ skip: () => !payload.inApp },
 		);
 		// Firebase shows the push itself, so where a tap goes rides in its
 		// web-push fields: `data.url` for the app's own handler, `fcmOptions.link`
 		// for Firebase's.
-		await step.push("push", async () => ({ subject: payload.title, body: payload.body }), {
-			skip: () => !payload.push,
-			providers: {
-				fcm: async () => ({
-					_passthrough: {
-						body: {
-							data: { url: payload.path, kind: payload.kind },
-							webpush: { fcmOptions: { link: payload.url } },
+		await step.push(
+			"push",
+			async () => ({ subject: payload.title, body: payload.body }),
+			{
+				skip: () => !payload.push,
+				providers: {
+					fcm: async () => ({
+						_passthrough: {
+							body: {
+								data: { url: payload.path, kind: payload.kind },
+								webpush: { fcmOptions: { link: payload.url } },
+							},
 						},
-					},
-				}),
+					}),
+				},
 			},
-		});
+		);
 		await step.email(
 			"email",
 			async () => ({
@@ -68,10 +76,20 @@ export const activityWorkflow = workflow(
 				push: { type: "boolean" },
 				email: { type: "boolean" },
 			},
-			required: ["kind", "title", "body", "path", "url", "inApp", "push", "email"],
+			required: [
+				"kind",
+				"title",
+				"body",
+				"path",
+				"url",
+				"inApp",
+				"push",
+				"email",
+			],
 			additionalProperties: false,
 		} as const,
 		name: "Activity",
-		description: "Sharing, access changes, statements, questions and undone uploads, on the channels each person chose.",
+		description:
+			"Sharing, access changes, statements, questions and undone uploads, on the channels each person chose.",
 	},
 );

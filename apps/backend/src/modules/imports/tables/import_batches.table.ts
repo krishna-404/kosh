@@ -59,7 +59,10 @@ export class ImportBatchTable extends BaseTable {
 			/** The verbatim file this batch was read from. */
 			importFileId: t
 				.ulid()
-				.foreignKey("import_files", "id", { onUpdate: "RESTRICT", onDelete: "RESTRICT" })
+				.foreignKey("import_files", "id", {
+					onUpdate: "RESTRICT",
+					onDelete: "RESTRICT",
+				})
 				.nullable(),
 			fileName: t.string(255).nullable(),
 			/** The broker whose statement it was recognised as. */

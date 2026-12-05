@@ -23,7 +23,7 @@ export type Outcome = { ok: true } | { ok: false; error: unknown };
  * what happened in a snackbar; where the server can put things back exactly
  * as they were, the snackbar offers Undo.
  */
-export interface DividendActions {
+interface DividendActions {
 	/** Something is being saved: every button waits for it. */
 	busy: boolean;
 	/** "Confirm all as expected": every dividend still on Kosh's working. */

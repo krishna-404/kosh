@@ -99,7 +99,8 @@ const preferences = rpcProtectedProcedure
 	.output(notificationPreferencesZod)
 	.handler(
 		async ({ context: { user } }): Promise<NotificationPreferences> =>
-			(await db.users.find(user.id).select("notificationPrefs")).notificationPrefs ?? {},
+			(await db.users.find(user.id).select("notificationPrefs"))
+				.notificationPrefs ?? {},
 	);
 
 const setPreferences = rpcProtectedProcedure

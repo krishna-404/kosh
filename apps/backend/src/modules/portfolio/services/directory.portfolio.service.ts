@@ -101,12 +101,16 @@ export async function getDirectory(me: {
 	const uploads =
 		accounts.length > 0
 			? await db.importBatches
-					.where({ accountId: { in: accounts.map((a) => a.id) }, status: "applied" })
+					.where({
+						accountId: { in: accounts.map((a) => a.id) },
+						status: "applied",
+					})
 					.order({ appliedAt: "DESC" })
 					.select("accountId", "appliedAt", "uploadedByUserId")
 			: [];
 	const latestUpload = new Map<string, (typeof uploads)[number]>();
-	for (const u of uploads) if (!latestUpload.has(u.accountId)) latestUpload.set(u.accountId, u);
+	for (const u of uploads)
+		if (!latestUpload.has(u.accountId)) latestUpload.set(u.accountId, u);
 	const waiting = await countQuestions();
 	const money = await summarizeAccounts(accounts.map((a) => a.id));
 	const fees = await currentArrangements(accounts.map((a) => a.id));
@@ -158,7 +162,10 @@ export async function getDirectory(me: {
 						const u = users.get(g.userId);
 						people.set(g.userId, {
 							key: g.userId,
-							name: g.userId === me.id ? me.name : (u?.name ?? u?.email ?? "Someone"),
+							name:
+								g.userId === me.id
+									? me.name
+									: (u?.name ?? u?.email ?? "Someone"),
 						});
 						if (effectiveLevel(g) === "owner") ownerIds.add(g.userId);
 					} else if (g.invitedEmail && isPendingAndLive(g, now)) {
@@ -179,11 +186,19 @@ export async function getDirectory(me: {
 					myGrantId: giving.id,
 					via: viaHolder ? ("holder" as const) : ("account" as const),
 					sharedBy: sharer
-						? { userId: sharer.id, name: sharer.name, email: sharer.email ?? "" }
+						? {
+								userId: sharer.id,
+								name: sharer.name,
+								email: sharer.email ?? "",
+							}
 						: null,
 					isNew: sharer !== undefined && giving.seenAt === null,
 					access,
-					...(money.get(a.id) ?? { value: null, xirr: null, benchmarkXirr: null }),
+					...(money.get(a.id) ?? {
+						value: null,
+						xirr: null,
+						benchmarkXirr: null,
+					}),
 					fee: fees.get(a.id) ?? null,
 					updated: (() => {
 						const upload = latestUpload.get(a.id);
@@ -250,9 +265,17 @@ export async function getAccessMatrix(meId: string): Promise<AccessMatrix> {
 			accounts: [],
 		};
 		if (g.personId)
-			person.holders.push({ personId: g.personId, level: g.level, grantId: g.id });
+			person.holders.push({
+				personId: g.personId,
+				level: g.level,
+				grantId: g.id,
+			});
 		else if (g.accountId)
-			person.accounts.push({ accountId: g.accountId, level: g.level, grantId: g.id });
+			person.accounts.push({
+				accountId: g.accountId,
+				level: g.level,
+				grantId: g.id,
+			});
 		people.set(key, person);
 	}
 
@@ -262,12 +285,16 @@ export async function getAccessMatrix(meId: string): Promise<AccessMatrix> {
 			ownsHolder: atLeast(ctx.personLevels.get(h.id), "owner"),
 			accounts: accounts
 				.filter((a) => a.personId === h.id)
-				.map(({ personId: _personId, ...a }) => ({ ...a, value: money.get(a.id)?.value ?? null })),
+				.map(({ personId: _personId, ...a }) => ({
+					...a,
+					value: money.get(a.id)?.value ?? null,
+				})),
 		})),
 		// The caller first, then people who have signed in, then invites.
 		people: [...people.values()].sort(
 			(a, b) =>
-				Number(b.isMe) - Number(a.isMe) || Number(a.pending) - Number(b.pending),
+				Number(b.isMe) - Number(a.isMe) ||
+				Number(a.pending) - Number(b.pending),
 		),
 	};
 }
@@ -316,7 +343,14 @@ export async function getAccessNotices(meId: string): Promise<AccessNotices> {
 		await db.accessGrants
 			.where({ revokedAt: null, userId: meId, seenAt: null })
 			.order({ createdAt: "DESC" })
-			.select("id", "personId", "accountId", "level", "grantedByUserId", "createdAt")
+			.select(
+				"id",
+				"personId",
+				"accountId",
+				"level",
+				"grantedByUserId",
+				"createdAt",
+			)
 	).filter((g) => g.grantedByUserId && g.grantedByUserId !== meId);
 
 	// Told once, by name — the one place a label is read for something the
@@ -432,7 +466,9 @@ const INVITE_COLUMNS = [
 	"expiresAt",
 ] as const;
 
-const findInvite = (where: { inviteToken: string } | { supersedesGrantId: string }) =>
+const findInvite = (
+	where: { inviteToken: string } | { supersedesGrantId: string },
+) =>
 	db.accessGrants
 		.where(where)
 		.select(...INVITE_COLUMNS)
@@ -450,7 +486,12 @@ export async function getInviteStatus(
 	const myEmail = me.email ?? "";
 	const first = await findInvite({ inviteToken });
 	if (!first)
-		return { state: "not_found", inviterName: null, maskedEmail: null, myEmail };
+		return {
+			state: "not_found",
+			inviterName: null,
+			maskedEmail: null,
+			myEmail,
+		};
 
 	const inviter = first.grantedByUserId
 		? await db.users.findOptional(first.grantedByUserId).select("name")

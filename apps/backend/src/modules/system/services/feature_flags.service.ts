@@ -54,6 +54,7 @@ const cache = new Map<string, { value: boolean; expiresAt: number }>();
  * own map, so a super-admin flag flip propagates independently on each
  * instance within at most 5 seconds of the write on that instance.
  */
+/** @public Kept for the super-admin console, which flips the flags. */
 export const isFeatureEnabled = async (
 	key: string,
 	teamId?: string | null,

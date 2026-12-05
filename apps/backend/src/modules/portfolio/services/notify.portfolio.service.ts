@@ -2,7 +2,10 @@ import { env } from "@backend/configs/env.config";
 import { db } from "@backend/db/db";
 import { notify } from "@backend/modules/notifications/services/notify.notifications.service";
 import { logger } from "@backend/utils/logger.utils";
-import { triggerNotification, upsertSubscriber } from "@backend/utils/notifications.utils";
+import {
+	triggerNotification,
+	upsertSubscriber,
+} from "@backend/utils/notifications.utils";
 import type { AccessLevel } from "@connected-repo/zod-schemas/enums.zod";
 
 // Telling people about sharing. Best-effort and after the fact: sharing has
@@ -23,12 +26,22 @@ async function send(input: {
 }): Promise<void> {
 	const grant = await db.accessGrants
 		.where({ id: input.grantId })
-		.select("personId", "accountId", "userId", "invitedEmail", "level", "expiresAt")
+		.select(
+			"personId",
+			"accountId",
+			"userId",
+			"invitedEmail",
+			"level",
+			"expiresAt",
+		)
 		.takeOptional();
 	if (!grant) return;
 
 	const label = grant.accountId
-		? await db.brokerAccounts.unscope("default").find(grant.accountId).get("label")
+		? await db.brokerAccounts
+				.unscope("default")
+				.find(grant.accountId)
+				.get("label")
 		: await db.persons
 				.unscope("default")
 				.find(grant.personId as string)
@@ -84,7 +97,10 @@ export function notifyShared(input: {
 	by: { name: string };
 }): void {
 	void send(input).catch((error) =>
-		logger.warn({ error, grantId: input.grantId }, "Could not send the share notification"),
+		logger.warn(
+			{ error, grantId: input.grantId },
+			"Could not send the share notification",
+		),
 	);
 }
 
@@ -93,8 +109,15 @@ export function notifyShared(input: {
  * whose access to it — directly or through its holder — is Can edit or Owner.
  * (An Owner invite not yet confirmed counts as Can view, so it is left out.)
  */
-export async function answerersOf(accountId: string, exceptUserId: string): Promise<string[]> {
-	const account = await db.brokerAccounts.unscope("default").where({ id: accountId }).select("personId").takeOptional();
+export async function answerersOf(
+	accountId: string,
+	exceptUserId: string,
+): Promise<string[]> {
+	const account = await db.brokerAccounts
+		.unscope("default")
+		.where({ id: accountId })
+		.select("personId")
+		.takeOptional();
 	if (!account) return [];
 	const grants = await db.accessGrants
 		.where({
@@ -105,18 +128,33 @@ export async function answerersOf(accountId: string, exceptUserId: string): Prom
 			OR: [{ accountId }, { personId: account.personId, accountId: null }],
 		})
 		.select("userId");
-	return [...new Set(grants.map((g) => g.userId as string))].filter((id) => id !== exceptUserId);
+	return [...new Set(grants.map((g) => g.userId as string))].filter(
+		(id) => id !== exceptUserId,
+	);
 }
 
 /** A first name keeps a push title on one line: "Anil Mehta" → "Anil". */
 const firstName = (name: string): string => name.trim().split(/\s+/)[0] ?? name;
 
 const accountLabelOf = async (accountId: string): Promise<string | null> =>
-	(await db.brokerAccounts.unscope("default").where({ id: accountId }).select("label").takeOptional())?.label ?? null;
+	(
+		await db.brokerAccounts
+			.unscope("default")
+			.where({ id: accountId })
+			.select("label")
+			.takeOptional()
+	)?.label ?? null;
 
 /** Everyone besides `exceptUserId` who can see an account, directly or through its holder. */
-export async function viewersOf(accountId: string, exceptUserId: string): Promise<string[]> {
-	const account = await db.brokerAccounts.unscope("default").where({ id: accountId }).select("personId").takeOptional();
+async function viewersOf(
+	accountId: string,
+	exceptUserId: string,
+): Promise<string[]> {
+	const account = await db.brokerAccounts
+		.unscope("default")
+		.where({ id: accountId })
+		.select("personId")
+		.takeOptional();
 	if (!account) return [];
 	const grants = await db.accessGrants
 		.where({
@@ -127,29 +165,49 @@ export async function viewersOf(accountId: string, exceptUserId: string): Promis
 		.select("userId", "expiresAt");
 	const now = Date.now();
 	return [
-		...new Set(grants.filter((g) => g.expiresAt === null || g.expiresAt > now).map((g) => g.userId as string)),
+		...new Set(
+			grants
+				.filter((g) => g.expiresAt === null || g.expiresAt > now)
+				.map((g) => g.userId as string),
+		),
 	].filter((id) => id !== exceptUserId);
 }
 
-async function sendQuestions(input: { accountId: string; count: number; by: { id: string; name: string } }): Promise<void> {
+async function sendQuestions(input: {
+	accountId: string;
+	count: number;
+	by: { id: string; name: string };
+}): Promise<void> {
 	const label = await accountLabelOf(input.accountId);
 	if (!label) return;
-	const count = input.count === 1 ? "1 question needs" : `${input.count} questions need`;
-	await notify(await answerersOf(input.accountId, input.by.id), "questions_waiting", {
-		title: `${label}: ${count} an answer`,
-		body: `${firstName(input.by.name)} added a statement. Returns use Kosh’s best guess until someone answers.`,
-		path: `/accounts/${input.accountId}?tab=statements`,
-	});
+	const count =
+		input.count === 1 ? "1 question needs" : `${input.count} questions need`;
+	await notify(
+		await answerersOf(input.accountId, input.by.id),
+		"questions_waiting",
+		{
+			title: `${label}: ${count} an answer`,
+			body: `${firstName(input.by.name)} added a statement. Returns use Kosh’s best guess until someone answers.`,
+			path: `/accounts/${input.accountId}?tab=statements`,
+		},
+	);
 }
 
 /**
  * After an upload that left questions: tell the other people who can answer
  * them. Fire-and-forget: never throws, never delays the response.
  */
-export function notifyQuestions(input: { accountId: string; count: number; by: { id: string; name: string } }): void {
+export function notifyQuestions(input: {
+	accountId: string;
+	count: number;
+	by: { id: string; name: string };
+}): void {
 	if (input.count <= 0) return;
 	void sendQuestions(input).catch((error) =>
-		logger.warn({ error, accountId: input.accountId }, "Could not send the questions notification"),
+		logger.warn(
+			{ error, accountId: input.accountId },
+			"Could not send the questions notification",
+		),
 	);
 }
 
@@ -167,8 +225,13 @@ export function notifyStatementAdded(input: {
 	const run = async () => {
 		const label = await accountLabelOf(input.accountId);
 		if (!label) return;
-		const answerers = input.questions > 0 ? new Set(await answerersOf(input.accountId, input.by.id)) : new Set();
-		const others = (await viewersOf(input.accountId, input.by.id)).filter((id) => !answerers.has(id));
+		const answerers =
+			input.questions > 0
+				? new Set(await answerersOf(input.accountId, input.by.id))
+				: new Set();
+		const others = (await viewersOf(input.accountId, input.by.id)).filter(
+			(id) => !answerers.has(id),
+		);
 		await notify(others, "statement_added", {
 			title: `${firstName(input.by.name)} added a statement to ${label}`,
 			body: input.fileName,
@@ -176,7 +239,10 @@ export function notifyStatementAdded(input: {
 		});
 	};
 	void run().catch((error) =>
-		logger.warn({ error, accountId: input.accountId }, "Could not send the statement notification"),
+		logger.warn(
+			{ error, accountId: input.accountId },
+			"Could not send the statement notification",
+		),
 	);
 }
 
@@ -189,14 +255,23 @@ export function notifyUploadUndone(input: {
 	const run = async () => {
 		const label = await accountLabelOf(input.accountId);
 		if (!label) return;
-		await notify(await viewersOf(input.accountId, input.by.id), "upload_undone", {
-			title: `${firstName(input.by.name)} undid an upload on ${label}`,
-			body: input.fileName ? `${input.fileName}. Its trades and cash flows are out of the figures.` : "Its trades and cash flows are out of the figures.",
-			path: `/accounts/${input.accountId}?tab=statements`,
-		});
+		await notify(
+			await viewersOf(input.accountId, input.by.id),
+			"upload_undone",
+			{
+				title: `${firstName(input.by.name)} undid an upload on ${label}`,
+				body: input.fileName
+					? `${input.fileName}. Its trades and cash flows are out of the figures.`
+					: "Its trades and cash flows are out of the figures.",
+				path: `/accounts/${input.accountId}?tab=statements`,
+			},
+		);
 	};
 	void run().catch((error) =>
-		logger.warn({ error, accountId: input.accountId }, "Could not send the undo notification"),
+		logger.warn(
+			{ error, accountId: input.accountId },
+			"Could not send the undo notification",
+		),
 	);
 }
 
@@ -214,8 +289,13 @@ export function notifyAccessChanged(input: {
 	const run = async () => {
 		const label = input.accountId
 			? await accountLabelOf(input.accountId)
-			: ((await db.persons.unscope("default").where({ id: input.personId as string }).select("displayName").takeOptional())
-					?.displayName ?? null);
+			: ((
+					await db.persons
+						.unscope("default")
+						.where({ id: input.personId as string })
+						.select("displayName")
+						.takeOptional()
+				)?.displayName ?? null);
 		if (!label) return;
 		const what = input.accountId ? label : `all of ${label}'s accounts`;
 		const who = firstName(input.by.name);
@@ -223,7 +303,11 @@ export function notifyAccessChanged(input: {
 			[input.userId],
 			"access_changed",
 			input.change === "removed"
-				? { title: `${who} removed your access to ${what}`, body: "It no longer shows in Kosh for you.", path: "/shared" }
+				? {
+						title: `${who} removed your access to ${what}`,
+						body: "It no longer shows in Kosh for you.",
+						path: "/shared",
+					}
 				: {
 						title: `${who} changed your access to ${what}`,
 						body: `You now ${LEVEL_WORDS[input.change.level]}.`,
@@ -231,5 +315,10 @@ export function notifyAccessChanged(input: {
 					},
 		);
 	};
-	void run().catch((error) => logger.warn({ error, userId: input.userId }, "Could not send the access notification"));
+	void run().catch((error) =>
+		logger.warn(
+			{ error, userId: input.userId },
+			"Could not send the access notification",
+		),
+	);
 }

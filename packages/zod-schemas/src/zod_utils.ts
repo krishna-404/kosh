@@ -130,7 +130,7 @@ export const zLongitude = zString.regex(
 	/^(\+|-)?(?:180(?:(?:\.0{1,6})?)|(?:[0-9]|[1-9][0-9]|1[0-7][0-9])(?:(?:\.[0-9]{1,6})?))$/,
 );
 
-export const zTimezone = zString;
+export const zTimezone = z.string().trim();
 
 export const uniqueTimeArrayZod = z
 	.array(z.iso.time({ precision: -1 }))

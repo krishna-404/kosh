@@ -1,4 +1,7 @@
-import { listCashFlows, listTrades } from "@backend/modules/ledger/services/ledger_read.service";
+import {
+	listCashFlows,
+	listTrades,
+} from "@backend/modules/ledger/services/ledger_read.service";
 import { rpcPortfolioProcedure } from "@backend/procedures/protected.procedure";
 import {
 	cashFlowPageZod,

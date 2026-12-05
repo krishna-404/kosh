@@ -1,4 +1,10 @@
-import { ASK_SNOOZE_DAYS, isAskSnoozed, mayAsk, nextAskState, snoozeDaysFor } from "@connected-repo/zod-schemas/device/asks";
+import {
+	ASK_SNOOZE_DAYS,
+	isAskSnoozed,
+	mayAsk,
+	nextAskState,
+	snoozeDaysFor,
+} from "@connected-repo/zod-schemas/device/asks";
 import { describe, expect, it } from "vitest";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -29,7 +35,14 @@ describe("device asks", () => {
 		// Granted on this device: nothing to ask here.
 		expect(mayAsk(undefined, 0, false, true)).toBe(false);
 		// Granted on another phone of the account: this one is still asked.
-		expect(mayAsk(nextAskState(snoozed, "granted", 5 * DAY), 100 * DAY, false, false)).toBe(true);
+		expect(
+			mayAsk(
+				nextAskState(snoozed, "granted", 5 * DAY),
+				100 * DAY,
+				false,
+				false,
+			),
+		).toBe(true);
 	});
 
 	it("keeps a browser refusal quiet for a month and remembers an install that is pending", () => {
@@ -37,7 +50,11 @@ describe("device asks", () => {
 		expect(denied).toEqual({ deniedAt: 0, snoozedUntil: 30 * DAY });
 		const pending = nextAskState(undefined, "pending_install", 7);
 		expect(pending.pendingInstallSince).toBe(7);
-		const granted = nextAskState({ ...pending, snoozedUntil: 99, snoozes: 2 }, "granted", 8);
+		const granted = nextAskState(
+			{ ...pending, snoozedUntil: 99, snoozes: 2 },
+			"granted",
+			8,
+		);
 		expect(granted).toEqual({ snoozes: 2, grantedAt: 8 });
 	});
 });

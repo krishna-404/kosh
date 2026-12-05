@@ -23,7 +23,7 @@ interface ScopeChoice {
 }
 
 /** Everything a money page can be narrowed to, in the order the picker lists it. */
-export const useScopeChoices = () => {
+const useScopeChoices = () => {
 	const directory = useDirectory();
 	const groups = useMyGroups();
 	const holders = directory.data?.holders ?? [];

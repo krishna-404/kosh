@@ -27,8 +27,7 @@ async function main(): Promise<void> {
 		}
 		if (report.daysRemaining === 0) break;
 	}
-	const instruments = await db.instruments
-		.whereSql`"tracked_since" IS NOT NULL`
+	const instruments = await db.instruments.whereSql`"tracked_since" IS NOT NULL`
 		.order({ symbolCanonical: "ASC" })
 		.select("symbolCanonical", "priceSource", "pricedFrom", "pricedThrough");
 	for (const i of instruments)

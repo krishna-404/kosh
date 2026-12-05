@@ -76,10 +76,10 @@ function isBlockedIPv6(ip: string): boolean {
 	if (normalized === "::" || normalized === "::1") return true;
 	// IPv4-mapped IPv6 (::ffff:a.b.c.d) — re-check as IPv4
 	const v4Mapped = normalized.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-	if (v4Mapped) return isBlockedIPv4(v4Mapped[1]!);
+	if (v4Mapped?.[1]) return isBlockedIPv4(v4Mapped[1]);
 	// IPv4-compatible IPv6 (deprecated) ::a.b.c.d
 	const v4Compat = normalized.match(/^::(\d+\.\d+\.\d+\.\d+)$/);
-	if (v4Compat) return isBlockedIPv4(v4Compat[1]!);
+	if (v4Compat?.[1]) return isBlockedIPv4(v4Compat[1]);
 	// Parse first hextet for prefix checks
 	const firstHextet = Number.parseInt(normalized.split(":")[0] || "0", 16);
 	// fc00::/7 (Unique Local Address, includes fd00::/8)

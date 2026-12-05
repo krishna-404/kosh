@@ -1,4 +1,7 @@
-import { kickMarketSync, watchForSyncRequests } from "@backend/modules/market-data/services/sync.market.service";
+import {
+	kickMarketSync,
+	watchForSyncRequests,
+} from "@backend/modules/market-data/services/sync.market.service";
 import { marketSyncEnabled } from "@backend/modules/metrics/services/ledger_changed";
 import { logger } from "@backend/utils/logger.utils";
 import cron, { type ScheduledTask } from "node-cron";

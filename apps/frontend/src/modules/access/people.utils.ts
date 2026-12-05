@@ -30,7 +30,7 @@ export const refusalCode = (error: unknown): string | undefined =>
 	(error as RpcErrorLike | null)?.data?.code;
 
 /** Whether the request never reached the server (offline, dropped connection). */
-export const isNetworkError = (error: unknown): boolean => {
+const isNetworkError = (error: unknown): boolean => {
 	const e = error as RpcErrorLike | null;
 	return !e?.code && !e?.status;
 };

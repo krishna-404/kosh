@@ -93,7 +93,8 @@ export function compareMoney(a: string, b: string): -1 | 0 | 1 {
 	return d < 0n ? -1 : d > 0n ? 1 : 0;
 }
 
-export const isZeroMoney = (a: string | null): boolean => compareMoney(a ?? "0", "0") === 0;
+export const isZeroMoney = (a: string | null): boolean =>
+	compareMoney(a ?? "0", "0") === 0;
 
 /** A quantity or price without padding zeros: "10.000000" → "10", "410.2500" → "410.25". */
 export function trimDecimal(s: string): string {

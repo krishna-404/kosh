@@ -1,5 +1,11 @@
 import { allowedOrigins } from "@backend/configs/allowed_origins.config";
-import { env, isDev, isProd, isStaging, isTest } from "@backend/configs/env.config";
+import {
+	env,
+	isDev,
+	isProd,
+	isStaging,
+	isTest,
+} from "@backend/configs/env.config";
 import { db } from "@backend/db/db";
 import { logger } from "@backend/utils/logger.utils";
 import { themeSettingZod } from "@connected-repo/zod-schemas/enums.zod";
@@ -20,9 +26,7 @@ import { sendAuthEmail } from "./services/auth_email.auth.service";
 const APPLE_SECRET_TTL_MS = 60 * 60 * 1000; // must stay <= JWT expiry in apple.lib.ts
 const APPLE_SECRET_REFRESH_MARGIN_MS = 60 * 1000;
 
-let appleClientSecretCache:
-	| { secret: string; expiresAt: number }
-	| undefined;
+let appleClientSecretCache: { secret: string; expiresAt: number } | undefined;
 let appleClientSecretInflight: Promise<string | undefined> | undefined;
 
 async function getAppleClientSecret(): Promise<string | undefined> {
@@ -103,7 +107,9 @@ const REQUIRE_EMAIL_VERIFICATION = isProd || isStaging;
 async function dropUnconfirmedPassword(userId: string): Promise<void> {
 	const user = await db.users.findOptional(userId).select("emailVerified");
 	if (!user || user.emailVerified) return;
-	const removed = await db.accounts.where({ userId, providerId: "credential" }).delete();
+	const removed = await db.accounts
+		.where({ userId, providerId: "credential" })
+		.delete();
 	if (removed > 0) {
 		await db.sessions.where({ userId }).delete();
 		logger.warn(
@@ -192,8 +198,14 @@ export const auth = betterAuth({
 		// adds to a login; the code is never written to a log.)
 		phoneNumber({
 			sendOTP: async ({ phoneNumber }, _ctx) => {
-				if (!PHONE_SIGN_IN) throw new APIError("BAD_REQUEST", { message: "Phone sign-in is not available." });
-				logger.info({ phoneNumber }, "Phone OTP requested (no SMS sender is configured)");
+				if (!PHONE_SIGN_IN)
+					throw new APIError("BAD_REQUEST", {
+						message: "Phone sign-in is not available.",
+					});
+				logger.info(
+					{ phoneNumber },
+					"Phone OTP requested (no SMS sender is configured)",
+				);
 			},
 			signUpOnVerification: {
 				getTempEmail: (phoneNumber) => `${phoneNumber}@temp-local.com`,
@@ -210,7 +222,7 @@ export const auth = betterAuth({
 				(p) => p.id === "apple",
 			);
 			if (appleWebProvider && appleClientSecret) {
-				(appleWebProvider as any).clientSecret = appleClientSecret;
+				Object.assign(appleWebProvider, { clientSecret: appleClientSecret });
 			}
 
 			// 2. Add native iOS apple provider dynamically
@@ -232,8 +244,14 @@ export const auth = betterAuth({
 			// Social sign-in from native apps sends an idToken. We must match the clientId
 			// to the 'aud' (audience) in the token for verification to pass.
 			if (ctx.path.endsWith("/sign-in/social") && ctx.method === "POST") {
-				const body = (ctx as any).body;
-				const idToken = body?.idToken;
+				const body: unknown = ctx.body;
+				const idToken =
+					typeof body === "object" &&
+					body !== null &&
+					"idToken" in body &&
+					typeof body.idToken === "string"
+						? body.idToken
+						: undefined;
 
 				if (idToken) {
 					try {
@@ -250,7 +268,7 @@ export const auth = betterAuth({
 								(p) => p.id === "google",
 							);
 							if (googleProvider) {
-								(googleProvider as any).clientId = aud;
+								Object.assign(googleProvider, { clientId: aud });
 								logger.debug(
 									{ aud },
 									"Swapping Google Client ID for native app",

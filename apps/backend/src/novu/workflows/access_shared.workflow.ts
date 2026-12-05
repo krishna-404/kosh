@@ -15,7 +15,12 @@ import { workflow } from "@novu/framework";
  */
 /** Names and labels are typed by people; in an email's HTML they are text, never markup. */
 const esc = (text: string): string =>
-	text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+	text
+		.replace(/&/g, "&amp;")
+		.replace(/</g, "&lt;")
+		.replace(/>/g, "&gt;")
+		.replace(/"/g, "&quot;")
+		.replace(/'/g, "&#39;");
 
 export const accessSharedWorkflow = workflow(
 	"access-shared",
@@ -77,6 +82,7 @@ export const accessSharedWorkflow = workflow(
 			additionalProperties: false,
 		} as const,
 		name: "Accounts shared with you",
-		description: "Sent when an owner shares an account, or all of a person's accounts.",
+		description:
+			"Sent when an owner shares an account, or all of a person's accounts.",
 	},
 );

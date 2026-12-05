@@ -37,11 +37,17 @@ export class CorporateActionTable extends BaseTable {
 			source: t.string(8),
 			accountId: t
 				.ulid()
-				.foreignKey("broker_accounts", "id", { onUpdate: "RESTRICT", onDelete: "CASCADE" })
+				.foreignKey("broker_accounts", "id", {
+					onUpdate: "RESTRICT",
+					onDelete: "CASCADE",
+				})
 				.nullable(),
 			createdByUserId: t
 				.uuid()
-				.foreignKey("users", "id", { onUpdate: "RESTRICT", onDelete: "SET NULL" })
+				.foreignKey("users", "id", {
+					onUpdate: "RESTRICT",
+					onDelete: "SET NULL",
+				})
 				.nullable(),
 
 			...t.timestampsAsNumbers(),
@@ -53,7 +59,12 @@ export class CorporateActionTable extends BaseTable {
 		default: (q) => {
 			const ctx = getRequestContext();
 			return ctx
-				? q.where({ OR: [{ accountId: null }, { accountId: { in: [...ctx.accountIds] } }] })
+				? q.where({
+						OR: [
+							{ accountId: null },
+							{ accountId: { in: [...ctx.accountIds] } },
+						],
+					})
 				: q;
 		},
 	});

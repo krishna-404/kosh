@@ -98,8 +98,11 @@ export const superAdminRouter = {
 	deleteFlag,
 };
 
+/** @public For the super-admin console (not built yet). */
 export type SuperAdminRouter = RouterClient<typeof superAdminRouter>;
+/** @public */
 export type SuperAdminRouterInputs = InferRouterInputs<typeof superAdminRouter>;
+/** @public */
 export type SuperAdminRouterOutputs = InferRouterOutputs<
 	typeof superAdminRouter
 >;

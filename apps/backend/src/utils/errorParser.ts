@@ -132,7 +132,7 @@ function extractZodError(error: unknown): ZodError | null {
 	return null;
 }
 
-export function orpcErrorParser(
+function orpcErrorParser(
 	error: Error,
 	ctx: { handler?: string } = {},
 ): DomainError {
@@ -270,8 +270,12 @@ export function orpcErrorParser(
 	// A missing column or table is a fault of ours, not a missing resource: it
 	// stays a 500 and reaches Sentry (ported from MyPropInfo, where a deploy's
 	// old container read a renamed column and the person was told 404).
-	const isSchemaFault = /\b(column|relation|function|type|schema)\b.*does not exist/.test(dbMsg);
-	if (!isSchemaFault && (dbMsg.includes("not found") || dbMsg.includes("does not exist"))) {
+	const isSchemaFault =
+		/\b(column|relation|function|type|schema)\b.*does not exist/.test(dbMsg);
+	if (
+		!isSchemaFault &&
+		(dbMsg.includes("not found") || dbMsg.includes("does not exist"))
+	) {
 		return {
 			code: "NOT_FOUND",
 			httpStatus: 404,

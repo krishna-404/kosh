@@ -45,7 +45,8 @@ const createPerson = rpcPortfolioProcedure
 	.input(personCreateZod)
 	.output(created)
 	.handler(({ input, context: { user } }) => {
-		if (requireAccess().personLevels.size >= MAX_PEOPLE) throw tooMany("people", MAX_PEOPLE);
+		if (requireAccess().personLevels.size >= MAX_PEOPLE)
+			throw tooMany("people", MAX_PEOPLE);
 		return db.$transaction(async () => {
 			const person = await db.persons.create({
 				displayName: input.displayName,
@@ -69,7 +70,9 @@ const updatePerson = rpcPortfolioProcedure
 	.output(ok)
 	.handler(async ({ input, context: { user } }) => {
 		requirePersonLevel(input.personId, "owner");
-		const current = await db.persons.find(input.personId).select("linkedUserId");
+		const current = await db.persons
+			.find(input.personId)
+			.select("linkedUserId");
 		// "This is me" can be set to the caller or cleared by the caller — one
 		// owner cannot point a holder at another login, or unlink someone else.
 		if (
@@ -84,7 +87,9 @@ const updatePerson = rpcPortfolioProcedure
 					: "Only the person this is can unlink themselves",
 			});
 		await db.persons.where({ id: input.personId }).update({
-			...(input.displayName !== undefined ? { displayName: input.displayName } : {}),
+			...(input.displayName !== undefined
+				? { displayName: input.displayName }
+				: {}),
 			...(input.kind !== undefined ? { kind: input.kind } : {}),
 			...(input.isMe !== undefined
 				? { linkedUserId: input.isMe ? user.id : null }
@@ -101,7 +106,8 @@ const createAccount = rpcPortfolioProcedure
 	.output(created)
 	.handler(async ({ input, context: { user } }) => {
 		requirePersonLevel(input.personId, "owner");
-		if (requireAccess().accountLevels.size >= MAX_ACCOUNTS) throw tooMany("accounts", MAX_ACCOUNTS);
+		if (requireAccess().accountLevels.size >= MAX_ACCOUNTS)
+			throw tooMany("accounts", MAX_ACCOUNTS);
 		const account = await db.brokerAccounts.create({
 			personId: input.personId,
 			broker: input.broker,
@@ -144,7 +150,10 @@ const assertVisible = (accountIds: string[]): void => {
 /** The caller's own group, or "not found" — other people's groups do not exist to them. */
 async function requireOwnGroup(groupId: string): Promise<void> {
 	if (!(await db.accountGroups.where({ id: groupId }).exists()))
-		throw new ORPCError("NOT_FOUND", { status: 404, message: "Group not found" });
+		throw new ORPCError("NOT_FOUND", {
+			status: 404,
+			message: "Group not found",
+		});
 }
 
 async function replaceMembers(groupId: string, accountIds: string[]) {
@@ -161,7 +170,8 @@ const createGroup = rpcPortfolioProcedure
 	.output(created)
 	.handler(async ({ input, context: { user } }) => {
 		assertVisible(input.accountIds);
-		if ((await db.accountGroups.count()) >= MAX_GROUPS) throw tooMany("groups", MAX_GROUPS);
+		if ((await db.accountGroups.count()) >= MAX_GROUPS)
+			throw tooMany("groups", MAX_GROUPS);
 		return db.$transaction(async () => {
 			const group = await db.accountGroups.create({
 				name: input.name,
@@ -184,7 +194,8 @@ const updateGroup = rpcPortfolioProcedure
 				...(input.name !== undefined ? { name: input.name } : {}),
 				...(input.kind !== undefined ? { kind: input.kind } : {}),
 			});
-			if (input.accountIds) await replaceMembers(input.groupId, input.accountIds);
+			if (input.accountIds)
+				await replaceMembers(input.groupId, input.accountIds);
 		});
 		return { ok: true as const };
 	});
@@ -218,7 +229,9 @@ const listGroups = rpcPortfolioProcedure
 			.select("groupId", "accountId");
 		return groups.map((g) => ({
 			...g,
-			accountIds: members.filter((m) => m.groupId === g.id).map((m) => m.accountId),
+			accountIds: members
+				.filter((m) => m.groupId === g.id)
+				.map((m) => m.accountId),
 		}));
 	});
 

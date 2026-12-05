@@ -8,7 +8,7 @@ export interface FetchedFile {
 	bytes: Buffer;
 }
 
-export type MarketFetcher = (url: string) => Promise<FetchedFile>;
+type MarketFetcher = (url: string) => Promise<FetchedFile>;
 
 // NSE's archive turns away requests that do not look like a browser's.
 const USER_AGENT =
@@ -30,13 +30,19 @@ const liveFetcher: MarketFetcher = async (url) => {
 				await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
 				continue;
 			}
-			return { status: response.status, bytes: Buffer.from(await response.arrayBuffer()) };
+			return {
+				status: response.status,
+				bytes: Buffer.from(await response.arrayBuffer()),
+			};
 		} catch (error) {
 			lastError = error;
-			if (attempt < ATTEMPTS) await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
+			if (attempt < ATTEMPTS)
+				await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
 		}
 	}
-	throw lastError instanceof Error ? lastError : new Error(`Could not fetch ${url}`);
+	throw lastError instanceof Error
+		? lastError
+		: new Error(`Could not fetch ${url}`);
 };
 
 let current: MarketFetcher = liveFetcher;

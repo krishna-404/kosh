@@ -32,8 +32,8 @@ import { ulid } from "ulid";
  * server-stamped, never accepted as client input.
  * TODO(kosh): move to zod-schemas if the frontend ever needs to render it.
  */
+/** @public Read by migration 0009, which knip does not look at. */
 export const EVENT_ACTOR_ENUM = ["system", "user"] as const;
-export type EventActor = (typeof EVENT_ACTOR_ENUM)[number];
 
 export const BaseTable = createBaseTable({
 	autoForeignKeys: false,

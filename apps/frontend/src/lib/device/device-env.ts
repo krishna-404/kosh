@@ -40,7 +40,7 @@ export function appPlatformOf(signals: Signals): AppPlatform {
 }
 
 /** What the install sheet shows the app on: the kind of device in the person's hand. */
-export type InstallFormFactor = "PHONE" | "TABLET" | "COMPUTER";
+type InstallFormFactor = "PHONE" | "TABLET" | "COMPUTER";
 
 /**
  * Phones by their user agent, tablets by theirs (an iPad that reports a Mac
@@ -56,15 +56,6 @@ export function installFormFactorOf({ ua, maxTouchPoints, shortSide }: { ua: str
 	if (maxTouchPoints > 1 && shortSide >= 600 && !/Windows NT|CrOS|Linux x86_64/.test(ua)) return "TABLET";
 	return "COMPUTER";
 }
-
-export const currentInstallFormFactor = (): InstallFormFactor =>
-	isBrowser
-		? installFormFactorOf({
-				ua: navigator.userAgent,
-				maxTouchPoints: navigator.maxTouchPoints ?? 0,
-				shortSide: Math.min(window.screen?.width ?? 0, window.screen?.height ?? 0),
-			})
-		: "PHONE";
 
 /** This page is the installed app: display mode, iOS's own flag, or an Android TWA's referrer. */
 const isStandalone = (): boolean => {

@@ -7,7 +7,7 @@ export const RETRY_MS = 3_000;
 /** …or this long once it keeps dropping (a proxy that will not hold it open). */
 export const FALLBACK_RETRY_MS = 60_000;
 /** A stream that lasted this long was healthy: its drop starts the count again. */
-export const HEALTHY_MS = 20_000;
+const HEALTHY_MS = 20_000;
 /** Changes that arrive together are read again once. */
 const REFRESH_DEBOUNCE_MS = 400;
 

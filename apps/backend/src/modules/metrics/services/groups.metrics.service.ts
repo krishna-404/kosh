@@ -1,6 +1,10 @@
 import { db } from "@backend/db/db";
 import type { CloseSeries } from "@backend/modules/market-data/services/prices.market.service";
-import type { GroupsCompared, Period, WhatIf } from "@connected-repo/zod-schemas/kosh/money.zod";
+import type {
+	GroupsCompared,
+	Period,
+	WhatIf,
+} from "@connected-repo/zod-schemas/kosh/money.zod";
 import { ORPCError } from "@orpc/server";
 import { money } from "./dates.metrics";
 import {
@@ -27,28 +31,40 @@ interface GroupData {
 }
 
 async function loadGroups(): Promise<GroupData[]> {
-	const groups = await db.accountGroups.order({ name: "ASC" }).select("id", "name", "kind");
+	const groups = await db.accountGroups
+		.order({ name: "ASC" })
+		.select("id", "name", "kind");
 	if (groups.length === 0) return [];
 	const members = await db.accountGroupMembers
 		.where({ groupId: { in: groups.map((g) => g.id) } })
 		.select("groupId", "accountId");
 	const out: GroupData[] = [];
 	for (const g of groups) {
-		const accountIds = members.filter((m) => m.groupId === g.id).map((m) => m.accountId);
+		const accountIds = members
+			.filter((m) => m.groupId === g.id)
+			.map((m) => m.accountId);
 		out.push({ ...g, accountIds, selection: await loadSelection(accountIds) });
 	}
 	return out;
 }
 
-export async function getGroupsCompared(period: Period): Promise<GroupsCompared> {
+export async function getGroupsCompared(
+	period: Period,
+): Promise<GroupsCompared> {
 	const groups = await loadGroups();
 	const { list, closes } = await loadBenchmarks();
-	const nifty = closes.get(list.find((b) => b.slug === "nifty50")?.instrumentId ?? "");
-	const thisYear = Number((groups[0]?.selection.today ?? new Date().toISOString()).slice(0, 4));
+	const nifty = closes.get(
+		list.find((b) => b.slug === "nifty50")?.instrumentId ?? "",
+	);
+	const thisYear = Number(
+		(groups[0]?.selection.today ?? new Date().toISOString()).slice(0, 4),
+	);
 
 	const firstYear = Math.min(
 		thisYear,
-		...groups.map((g) => Number((g.selection.start ?? `${thisYear}`).slice(0, 4))),
+		...groups.map((g) =>
+			Number((g.selection.start ?? `${thisYear}`).slice(0, 4)),
+		),
 	);
 	const years: GroupsCompared["years"] = [];
 	const tally = new Map<string, { ahead: number; counted: number }>();
@@ -56,12 +72,19 @@ export async function getGroupsCompared(period: Period): Promise<GroupsCompared>
 		const cells = groups.map((g) => {
 			const s = g.selection;
 			// Only a year the group existed for, start to finish, is a fair year.
-			if (s.start === null || s.start > `${year}-12-31`) return { groupId: g.id, points: null, partial: false };
-			const w = { from: `${year - 1}-12-31`, to: year === thisYear ? s.today : `${year}-12-31` };
+			if (s.start === null || s.start > `${year}-12-31`)
+				return { groupId: g.id, points: null, partial: false };
+			const w = {
+				from: `${year - 1}-12-31`,
+				to: year === thisYear ? s.today : `${year}-12-31`,
+			};
 			const gross = coreReturns(s, w);
 			const core = afterFees(s, gross, w) ?? gross;
 			const shadow = shadowOf(core, w, nifty);
-			const points = core.xirr !== null && shadow.xirr !== null ? core.xirr - shadow.xirr : null;
+			const points =
+				core.xirr !== null && shadow.xirr !== null
+					? core.xirr - shadow.xirr
+					: null;
 			const full = year < thisYear && s.start <= `${year}-01-01`;
 			if (full && points !== null) {
 				const t = tally.get(g.id) ?? { ahead: 0, counted: 0 };
@@ -92,7 +115,10 @@ export async function getGroupsCompared(period: Period): Promise<GroupsCompared>
 			const core = net ?? gross;
 			const shadow = shadowOf(core, w, nifty);
 			const before = net ? shadowOf(gross, w, nifty) : null;
-			const days = g.selection.start === null ? 0 : Math.round((Date.parse(w.to) - Date.parse(w.from)) / 86_400_000);
+			const days =
+				g.selection.start === null
+					? 0
+					: Math.round((Date.parse(w.to) - Date.parse(w.from)) / 86_400_000);
 			return {
 				groupId: g.id,
 				name: g.name,
@@ -101,18 +127,29 @@ export async function getGroupsCompared(period: Period): Promise<GroupsCompared>
 				value: money(core.closing),
 				xirr: core.xirr,
 				benchmarkXirr: shadow.xirr,
-				aheadPoints: core.xirr !== null && shadow.xirr !== null ? core.xirr - shadow.xirr : null,
-				aheadAmount: shadow.value === null ? null : money(core.closing - shadow.value),
+				aheadPoints:
+					core.xirr !== null && shadow.xirr !== null
+						? core.xirr - shadow.xirr
+						: null,
+				aheadAmount:
+					shadow.value === null ? null : money(core.closing - shadow.value),
 				shortHistory: days < 365,
 				empty: g.selection.start === null,
 				yearsAhead: tally.get(g.id)?.ahead ?? 0,
 				yearsCounted: tally.get(g.id)?.counted ?? 0,
 				fees: net
 					? {
-							total: money(net.flows.reduce((sum, f) => (f.what === "manager_fee" ? sum + f.amount : sum), 0)),
+							total: money(
+								net.flows.reduce(
+									(sum, f) => (f.what === "manager_fee" ? sum + f.amount : sum),
+									0,
+								),
+							),
 							xirrBefore: gross.xirr,
 							aheadPointsBefore:
-								gross.xirr !== null && before && before.xirr !== null ? gross.xirr - before.xirr : null,
+								gross.xirr !== null && before && before.xirr !== null
+									? gross.xirr - before.xirr
+									: null,
 						}
 					: null,
 			};
@@ -141,10 +178,17 @@ function indexOf(selection: Selection): CloseSeries | undefined {
  * "What if this group's money had followed another group?" — the group's
  * own deposits and withdrawals, earning what each other group earned.
  */
-export async function getWhatIf(groupId: string, period: Period): Promise<WhatIf> {
+export async function getWhatIf(
+	groupId: string,
+	period: Period,
+): Promise<WhatIf> {
 	const groups = await loadGroups();
 	const mine = groups.find((g) => g.id === groupId);
-	if (!mine) throw new ORPCError("NOT_FOUND", { status: 404, message: "Group not found" });
+	if (!mine)
+		throw new ORPCError("NOT_FOUND", {
+			status: 404,
+			message: "Group not found",
+		});
 	const w = windowFor(mine.selection, period);
 	const core = coreReturns(mine.selection, w);
 	const { list, closes } = await loadBenchmarks();
@@ -154,7 +198,11 @@ export async function getWhatIf(groupId: string, period: Period): Promise<WhatIf
 		...groups
 			// A group that shares an account with this one is partly the same money:
 			// following it would be following yourself. It is left out.
-			.filter((g) => g.id !== mine.id && !g.accountIds.some((id) => mine.accountIds.includes(id)))
+			.filter(
+				(g) =>
+					g.id !== mine.id &&
+					!g.accountIds.some((id) => mine.accountIds.includes(id)),
+			)
 			.map((g) => {
 				const shadow = shadowOf(core, w, indexOf(g.selection));
 				// Only fair if the other group was already running when this money first arrived.
@@ -164,18 +212,29 @@ export async function getWhatIf(groupId: string, period: Period): Promise<WhatIf
 					name: g.name,
 					kind: "group" as const,
 					value: fair ? money(shadow.value as number) : null,
-					why: fair ? null : g.selection.start === null ? ("nothing_uploaded" as const) : ("started_later" as const),
+					why: fair
+						? null
+						: g.selection.start === null
+							? ("nothing_uploaded" as const)
+							: ("started_later" as const),
 				};
 			}),
 		...list.map((b) => {
 			const shadow = shadowOf(core, w, closes.get(b.instrumentId));
-			return { id: b.slug, name: b.name, kind: "benchmark" as const, value: shadow.value === null ? null : money(shadow.value) };
+			return {
+				id: b.slug,
+				name: b.name,
+				kind: "benchmark" as const,
+				value: shadow.value === null ? null : money(shadow.value),
+			};
 		}),
 	];
 	return {
 		groupId: mine.id,
 		name: mine.name,
 		value: money(core.closing),
-		rows: rows.sort((a, b) => Number(b.value ?? -Infinity) - Number(a.value ?? -Infinity)),
+		rows: rows.sort(
+			(a, b) => Number(b.value ?? -Infinity) - Number(a.value ?? -Infinity),
+		),
 	};
 }
