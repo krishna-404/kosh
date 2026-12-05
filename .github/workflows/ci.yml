@@ -67,8 +67,15 @@ jobs:
 
       # Known advisories in production dependencies stop the merge; dev-only
       # tooling is left to Dependabot.
+      # yarn exits with a mask of every severity it found (1 info, 2 low,
+      # 4 moderate, 8 high, 16 critical), whatever --level prints: only
+      # high and critical fail the step.
       - name: Audit dependencies
-        run: yarn audit --groups dependencies --level high
+        run: |
+          set +e
+          yarn audit --groups dependencies --level high
+          code=$?
+          [ $((code & 24)) -eq 0 ]
 
       # Blocking: colours and fonts live only in the design tokens, and the app
       # reaches MUI only through the shared UI package.

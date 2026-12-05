@@ -47,5 +47,9 @@
 	"workspaces": [
 		"apps/*",
 		"packages/*"
-	]
+	],
+	"resolutions": {
+		"@grpc/grpc-js": "^1.14.5",
+		"ws": "^8.23.0"
+	}
 }

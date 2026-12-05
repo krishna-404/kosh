@@ -1,5 +1,7 @@
 import { db } from "@backend/db/db";
+import { auth } from "@backend/modules/auth/auth.config";
 import { createCustomAdapterOrchid } from "@backend/modules/auth/orchid-adapter/custom_adapter.orchid_adapter";
+import { orchidAdapter } from "@backend/modules/auth/orchid-adapter/factory.orchid_adapter";
 import { defaultContext } from "@backend/test/setup";
 import type {
 	AdapterFactoryCustomizeAdapterCreator,
@@ -31,6 +33,8 @@ const eq = (field: string, value: string): CleanedWhere => ({
 	value,
 	operator: "eq",
 	connector: "AND",
+	// Better Auth 1.7 names the comparison's case handling on every clause.
+	mode: "sensitive",
 });
 
 describe("createCustomAdapterOrchid — update contract", () => {
@@ -95,5 +99,21 @@ describe("createCustomAdapterOrchid — update contract", () => {
 			.where({ id: sessionId })
 			.take();
 		expect(persisted.ipAddress).not.toBe("198.51.100.7");
+	});
+});
+
+describe("the adapter hands Better Auth dates (Sentry logs, 2026-11-17 onwards)", () => {
+	it("returns a session's timestamps as Dates, so a cached session passes Better Auth's check", async () => {
+		const adapter = orchidAdapter(db)(auth.options);
+		if (!defaultContext) throw new Error("defaultContext not initialized");
+		const session = await adapter.findOne<{
+			createdAt: unknown;
+			expiresAt: unknown;
+		}>({
+			model: "session",
+			where: [{ field: "id", value: defaultContext.session.id }],
+		});
+		expect(session?.createdAt).toBeInstanceOf(Date);
+		expect(session?.expiresAt).toBeInstanceOf(Date);
 	});
 });

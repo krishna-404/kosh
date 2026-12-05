@@ -43,6 +43,20 @@ export const orchidAdapter = (
 						cb: (trx: DBTransactionAdapter<BetterAuthOptions>) => Promise<R>,
 				  ) => Promise<R>),
 			disableIdGeneration: true,
+			// The auth tables keep timestamps as numbers (`timestampNumber`), and Better Auth checks a
+			// cached session's dates as dates: every cookie-cache read failed and fell back to the
+			// database (Sentry logs, ×101 since Better Auth 1.7.18 on 2026-11-17: "Cookie cache payload
+			// failed schema validation"). A number on a date field leaves the adapter as a Date.
+			customTransformOutput: ({
+				data,
+				fieldAttributes,
+			}: {
+				data: unknown;
+				fieldAttributes: { type: unknown };
+			}) =>
+				fieldAttributes.type === "date" && typeof data === "number"
+					? new Date(data)
+					: data,
 		},
 	};
 

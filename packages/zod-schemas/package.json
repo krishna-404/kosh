@@ -2,7 +2,7 @@
 	"author": "Balkrishna Agarwal",
 	"description": "Common Zod Schemas to be used everywhere",
 	"dependencies": {
-		"@faker-js/faker": "^10.3.0"
+		"@faker-js/faker": "^10.5.0"
 	},
 	"devDependencies": {
 		"@connected-repo/typescript-config": "*",

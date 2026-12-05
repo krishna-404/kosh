@@ -61,7 +61,7 @@ Every change leaves the code at least as modular as it found it. Run the `hygien
 - **Dev**: `yarn dev`
 - **Build**: `yarn build`
 - **Check**: `yarn lint`, `yarn format`, `yarn check-types`, `yarn knip`
-- **Gates**: `.githooks` (set by `yarn install`): pre-commit runs Biome on staged files; pre-push runs knip and check-types. CI blocks on lint, knip, `yarn audit --groups dependencies --level high`, the design guard, tests, e2e and both Docker images. Something used only from an ignored place (a migration, a console not built yet) is exported with a `/** @public */` note, not left for knip to flag.
+- **Gates**: `.githooks` (set by `yarn install`): pre-commit runs Biome on staged files; pre-push runs knip and check-types. CI blocks on lint, knip, high or critical advisories in production dependencies (`yarn audit --groups dependencies`), the design guard, tests, e2e and both Docker images. Something used only from an ignored place (a migration, a console not built yet) is exported with a `/** @public */` note, not left for knip to flag.
 - **DB**: `yarn db g <name>`, `yarn db up`, `yarn db seed`
 
 ## Module Deep Dives

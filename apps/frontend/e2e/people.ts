@@ -14,7 +14,7 @@ export const api = <T,>(page: Page, path: string, input: unknown = {}): Promise<
       const response = await fetch(url as string, {
         method: 'POST',
         credentials: 'include',
-        headers: { 'content-type': 'application/json', 'x-csrf-token': 'orpc', authorization: 'Bearer token' },
+        headers: { 'content-type': 'application/json', 'x-csrf-token': 'orpc' },
         body: JSON.stringify({ json: body }),
       });
       const parsed = await response.json();
