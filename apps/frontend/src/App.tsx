@@ -9,13 +9,12 @@
 import { LoadingSpinner } from "@connected-repo/ui-mui/components/LoadingSpinner";
 import { SnackProvider, useSnack } from "@connected-repo/ui-mui/kosh/SnackProvider";
 import { KoshThemeProvider } from "@connected-repo/ui-mui/theme/ThemeProvider";
-import { CustomErrorBoundary } from "@frontend/components/error_fallback";
+import { AppErrorBoundary } from "@frontend/components/AppErrorBoundary";
 import { BOTTOM_NAV_HEIGHT } from "@frontend/components/layout/PhoneBars";
 import { PwaInstallHost } from "@frontend/components/notifications/PwaInstallHost";
 import { UpdateRequiredScreen } from "@frontend/components/pwa/UpdateRequiredScreen";
 import { router } from "@frontend/router";
 import { bindNotifier } from "@frontend/utils/notify";
-import { ErrorBoundary } from "@sentry/react";
 import { Suspense, useEffect } from "react";
 import { RouterProvider } from "react-router";
 
@@ -37,16 +36,11 @@ function App() {
 				{/* Over everything, outside the router: shows even when a screen has failed. */}
 				<UpdateRequiredScreen />
 				<Suspense fallback={<LoadingSpinner text="Loading..." />}>
-					<ErrorBoundary
-						fallback={<CustomErrorBoundary />}
-						beforeCapture={(scope) => {
-							scope.setTag("level", "top-level");
-						}}
-					>
+					<AppErrorBoundary>
 						<PwaInstallHost>
 							<RouterProvider router={router} />
 						</PwaInstallHost>
-					</ErrorBoundary>
+					</AppErrorBoundary>
 				</Suspense>
 			</SnackProvider>
 		</KoshThemeProvider>

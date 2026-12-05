@@ -61,7 +61,24 @@ const link = new RPCLink({
         console.debug("[oRPC] Request aborted or stream closed (expected during navigation)");
         return;
       };
-      
+
+      // The network dropped the request (a phone cutting fetches when the app
+      // goes to the background, a lost connection): a warning, not an error
+      // to chase; the query retries on its own. A response cut mid-body reads
+      // "Cannot parse response body" (ported from MyPropInfo, where these
+      // were ~600 false errors in one Sentry sweep).
+      const isNetworkDrop =
+        causeName === "TypeError" &&
+        /load failed|failed to fetch|networkerror|network connection was lost/i.test(causeMessage);
+      if (
+        isNetworkDrop ||
+        /^(load failed|failed to fetch)\b/i.test(errorMessage) ||
+        errorMessage.startsWith("Cannot parse response body")
+      ) {
+        console.warn("[oRPC] Network dropped the request", causeMessage || errorMessage);
+        return;
+      }
+
       // Check if this is an authentication error (401)
       const isAuthError = 
         err.status === 401 ||
