@@ -1,8 +1,10 @@
 import {
+	notificationRequestedEventDef,
 	subscriptionAlertWebhookTaskDef,
 	userCreatedEventDef,
 	userDeletedEventDef,
 } from "@backend/events/events.schema";
+import { notificationRequestedHandler } from "@backend/modules/notifications/services/notify.notifications.service";
 import { userCreatedNotificationHandler } from "@backend/modules/users/notifications/user_created.notifications.user";
 import { userDeletedNotificationHandler } from "@backend/modules/users/notifications/user_deleted.notifications.user";
 import { subscriptionAlertWebhookHandler } from "@backend/modules/webhook_calls/handlers/subscription_alert_webhook.handler";
@@ -51,6 +53,14 @@ export const startEventBus = (): Promise<void> => {
 					task_name: "user.deleted",
 					eventDef: userDeletedEventDef,
 					handler: userDeletedNotificationHandler,
+				}),
+			);
+
+			tbus.registerHandler(
+				createEventHandler({
+					task_name: "notification.requested",
+					eventDef: notificationRequestedEventDef,
+					handler: notificationRequestedHandler,
 				}),
 			);
 

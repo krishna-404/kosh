@@ -120,6 +120,10 @@ const routerObjectWithNavbar: ReactRouterWithNavbar[] = [
 					page(ROUTES.access, () => import("@frontend/modules/access/pages/WhoCanSeeWhat.page")),
 					page(ROUTES.activity, () => import("@frontend/modules/activity/pages/Activity.page")),
 					page(ROUTES.profile, () => import("@frontend/modules/profile/pages/Profile.page")),
+					page(
+						ROUTES.notifications,
+						() => import("@frontend/modules/profile/pages/NotificationPreferences.page"),
+					),
 					...devPages,
 				],
 			},

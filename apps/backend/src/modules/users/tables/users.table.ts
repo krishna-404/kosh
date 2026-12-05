@@ -6,6 +6,7 @@ import {
 import { orchidToTbusQueryAdapter } from "@backend/events/events.utils";
 import { tbus } from "@backend/events/tbus";
 import type { Asks } from "@connected-repo/zod-schemas/device/asks";
+import type { NotificationPreferences } from "@connected-repo/zod-schemas/notifications/notifications";
 
 export class UserTable extends BaseTable {
 	readonly table = "users";
@@ -22,6 +23,8 @@ export class UserTable extends BaseTable {
 		themeSetting: t.themeSettingEnum(),
 		// The device asks answered (push, install): "Not now" holds on every device.
 		asks: t.json<Asks>().nullable(),
+		// Which ways each kind of message reaches them; absent is the quiet default.
+		notificationPrefs: t.json<NotificationPreferences>().nullable(),
 		...t.timestampsAsNumbers(),
 	}));
 

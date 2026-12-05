@@ -26,6 +26,7 @@ export const ROUTES = {
 	access: "/access",
 	activity: "/activity",
 	profile: "/profile",
+	notifications: "/profile/notifications",
 } as const;
 
 /** One account's own page. */

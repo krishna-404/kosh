@@ -8,11 +8,15 @@ import { Box } from "@connected-repo/ui-mui/layout/Box";
 import type { DeviceListItem } from "@connected-repo/zod-schemas/device/device.zod";
 import { usePwaInstallCtx } from "@frontend/components/notifications/PwaInstallHost";
 import { ASKS_COPY } from "@frontend/copy/asks.copy";
+import { ROUTES } from "@frontend/copy/nav.copy";
+import { NOTIFICATIONS_COPY } from "@frontend/copy/notifications.copy";
 import { useDeviceHere } from "@frontend/lib/device/use-device-here";
+import { useNotificationPreferences } from "@frontend/lib/notifications/use-notification-preferences";
 import { blockedHelpHere, usePushSwitch } from "@frontend/lib/push/use-push-switch";
 import { orpc } from "@frontend/utils/orpc.tanstack.client";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+import { useNavigate } from "react-router";
 
 const PLATFORM_WORDS = { ios: "iPhone or iPad", android: "Android", desktop: "Computer" } as const;
 
@@ -52,6 +56,8 @@ export const NotificationSettings = () => {
 	const here = useDeviceHere();
 	const devices = useQuery(orpc.devices.list.queryOptions());
 	const { standing, isPending, turnOn, turnOff } = usePushSwitch();
+	const email = useNotificationPreferences();
+	const navigate = useNavigate();
 	const isInstalledHere = pwa.isStandalone || pwa.isInstalled || here.data?.installedHere === true;
 	const others = devices.data?.filter((device) => !device.isThisDevice) ?? [];
 
@@ -65,7 +71,7 @@ export const NotificationSettings = () => {
 	}[standing];
 
 	return (
-		<SectionCard title="This device" subtitle="Installs and notifications are per device.">
+		<SectionCard title="Notifications and this device" subtitle="Installs and push are per device; email follows you.">
 			<Row
 				title="Kosh app"
 				detail={
@@ -112,6 +118,32 @@ export const NotificationSettings = () => {
 							slotProps={{ input: { "aria-label": "Push notifications on this device" } }}
 						/>
 					) : null
+				}
+			/>
+			<Row
+				title={NOTIFICATIONS_COPY.emailRow}
+				detail={email.isEmailOn ? NOTIFICATIONS_COPY.emailOn : NOTIFICATIONS_COPY.emailOff}
+				trailing={
+					<Switch
+						checked={email.isEmailOn}
+						disabled={!email.preferences || email.isSaving}
+						onChange={(event) => email.setAllEmail(event.target.checked)}
+						slotProps={{ input: { "aria-label": "Email notifications" } }}
+					/>
+				}
+			/>
+			<Row
+				title={NOTIFICATIONS_COPY.chooseRow}
+				detail={NOTIFICATIONS_COPY.chooseBody}
+				trailing={
+					<Button
+						variant="outlined"
+						size="small"
+						onClick={() => navigate(ROUTES.notifications)}
+						data-testid="notification-choices"
+					>
+						{NOTIFICATIONS_COPY.choose}
+					</Button>
 				}
 			/>
 			{others.length > 0 && (

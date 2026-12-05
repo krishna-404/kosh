@@ -2,7 +2,9 @@ import { workflow } from "@novu/framework";
 
 /**
  * "Someone shared accounts with you" — sent when an owner shares with an
- * address, whether or not a login for it exists yet.
+ * address that is not a Kosh login yet (an invite). Someone who already uses
+ * Kosh is told through `notify()` and the `activity` workflow instead, on the
+ * channels they chose.
  *
  * For the family's privacy the message never carries an amount: only who
  * shared, how many accounts, and what the level allows.

@@ -7,7 +7,11 @@ import {
 	listUploads,
 	undoUpload,
 } from "@backend/modules/imports/services/uploads.imports.service";
-import { notifyQuestions } from "@backend/modules/portfolio/services/notify.portfolio.service";
+import {
+	notifyQuestions,
+	notifyStatementAdded,
+	notifyUploadUndone,
+} from "@backend/modules/portfolio/services/notify.portfolio.service";
 import { rpcPortfolioProcedure } from "@backend/procedures/protected.procedure";
 import {
 	TEMPLATE_CASH_EXAMPLE,
@@ -41,11 +45,9 @@ const apply = rpcPortfolioProcedure
 	.handler(async ({ input, context: { user } }) => {
 		const applied = await applyStatement(input);
 		// The uploader has just been shown the questions; the others who can answer are told.
-		notifyQuestions({
-			accountId: input.accountId,
-			count: applied.questions,
-			by: { id: user.id, name: user.name },
-		});
+		const by = { id: user.id, name: user.name };
+		notifyQuestions({ accountId: input.accountId, count: applied.questions, by });
+		notifyStatementAdded({ accountId: input.accountId, fileName: input.fileName, questions: applied.questions, by });
 		return applied;
 	});
 
@@ -54,8 +56,9 @@ const undo = rpcPortfolioProcedure
 		z.object({ batchId: z.string(), reason: z.string().max(500).optional() }),
 	)
 	.output(z.object({ ok: z.literal(true) }))
-	.handler(async ({ input }) => {
-		await undoUpload(input);
+	.handler(async ({ input, context: { user } }) => {
+		const undone = await undoUpload(input);
+		notifyUploadUndone({ ...undone, by: { id: user.id, name: user.name } });
 		return { ok: true as const };
 	});
 

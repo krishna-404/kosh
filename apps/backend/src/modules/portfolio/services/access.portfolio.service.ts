@@ -510,7 +510,16 @@ export async function grantAccess(input: {
 	target: AccessTarget;
 	email: string;
 	level: AccessLevel;
-}): Promise<{ grantId: string; pending: boolean; inviteToken: string | null; unchanged: boolean }> {
+}): Promise<{
+	grantId: string;
+	pending: boolean;
+	inviteToken: string | null;
+	unchanged: boolean;
+	/** The person's level before, when this changed it; null for a first share. */
+	previousLevel: AccessLevel | null;
+	/** The login it went to; null for an invite by address. */
+	userId: string | null;
+}> {
 	requireOwnerOf(input.target);
 	const { userId: me } = requireAccess();
 	const email = input.email.trim().toLowerCase();
@@ -564,7 +573,14 @@ export async function grantAccess(input: {
 		if (existing) {
 			const sameLevel = existing.level === input.level;
 			if (sameLevel && !isExpired(existing, now))
-				return { grantId: existing.id, pending: !user, inviteToken: null, unchanged: true };
+				return {
+					grantId: existing.id,
+					pending: !user,
+					inviteToken: null,
+					unchanged: true,
+					previousLevel: existing.level,
+					userId: user?.id ?? null,
+				};
 			if (!sameLevel) await assertNotLastOwner(existing);
 			await endGrant(
 				existing.id,
@@ -585,7 +601,14 @@ export async function grantAccess(input: {
 			// A changed level is not news; a first share is.
 			seenAt: existing ? now : null,
 		});
-		return { grantId: created.id, pending: !user, inviteToken, unchanged: false };
+		return {
+			grantId: created.id,
+			pending: !user,
+			inviteToken,
+			unchanged: false,
+			previousLevel: existing && existing.level !== input.level ? existing.level : null,
+			userId: user?.id ?? null,
+		};
 	});
 }
 
@@ -603,7 +626,12 @@ async function findLiveGrant(grantId: string) {
  * Take a grant away. An owner of the target can remove anyone (or cancel an
  * invite); anyone can remove themselves. The holder keeps an owner either way.
  */
-export async function revokeAccess(grantId: string): Promise<void> {
+export async function revokeAccess(grantId: string): Promise<{
+	/** Whom to tell they were removed, or null (they left, an invite, or they still see it through its holder). */
+	toldUserId: string | null;
+	accountId: string | null;
+	personId: string | null;
+}> {
 	const { userId: me } = requireAccess();
 	const grant = await findLiveGrant(grantId);
 	const isSelf = grant.userId === me;
@@ -650,6 +678,11 @@ export async function revokeAccess(grantId: string): Promise<void> {
 			}
 		}
 	});
+	return {
+		toldUserId: silent ? null : grant.userId,
+		accountId: grant.accountId,
+		personId: grant.personId,
+	};
 }
 
 /** Send an invite again: a fresh 14 days and a fresh link. Owners only. */

@@ -13,7 +13,7 @@ import {
 	getAccessNotices,
 	getInviteStatus,
 } from "@backend/modules/portfolio/services/directory.portfolio.service";
-import { notifyShared } from "@backend/modules/portfolio/services/notify.portfolio.service";
+import { notifyAccessChanged, notifyShared } from "@backend/modules/portfolio/services/notify.portfolio.service";
 import { rpcPortfolioProcedure } from "@backend/procedures/protected.procedure";
 import { rpcPublicProcedure } from "@backend/procedures/public.procedure";
 import {
@@ -51,7 +51,17 @@ const grant = rpcPortfolioProcedure
 			level: input.level,
 		});
 		// Sharing the same thing again is not news: nobody is written to twice for it.
-		if (!result.unchanged) notifyShared({ grantId: result.grantId, inviteToken: result.inviteToken, by: user });
+		// A new level for someone who had one is a change, told as such.
+		if (result.unchanged) return { grantId: result.grantId, pending: result.pending };
+		if (result.previousLevel !== null && result.userId !== null)
+			notifyAccessChanged({
+				userId: result.userId,
+				accountId: input.target.accountId ?? null,
+				personId: input.target.personId ?? null,
+				change: { level: input.level },
+				by: user,
+			});
+		else notifyShared({ grantId: result.grantId, inviteToken: result.inviteToken, by: user });
 		return { grantId: result.grantId, pending: result.pending };
 	});
 
@@ -59,8 +69,16 @@ const grant = rpcPortfolioProcedure
 const revoke = rpcPortfolioProcedure
 	.input(grantId)
 	.output(ok)
-	.handler(async ({ input }) => {
-		await revokeAccess(input.grantId);
+	.handler(async ({ input, context: { user } }) => {
+		const removed = await revokeAccess(input.grantId);
+		if (removed.toldUserId)
+			notifyAccessChanged({
+				userId: removed.toldUserId,
+				accountId: removed.accountId,
+				personId: removed.personId,
+				change: "removed",
+				by: user,
+			});
 		return { ok: true as const };
 	});
 

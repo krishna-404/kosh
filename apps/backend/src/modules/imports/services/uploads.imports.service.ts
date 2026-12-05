@@ -23,7 +23,7 @@ import { ORPCError } from "@orpc/server";
 export async function undoUpload(input: {
 	batchId: string;
 	reason?: string;
-}): Promise<void> {
+}): Promise<{ accountId: string; fileName: string | null }> {
 	const { userId } = requireAccess();
 	// Scoped: a batch of an account the caller cannot see is "not found".
 	const batch = await db.importBatches
@@ -87,6 +87,7 @@ export async function undoUpload(input: {
 			.update({ status: "retracted", retractionEventId: retraction.id });
 		await onLedgerChanged(batch.accountId);
 	});
+	return { accountId: batch.accountId, fileName: batch.fileName };
 }
 
 /** An account's uploads, newest first, with who made each and whether the caller may undo it. */

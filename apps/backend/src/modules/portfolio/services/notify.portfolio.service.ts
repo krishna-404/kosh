@@ -1,10 +1,8 @@
 import { env } from "@backend/configs/env.config";
 import { db } from "@backend/db/db";
+import { notify } from "@backend/modules/notifications/services/notify.notifications.service";
 import { logger } from "@backend/utils/logger.utils";
-import {
-	triggerNotification,
-	upsertSubscriber,
-} from "@backend/utils/notifications.utils";
+import { triggerNotification, upsertSubscriber } from "@backend/utils/notifications.utils";
 import type { AccessLevel } from "@connected-repo/zod-schemas/enums.zod";
 
 // Telling people about sharing. Best-effort and after the fact: sharing has
@@ -35,16 +33,23 @@ async function send(input: {
 				.unscope("default")
 				.find(grant.personId as string)
 				.get("displayName");
-	const user = grant.userId
-		? await db.users.find(grant.userId).select("id", "email", "name")
-		: null;
-	const email = user?.email ?? grant.invitedEmail;
+	// Someone who already uses Kosh is told the way they chose (notify).
+	if (grant.userId) {
+		const what = grant.accountId ? label : `all of ${label}'s accounts`;
+		await notify([grant.userId], "access_shared", {
+			title: `${firstName(input.by.name)} shared ${what} with you`,
+			body: `You ${LEVEL_WORDS[grant.level]}.`,
+			path: "/shared",
+		});
+		return;
+	}
+	const email = grant.invitedEmail;
 	if (!email) return;
 
 	// Someone who is not a login yet is reached as a subscriber of their own,
 	// keyed by the address, so nothing links them to an account before sign-in.
-	const subscriberId = user?.id ?? `invite:${email}`;
-	await upsertSubscriber(subscriberId, { email, firstName: user?.name });
+	const subscriberId = `invite:${email}`;
+	await upsertSubscriber(subscriberId, { email });
 
 	const path = input.inviteToken ? `/invite/${input.inviteToken}` : "/shared";
 	await triggerNotification({
@@ -103,23 +108,38 @@ export async function answerersOf(accountId: string, exceptUserId: string): Prom
 	return [...new Set(grants.map((g) => g.userId as string))].filter((id) => id !== exceptUserId);
 }
 
+/** A first name keeps a push title on one line: "Anil Mehta" → "Anil". */
+const firstName = (name: string): string => name.trim().split(/\s+/)[0] ?? name;
+
+const accountLabelOf = async (accountId: string): Promise<string | null> =>
+	(await db.brokerAccounts.unscope("default").where({ id: accountId }).select("label").takeOptional())?.label ?? null;
+
+/** Everyone besides `exceptUserId` who can see an account, directly or through its holder. */
+export async function viewersOf(accountId: string, exceptUserId: string): Promise<string[]> {
+	const account = await db.brokerAccounts.unscope("default").where({ id: accountId }).select("personId").takeOptional();
+	if (!account) return [];
+	const grants = await db.accessGrants
+		.where({
+			revokedAt: null,
+			userId: { not: null },
+			OR: [{ accountId }, { personId: account.personId, accountId: null }],
+		})
+		.select("userId", "expiresAt");
+	const now = Date.now();
+	return [
+		...new Set(grants.filter((g) => g.expiresAt === null || g.expiresAt > now).map((g) => g.userId as string)),
+	].filter((id) => id !== exceptUserId);
+}
+
 async function sendQuestions(input: { accountId: string; count: number; by: { id: string; name: string } }): Promise<void> {
-	const account = await db.brokerAccounts.unscope("default").where({ id: input.accountId }).select("label").takeOptional();
-	if (!account) return;
-	for (const userId of await answerersOf(input.accountId, input.by.id)) {
-		const user = await db.users.find(userId).select("id", "email", "name");
-		await upsertSubscriber(user.id, { email: user.email ?? undefined, firstName: user.name });
-		await triggerNotification({
-			workflowId: "questions-waiting",
-			subscriberId: user.id,
-			payload: {
-				uploaderName: input.by.name,
-				accountLabel: account.label,
-				count: input.count,
-				path: `/accounts/${input.accountId}?tab=statements`,
-			},
-		});
-	}
+	const label = await accountLabelOf(input.accountId);
+	if (!label) return;
+	const count = input.count === 1 ? "1 question needs" : `${input.count} questions need`;
+	await notify(await answerersOf(input.accountId, input.by.id), "questions_waiting", {
+		title: `${label}: ${count} an answer`,
+		body: `${firstName(input.by.name)} added a statement. Returns use Kosh’s best guess until someone answers.`,
+		path: `/accounts/${input.accountId}?tab=statements`,
+	});
 }
 
 /**
@@ -131,4 +151,85 @@ export function notifyQuestions(input: { accountId: string; count: number; by: {
 	void sendQuestions(input).catch((error) =>
 		logger.warn({ error, accountId: input.accountId }, "Could not send the questions notification"),
 	);
+}
+
+/**
+ * After a statement went in: tell the others who can see the account. Those
+ * who can answer its questions hear about the questions instead, once.
+ * Fire-and-forget.
+ */
+export function notifyStatementAdded(input: {
+	accountId: string;
+	fileName: string;
+	questions: number;
+	by: { id: string; name: string };
+}): void {
+	const run = async () => {
+		const label = await accountLabelOf(input.accountId);
+		if (!label) return;
+		const answerers = input.questions > 0 ? new Set(await answerersOf(input.accountId, input.by.id)) : new Set();
+		const others = (await viewersOf(input.accountId, input.by.id)).filter((id) => !answerers.has(id));
+		await notify(others, "statement_added", {
+			title: `${firstName(input.by.name)} added a statement to ${label}`,
+			body: input.fileName,
+			path: `/accounts/${input.accountId}?tab=statements`,
+		});
+	};
+	void run().catch((error) =>
+		logger.warn({ error, accountId: input.accountId }, "Could not send the statement notification"),
+	);
+}
+
+/** After an upload was taken back out: tell the others who can see the account. Fire-and-forget. */
+export function notifyUploadUndone(input: {
+	accountId: string;
+	fileName: string | null;
+	by: { id: string; name: string };
+}): void {
+	const run = async () => {
+		const label = await accountLabelOf(input.accountId);
+		if (!label) return;
+		await notify(await viewersOf(input.accountId, input.by.id), "upload_undone", {
+			title: `${firstName(input.by.name)} undid an upload on ${label}`,
+			body: input.fileName ? `${input.fileName}. Its trades and cash flows are out of the figures.` : "Its trades and cash flows are out of the figures.",
+			path: `/accounts/${input.accountId}?tab=statements`,
+		});
+	};
+	void run().catch((error) =>
+		logger.warn({ error, accountId: input.accountId }, "Could not send the undo notification"),
+	);
+}
+
+/**
+ * Someone's access changed: a new level, or removed. Told to them alone,
+ * whatever they chose, in the app at least. Fire-and-forget.
+ */
+export function notifyAccessChanged(input: {
+	userId: string;
+	accountId: string | null;
+	personId: string | null;
+	change: { level: AccessLevel } | "removed";
+	by: { name: string };
+}): void {
+	const run = async () => {
+		const label = input.accountId
+			? await accountLabelOf(input.accountId)
+			: ((await db.persons.unscope("default").where({ id: input.personId as string }).select("displayName").takeOptional())
+					?.displayName ?? null);
+		if (!label) return;
+		const what = input.accountId ? label : `all of ${label}'s accounts`;
+		const who = firstName(input.by.name);
+		await notify(
+			[input.userId],
+			"access_changed",
+			input.change === "removed"
+				? { title: `${who} removed your access to ${what}`, body: "It no longer shows in Kosh for you.", path: "/shared" }
+				: {
+						title: `${who} changed your access to ${what}`,
+						body: `You now ${LEVEL_WORDS[input.change.level]}.`,
+						path: "/shared",
+					},
+		);
+	};
+	void run().catch((error) => logger.warn({ error, userId: input.userId }, "Could not send the access notification"));
 }

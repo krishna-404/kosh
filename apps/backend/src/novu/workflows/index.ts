@@ -1,11 +1,6 @@
 import { accessSharedWorkflow } from "./access_shared.workflow";
+import { activityWorkflow } from "./activity.workflow";
 import { authEmailWorkflow } from "./auth_email.workflow";
-import { questionsWaitingWorkflow } from "./questions_waiting.workflow";
 import { userCreatedWorkflow } from "./user_created.workflow";
 
-export const novuWorkflows = [
-	userCreatedWorkflow,
-	accessSharedWorkflow,
-	questionsWaitingWorkflow,
-	authEmailWorkflow,
-];
+export const novuWorkflows = [userCreatedWorkflow, activityWorkflow, accessSharedWorkflow, authEmailWorkflow];

@@ -1,4 +1,5 @@
 import { env, isDev } from '@frontend/configs/env.config';
+import { NAVIGATE_MESSAGE } from '@frontend/utils/sw-navigate';
 import { initializeApp } from 'firebase/app';
 import { getMessaging, onBackgroundMessage } from 'firebase/messaging/sw';
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching';
@@ -83,6 +84,46 @@ try {
 // `onBackgroundMessage` only fires when the tab is NOT focused. When the
 // tab is focused, Firebase suppresses the OS notification and delivers the
 // message via `onMessage` on the main thread (see push.utils.ts).
+/** The page a tap on a push opens: Firebase's link, the app path it carries, or Activity. */
+const pushTargetOf = (notificationData: unknown): string => {
+  const data = (typeof notificationData === 'object' && notificationData !== null ? notificationData : {}) as {
+    url?: string;
+    FCM_MSG?: { fcmOptions?: { link?: string }; data?: { url?: string } };
+  };
+  return data.FCM_MSG?.fcmOptions?.link ?? data.FCM_MSG?.data?.url ?? data.url ?? '/activity';
+};
+
+/**
+ * A tap opens its screen in the app's own window (ported from MyPropInfo):
+ * the window already on it is focused; otherwise the open window is focused
+ * and told to go there (no reload, no second window,
+ * hooks/use-service-worker-navigation.ts); only with no window open is one
+ * opened. Another site's address is never opened.
+ */
+const openOrFocus = async (url: string) => {
+  const targetUrl = new URL(url, self.location.origin);
+  if (targetUrl.origin !== self.location.origin) return;
+  const clientsList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  const exact = clientsList.find((client) => client.url === targetUrl.href);
+  if (exact) return exact.focus();
+  const open = clientsList.find((client) => client.focused) ?? clientsList[0];
+  if (open) {
+    const focused = await open.focus();
+    focused.postMessage({ type: NAVIGATE_MESSAGE, path: `${targetUrl.pathname}${targetUrl.search}${targetUrl.hash}` });
+    return focused;
+  }
+  return self.clients.openWindow?.(targetUrl.href);
+};
+
+// Registered before Firebase's own listener (added by getMessaging below), so
+// a tap always opens something: Firebase's handler does nothing for a push
+// without a link and stops every other listener from running.
+self.addEventListener('notificationclick', (event) => {
+  event.stopImmediatePropagation();
+  event.notification.close();
+  event.waitUntil(openOrFocus(pushTargetOf(event.notification.data)));
+});
+
 if (env.VITE_FIREBASE_API_KEY && env.VITE_FIREBASE_PROJECT_ID && env.VITE_FIREBASE_MESSAGING_SENDER_ID && env.VITE_FIREBASE_APP_ID) {
   const firebaseApp = initializeApp({
     apiKey: env.VITE_FIREBASE_API_KEY,
@@ -94,13 +135,13 @@ if (env.VITE_FIREBASE_API_KEY && env.VITE_FIREBASE_PROJECT_ID && env.VITE_FIREBA
   const messaging = getMessaging(firebaseApp);
 
   onBackgroundMessage(messaging, (payload) => {
-    // User-visible push. Novu FCM provider maps the workflow's push step
-    // to `payload.notification` (title/body) and any custom fields to
-    // `payload.data`. Some browsers auto-render `notification` payloads without
-    // hitting this handler; we still call showNotification here so the click
-    // URL from `data.url` is applied.
-    const title = payload.notification?.title ?? payload.data?.title ?? 'Notification';
-    const body = payload.notification?.body ?? payload.data?.body ?? '';
+    // A push with `notification` (title and body: what Novu's FCM provider
+    // sends) has already been shown by Firebase before this runs; showing it
+    // here too was a duplicate of every push. Only a data-only push is shown
+    // by this worker.
+    if (payload.notification) return;
+    const title = payload.data?.title ?? 'Kosh';
+    const body = payload.data?.body ?? '';
     const url = payload.data?.url ?? payload.fcmOptions?.link ?? '/';
     void self.registration.showNotification(title, {
       body,
@@ -111,22 +152,3 @@ if (env.VITE_FIREBASE_API_KEY && env.VITE_FIREBASE_PROJECT_ID && env.VITE_FIREBA
     });
   });
 }
-
-self.addEventListener('notificationclick', (event) => {
-  event.notification.close();
-  const url = (event.notification.data as { url?: string } | undefined)?.url ?? '/';
-  event.waitUntil(
-    (async () => {
-      const targetUrl = new URL(url, self.location.origin).href;
-      const clientsList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-      for (const client of clientsList) {
-        if (client.url === targetUrl && 'focus' in client) {
-          return client.focus();
-        }
-      }
-      if (self.clients.openWindow) {
-        return self.clients.openWindow(targetUrl);
-      }
-    })(),
-  );
-});

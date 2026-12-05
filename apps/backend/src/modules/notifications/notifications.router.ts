@@ -1,3 +1,4 @@
+import { db } from "@backend/db/db";
 import { deviceKeyOf } from "@backend/modules/devices/device_cookie.devices.middleware";
 import { pushOffDevice } from "@backend/modules/devices/services/push.devices.service";
 import { reportDevice } from "@backend/modules/devices/services/report.devices.service";
@@ -5,6 +6,10 @@ import { buildInboxCredentials } from "@backend/modules/notifications/services/i
 import { rpcProtectedProcedure } from "@backend/procedures/protected.procedure";
 import { rpcSuperAdminProcedure } from "@backend/procedures/super_admin.procedure";
 import { triggerNotification } from "@backend/utils/notifications.utils";
+import {
+	type NotificationPreferences,
+	notificationPreferencesZod,
+} from "@connected-repo/zod-schemas/notifications/notifications";
 import { zString } from "@connected-repo/zod-schemas/zod_utils";
 import { z } from "zod";
 
@@ -89,7 +94,25 @@ const testSendPush = rpcSuperAdminProcedure
 		return { ok: true as const };
 	});
 
+/** The person's choices per kind and channel; empty means every default. */
+const preferences = rpcProtectedProcedure
+	.output(notificationPreferencesZod)
+	.handler(
+		async ({ context: { user } }): Promise<NotificationPreferences> =>
+			(await db.users.find(user.id).select("notificationPrefs")).notificationPrefs ?? {},
+	);
+
+const setPreferences = rpcProtectedProcedure
+	.input(notificationPreferencesZod)
+	.output(notificationPreferencesZod)
+	.handler(async ({ input, context: { user } }) => {
+		await db.users.find(user.id).update({ notificationPrefs: input });
+		return input;
+	});
+
 export const notificationsRouter = {
+	preferences,
+	setPreferences,
 	registerDevice,
 	revokeDevice,
 	inboxCredentials,

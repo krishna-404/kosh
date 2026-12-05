@@ -9,6 +9,26 @@ export const userCreatedEventDef = defineEvent({
 	}),
 });
 
+/**
+ * One message for one person, its channels already chosen
+ * (modules/notifications/services/notify.notifications.service.ts). The bus
+ * carries it to Novu with retries, so a slow or absent Novu never slows or
+ * fails the request that caused it.
+ */
+export const notificationRequestedEventDef = defineEvent({
+	event_name: "notification.requested",
+	schema: Type.Object({
+		userId: Type.String({ format: "uuid" }),
+		kind: Type.String(),
+		title: Type.String(),
+		body: Type.String(),
+		path: Type.String(),
+		inApp: Type.Boolean(),
+		push: Type.Boolean(),
+		email: Type.Boolean(),
+	}),
+});
+
 export const userDeletedEventDef = defineEvent({
 	event_name: "user.deleted",
 	schema: Type.Object({

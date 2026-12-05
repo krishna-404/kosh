@@ -21,6 +21,7 @@ import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { IconButton } from "@connected-repo/ui-mui/navigation/IconButton";
 import { useMediaQuery, useTheme } from "@connected-repo/ui-mui/theme/useTheme";
 import { Page } from "@frontend/components/layout/Page";
+import { GetNotified } from "@frontend/components/notifications/GetNotified";
 import { ACTIVITY, type ActivityFilter } from "@frontend/copy/activity.copy";
 import { NAV } from "@frontend/copy/nav.copy";
 import { useDirectory } from "@frontend/modules/access/people.queries";
@@ -261,6 +262,7 @@ export default function ActivityPage() {
 				</IconButton>
 			}
 		>
+			<GetNotified why="Hear when something is shared with you, your access changes, or a statement needs your answer." />
 			{phone ? (
 				<>
 					{chips}

@@ -13,6 +13,7 @@ import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { Menu } from "@connected-repo/ui-mui/navigation/Menu";
 import { useMediaQuery, useTheme } from "@connected-repo/ui-mui/theme/useTheme";
 import { Page } from "@frontend/components/layout/Page";
+import { GetNotified } from "@frontend/components/notifications/GetNotified";
 import { GROUP_KIND_LABEL } from "@frontend/copy/levels.copy";
 import { accountPath, NAV, ROUTES } from "@frontend/copy/nav.copy";
 import { ARRIVAL, SHARED } from "@frontend/copy/shared.copy";
@@ -113,6 +114,7 @@ export default function SharedWithMePage() {
 				) : undefined
 			}
 		>
+			<GetNotified why="Hear the moment someone shares an account with you, or changes what you can do." />
 			{directory.isPending ? (
 				<>
 					<Skeleton variant="rounded" height={132} sx={{ borderRadius: 2.5 }} />
