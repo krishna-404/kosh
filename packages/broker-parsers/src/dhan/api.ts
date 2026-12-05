@@ -153,10 +153,21 @@ const text = (value: unknown): string => (typeof value === "string" ? value.trim
 // ─── Trades ─────────────────────────────────────────────────────────────
 
 /**
- * Dhan's trade history → tradebook rows. Only cash-market fills (NSE_EQ,
- * BSE_EQ) are kept; the rest are counted in `meta.skipped`. Intraday fills
- * are kept: a buy and a sell on one day cancel out in holdings, and their
- * cash is in the ledger either way.
+ * Dhan's trade history → tradebook rows. Only cash-market rows (NSE_EQ,
+ * BSE_EQ — shares and ETFs) are kept; the rest (futures and options,
+ * commodities) are counted in `meta.skipped`. Intraday fills are kept: a buy
+ * and a sell on one day cancel out in holdings, and their cash is in the
+ * ledger either way.
+ *
+ * What a real account's history showed (December 2026), beyond the docs:
+ * - Older rows are single fills with an exchange trade number; newer ones
+ *   are one row per ORDER at its average price, with `exchangeTradeId` "0".
+ *   A row is therefore known by its trade number when it has one, else by
+ *   its order number — both stay the same whatever dates are asked for.
+ * - Shares that arrived without a trade (bonus, split, IPO allotment,
+ *   transfer in) come as a BUY at price 0 with `orderId` "0", at midnight.
+ *   They are not purchases: they are counted in `meta.skipped.SHARE_CREDIT`
+ *   and left to corporate actions and the holdings check.
  *
  * `symbols` maps Dhan's securityId to its trading symbol (from holdings):
  * the trade history only carries a display name (`customSymbol`).
@@ -181,9 +192,15 @@ export function normaliseDhanTrades(
 			skipped[key] = (skipped[key] ?? 0) + 1;
 			continue;
 		}
-		const tradeId = text(t.exchangeTradeId);
-		if (!tradeId) {
-			fail("missing_field", "A fill has no exchange trade number");
+		const tradeId = text(t.exchangeTradeId).replace(/^0+$/, "");
+		const orderId = text(t.orderId).replace(/^0+$/, "");
+		const price0 = dhanNumber(t.tradedPrice);
+		if (price0 !== null && dec6(price0) === 0n) {
+			skipped.SHARE_CREDIT = (skipped.SHARE_CREDIT ?? 0) + 1;
+			continue;
+		}
+		if (!tradeId && !orderId) {
+			fail("missing_field", "A trade has neither a trade number nor an order number");
 			continue;
 		}
 		const side = text(t.transactionType).toUpperCase();
@@ -203,7 +220,7 @@ export function normaliseDhanTrades(
 			continue;
 		}
 		const price = dhanNumber(t.tradedPrice);
-		if (price === null || dec6(price) < 0n) {
+		if (price === null || dec6(price) <= 0n) {
 			fail("bad_number", `Invalid price: ${String(t.tradedPrice)}`);
 			continue;
 		}
@@ -240,8 +257,8 @@ export function normaliseDhanTrades(
 			quantity,
 			price,
 			// Exchange trade numbers are per exchange; the segment keeps NSE's and BSE's apart.
-			brokerTradeId: `${segment}:${tradeId}`,
-			brokerOrderId: text(t.orderId) || text(t.exchangeOrderId),
+			brokerTradeId: tradeId ? `${segment}:${tradeId}` : `${segment}:order:${orderId}`,
+			brokerOrderId: orderId || text(t.exchangeOrderId),
 			executedAt: time ? `${tradeDate}T${time}` : null,
 			securityId,
 			productType: text(t.productType) || null,
@@ -266,6 +283,7 @@ export function normaliseDhanTrades(
 
 const OPENING = /^opening\s+balance/i;
 const CLOSING = /^closing\s+balance/i;
+const isMarker = (re: RegExp, l: DhanLedgerJson) => re.test(text(l.narration)) || re.test(text(l.voucherdesc));
 
 interface Line {
 	row: number;
@@ -289,14 +307,23 @@ function chains(lines: readonly Line[]): boolean {
 }
 
 /**
- * Dhan's ledger → ledger lines, oldest first, with an opening balance worked
- * out from the first line (its running balance less what it moved). The
- * existing balance check then replays every line against Dhan's own running
- * balance, exactly as it does for a downloaded ledger: a gap or a reordering
- * stops the sync instead of skewing the returns.
+ * Dhan's ledger → ledger lines, oldest first. The existing balance check then
+ * replays every line against Dhan's own running balance, exactly as it does
+ * for a downloaded ledger: a gap or a reordering stops the sync instead of
+ * skewing the returns.
  *
- * Dhan's docs do not say which way round the lines come, so both orders are
- * tried and the one whose running balance holds is used.
+ * What a real account's ledger showed (December 2026), beyond the docs:
+ * - Lines come newest first, then an "OPENING BALANCE" and a "CLOSING
+ *   BALANCE" line whose amount is in `credit` (runbal is "0"), sometimes
+ *   with float noise ("49457.23000000001"). Before the account opened the
+ *   opening line is dated 1970 with 0.
+ * - `narration` is a short kind ("Funds Deposited", "Trades Executed",
+ *   "Monthly Settlement", "DP Transaction Charges") and `voucherdesc` the
+ *   sentence ("Money added to your Trading Account") — the docs' example has
+ *   them the other way round. Whichever is shorter is taken as the kind
+ *   (`voucherType`, which the classifier reads), the longer as the words.
+ *
+ * Both orders are tried, and the one whose running balance holds is used.
  */
 export function normaliseDhanLedger(
 	json: readonly DhanLedgerJson[],
@@ -308,10 +335,20 @@ export function normaliseDhanLedger(
 	for (const [i, l] of json.entries()) {
 		const row = i + 1;
 		const fail = (code: RowError["code"], message: string) => errors.push({ row, code, message });
-		const narration = text(l.narration);
+		const a = text(l.narration);
+		const b = text(l.voucherdesc);
+		const [voucher, narration] = a.length <= b.length ? [a, b || a] : [b, a];
 		const balance = dhanNumber(l.runbal);
-		if (OPENING.test(narration) || CLOSING.test(narration)) {
-			if (balance !== null) stated = { ...stated, [OPENING.test(narration) ? "opening" : "closing"]: balance };
+		const opening = isMarker(OPENING, l);
+		if (opening || isMarker(CLOSING, l)) {
+			// The amount is in credit (less debit); runbal is 0 on these lines.
+			const credit = dhanNumber(l.credit ?? "0");
+			const debit = dhanNumber(l.debit ?? "0");
+			const amount =
+				credit !== null && debit !== null && (dec6(credit) !== 0n || dec6(debit) !== 0n)
+					? trim(dec6ToString(dec6(credit) - dec6(debit)))
+					: balance;
+			if (amount !== null) stated = { ...stated, [opening ? "opening" : "closing"]: amount };
 			continue;
 		}
 		const date = dhanDate(l.voucherdate);
@@ -333,7 +370,7 @@ export function normaliseDhanLedger(
 			row,
 			date,
 			narration,
-			voucher: text(l.voucherdesc),
+			voucher,
 			exchange: text(l.exchange),
 			debit,
 			credit,

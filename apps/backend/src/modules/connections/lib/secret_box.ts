@@ -1,4 +1,9 @@
-import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
+import {
+	createCipheriv,
+	createDecipheriv,
+	hkdfSync,
+	randomBytes,
+} from "node:crypto";
 import { env } from "@backend/configs/env.config";
 
 /**
@@ -17,11 +22,18 @@ function key(): Buffer {
 	const given = env.BROKER_CREDENTIALS_KEY;
 	if (given) {
 		const raw = Buffer.from(given, "base64");
-		if (raw.length !== 32) throw new Error("BROKER_CREDENTIALS_KEY must be 32 bytes, base64");
+		if (raw.length !== 32)
+			throw new Error("BROKER_CREDENTIALS_KEY must be 32 bytes, base64");
 		cached = raw;
 	} else {
 		cached = Buffer.from(
-			hkdfSync("sha256", env.BETTER_AUTH_SECRET, "kosh", "broker credentials v1", 32),
+			hkdfSync(
+				"sha256",
+				env.BETTER_AUTH_SECRET,
+				"kosh",
+				"broker credentials v1",
+				32,
+			),
 		);
 	}
 	return cached;
@@ -39,5 +51,8 @@ export function open(sealed: string): string {
 	const raw = Buffer.from(sealed.slice(3), "base64");
 	const decipher = createDecipheriv("aes-256-gcm", key(), raw.subarray(0, 12));
 	decipher.setAuthTag(raw.subarray(12, 28));
-	return Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString("utf8");
+	return Buffer.concat([
+		decipher.update(raw.subarray(28)),
+		decipher.final(),
+	]).toString("utf8");
 }

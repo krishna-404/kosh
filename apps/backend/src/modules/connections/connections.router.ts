@@ -43,13 +43,17 @@ const dhanStartLogin = rpcPortfolioProcedure
 
 const dhanFinishLogin = rpcPortfolioProcedure
 	.input(dhanLoginFinishZod)
-	.output(z.object({ loggedInAs: z.string().nullable(), tokenExpiresAt: z.number() }))
+	.output(
+		z.object({ loggedInAs: z.string().nullable(), tokenExpiresAt: z.number() }),
+	)
 	.handler(({ input }) => finishDhanLogin(input));
 
 const dhanSync = rpcPortfolioProcedure
 	.input(dhanSyncInputZod)
 	.output(syncResultZod)
-	.handler(({ input, context: { user } }) => syncDhan(input, { id: user.id, name: user.name }));
+	.handler(({ input, context: { user } }) =>
+		syncDhan(input, { id: user.id, name: user.name }),
+	);
 
 const dhanDisconnect = rpcPortfolioProcedure
 	.input(account)

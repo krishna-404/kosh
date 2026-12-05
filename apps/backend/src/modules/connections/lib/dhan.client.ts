@@ -28,12 +28,15 @@ export const PAUSE_MS = 250;
 
 export type DhanFetch = (url: string, init: RequestInit) => Promise<Response>;
 let doFetch: DhanFetch = (url, init) => fetch(url, init);
-let pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+let pause = (ms: number) =>
+	new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** Tests answer Dhan's calls themselves. */
 export function setDhanFetchForTests(fake: DhanFetch | null): void {
 	doFetch = fake ?? ((url, init) => fetch(url, init));
-	pause = fake ? async () => {} : (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+	pause = fake
+		? async () => {}
+		: (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /** Dhan said no. `login` means the token or the key is no longer good: log in again. */
@@ -80,19 +83,26 @@ async function call<T>(url: string, init: RequestInit): Promise<T> {
 		const record = isRecord(body) ? body : {};
 		const code = str(record.errorCode) ?? str(record.error_code);
 		const message =
-			str(record.errorMessage) ?? str(record.message) ?? str(record.remarks) ?? `Dhan answered ${response.status}.`;
+			str(record.errorMessage) ??
+			str(record.message) ??
+			str(record.remarks) ??
+			`Dhan answered ${response.status}.`;
 		throw new DhanError(
 			message,
 			response.status,
 			code,
-			response.status === 401 || response.status === 403 || (code !== null && LOGIN_CODES.has(code)),
+			response.status === 401 ||
+				response.status === 403 ||
+				(code !== null && LOGIN_CODES.has(code)),
 		);
 	}
 	return body as T;
 }
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const str = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+	typeof v === "object" && v !== null && !Array.isArray(v);
+const str = (v: unknown): string | null =>
+	typeof v === "string" && v.trim() ? v.trim() : null;
 
 /** Dhan sometimes wraps a list as `{ data: [...] }`; take the list either way. */
 function list<T>(body: unknown): T[] {
@@ -113,10 +123,19 @@ export interface DhanApp {
 export async function generateConsent(app: DhanApp): Promise<string> {
 	const body = await call<Record<string, unknown>>(
 		`${DHAN_AUTH}/app/generate-consent?client_id=${encodeURIComponent(app.clientId)}`,
-		{ method: "POST", headers: { app_id: app.apiKey, app_secret: app.apiSecret } },
+		{
+			method: "POST",
+			headers: { app_id: app.apiKey, app_secret: app.apiSecret },
+		},
 	);
 	const id = str(body?.consentAppId);
-	if (!id) throw new DhanError("Dhan didn’t start a login. Check the API key and secret.", 200, null, true);
+	if (!id)
+		throw new DhanError(
+			"Dhan didn’t start a login. Check the API key and secret.",
+			200,
+			null,
+			true,
+		);
 	return id;
 }
 
@@ -144,20 +163,50 @@ export function parseDhanExpiry(value: unknown, now = Date.now()): number {
 	return now + 24 * 60 * 60 * 1000;
 }
 
+/** The `exp` (seconds) inside Dhan's JWT access token, in ms — null if it can't be read. */
+export function jwtExpiry(accessToken: string): number | null {
+	const part = accessToken.split(".")[1];
+	if (!part) return null;
+	try {
+		const payload: unknown = JSON.parse(
+			Buffer.from(part, "base64url").toString("utf8"),
+		);
+		const exp = isRecord(payload) ? payload.exp : null;
+		return typeof exp === "number" && Number.isFinite(exp) ? exp * 1000 : null;
+	} catch {
+		return null;
+	}
+}
+
 function token(body: Record<string, unknown> | null): DhanToken {
 	const accessToken = str(body?.accessToken);
 	const clientId = str(body?.dhanClientId);
 	if (!accessToken || !clientId)
-		throw new DhanError("Dhan didn’t give Kosh a login. Try logging in again.", 200, null, true);
-	return { clientId, name: str(body?.dhanClientName), accessToken, expiresAt: parseDhanExpiry(body?.expiryTime) };
+		throw new DhanError(
+			"Dhan didn’t give Kosh a login. Try logging in again.",
+			200,
+			null,
+			true,
+		);
+	// Dhan's tokens are JWTs whose `exp` is the truth; `expiryTime` is the fallback.
+	const expiresAt = str(body?.expiryTime)
+		? parseDhanExpiry(body?.expiryTime)
+		: (jwtExpiry(accessToken) ?? parseDhanExpiry(null));
+	return { clientId, name: str(body?.dhanClientName), accessToken, expiresAt };
 }
 
 /** Step 3: the tokenId from the redirect → the day's access token. */
-export async function consumeConsent(app: DhanApp, tokenId: string): Promise<DhanToken> {
+export async function consumeConsent(
+	app: DhanApp,
+	tokenId: string,
+): Promise<DhanToken> {
 	return token(
 		await call<Record<string, unknown>>(
 			`${DHAN_AUTH}/app/consumeApp-consent?tokenId=${encodeURIComponent(tokenId)}`,
-			{ method: "POST", headers: { app_id: app.apiKey, app_secret: app.apiSecret } },
+			{
+				method: "POST",
+				headers: { app_id: app.apiKey, app_secret: app.apiSecret },
+			},
 		),
 	);
 }
@@ -167,7 +216,10 @@ export async function consumeConsent(app: DhanApp, tokenId: string): Promise<Dha
  * tokens made on Dhan Web; whether it extends API-key tokens too is not
  * stated, so callers treat a refusal as "log in again tomorrow", nothing worse.
  */
-export async function renewToken(clientId: string, accessToken: string): Promise<DhanToken> {
+export async function renewToken(
+	clientId: string,
+	accessToken: string,
+): Promise<DhanToken> {
 	return token(
 		await call<Record<string, unknown>>(`${DHAN_API}/RenewToken`, {
 			method: "GET",
@@ -186,12 +238,22 @@ const dataHeaders = (clientId: string, accessToken: string) => ({
 /** "No holdings" comes back as an error from some Dhan endpoints; it is an empty list. */
 const EMPTY = /no\s+(holdings?|records?|data|trades?)/i;
 
-async function readList<T>(url: string, clientId: string, accessToken: string): Promise<T[]> {
+async function readList<T>(
+	url: string,
+	clientId: string,
+	accessToken: string,
+): Promise<T[]> {
 	await pause(PAUSE_MS);
 	try {
-		return list<T>(await call<unknown>(url, { method: "GET", headers: dataHeaders(clientId, accessToken) }));
+		return list<T>(
+			await call<unknown>(url, {
+				method: "GET",
+				headers: dataHeaders(clientId, accessToken),
+			}),
+		);
 	} catch (error) {
-		if (error instanceof DhanError && !error.login && EMPTY.test(error.message)) return [];
+		if (error instanceof DhanError && !error.login && EMPTY.test(error.message))
+			return [];
 		throw error;
 	}
 }
@@ -210,7 +272,11 @@ export async function getTrades(
 	const seen = new Set<string>();
 	// A guard, not a limit anyone should meet: 200 pages of fills in one window.
 	for (let page = 0; page < 200; page++) {
-		const rows = await readList<DhanTradeJson>(`${DHAN_API}/trades/${from}/${to}/${page}`, clientId, accessToken);
+		const rows = await readList<DhanTradeJson>(
+			`${DHAN_API}/trades/${from}/${to}/${page}`,
+			clientId,
+			accessToken,
+		);
 		if (rows.length === 0) break;
 		// If Dhan ever ignores the page number, the same page comes back: stop.
 		const first = JSON.stringify(rows[0]);
@@ -221,5 +287,14 @@ export async function getTrades(
 	return out;
 }
 
-export const getLedger = (clientId: string, accessToken: string, from: string, to: string) =>
-	readList<DhanLedgerJson>(`${DHAN_API}/ledger?from-date=${from}&to-date=${to}`, clientId, accessToken);
+export const getLedger = (
+	clientId: string,
+	accessToken: string,
+	from: string,
+	to: string,
+) =>
+	readList<DhanLedgerJson>(
+		`${DHAN_API}/ledger?from-date=${from}&to-date=${to}`,
+		clientId,
+		accessToken,
+	);

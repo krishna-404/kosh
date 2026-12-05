@@ -39,6 +39,10 @@ export const DHAN = {
 	everyEvening: "While the login lasts, Kosh also syncs on its own each market day at 7:45 pm.",
 	skipped: (n: number) =>
 		`${plural(n, "futures, options or commodity fill was", "futures, options or commodity fills were")} left out — Kosh tracks shares, ETFs and funds.`,
+	credits: (n: number) =>
+		`${plural(n, "share credit", "share credits")} without a trade (a bonus, split, IPO allotment or transfer in) ${n === 1 ? "is" : "are"} left to splits and bonuses and the holdings check, which ask about anything they can’t explain.`,
+	notFromDhan:
+		"Dhan’s API has shares, ETFs and F&O — not mutual funds, SLBM or the gold vault. Upload those statements, or a CAS, here.",
 
 	setup: {
 		title: "Connect to Dhan",

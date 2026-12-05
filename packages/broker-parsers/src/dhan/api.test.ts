@@ -100,7 +100,7 @@ describe("normaliseDhanTrades", () => {
 	it("falls back to Dhan's display name, and turns bad fills into row errors", () => {
 		const res = normaliseDhanTrades([
 			fill({ transactionType: "SELL", isin: "" }),
-			fill({ exchangeTradeId: "" }),
+			fill({ exchangeTradeId: "", orderId: "" }),
 			fill({ tradedQuantity: 0 }),
 			fill({ transactionType: "X" }),
 			fill({ exchangeTime: "NA", updateTime: "", createTime: "" }),
@@ -118,57 +118,104 @@ describe("normaliseDhanTrades", () => {
 	});
 });
 
+describe("normaliseDhanTrades on Dhan's real layout", () => {
+	it("knows a row by its order when Dhan gives no trade number, and leaves share credits out", () => {
+		const res = normaliseDhanTrades([
+			fill({ exchangeTradeId: "0", orderId: "211261013325108", tradedPrice: 152.3468, exchangeTime: "2026-10-13T12:37:39", createTime: "NA", updateTime: "NA", orderType: null }),
+			fill({ exchangeTradeId: "0", orderId: "211261013325109", exchangeSegment: "BSE_EQ" }),
+			// A bonus/split/allotment: no order, price 0, midnight.
+			fill({ exchangeTradeId: "0", orderId: "0", exchangeOrderId: "0", tradedPrice: 0, tradedQuantity: 1248, exchangeTime: "2025-10-10T00:00:00" }),
+		]);
+		expect(res.errors).toEqual([]);
+		expect(res.rows.map((r) => r.brokerTradeId)).toEqual([
+			"NSE_EQ:order:211261013325108",
+			"BSE_EQ:order:211261013325109",
+		]);
+		expect(res.rows[0]).toMatchObject({ price: "152.3468", tradeDate: "2026-10-13", executedAt: "2026-10-13T12:37:39" });
+		expect(res.meta.skipped).toEqual({ SHARE_CREDIT: 1 });
+	});
+});
+
 describe("normaliseDhanLedger", () => {
-	const lines = [
-		{ narration: "FUNDS DEPOSITED", voucherdate: "Nov 03, 2026", exchange: "ALL", voucherdesc: "PAYIN", vouchernumber: "1", debit: "0.00", credit: "25000.00", runbal: "26000.00" },
-		{ narration: "NSE EQ BILL 2026-11-13", voucherdate: "Nov 14, 2026", exchange: "NSE", voucherdesc: "BILL", vouchernumber: "2", debit: "14520.72", credit: "0.00", runbal: "11479.28" },
-		{ narration: "FUNDS WITHDRAWN", voucherdate: "Nov 20, 2026", exchange: "ALL", voucherdesc: "PAYOUT", vouchernumber: "3", debit: "5000.00", credit: "0.00", runbal: "6479.28" },
+	// The shape a real Dhan ledger came in (December 2026): newest first; the
+	// short kind in `narration`, the sentence in `voucherdesc`; then OPENING
+	// and CLOSING lines with the amount in credit and runbal "0". Values made up.
+	const line = (date: string, kind: string, words: string, debit: string, credit: string, runbal: string) => ({
+		dhanClientId: "1000000001",
+		narration: kind,
+		voucherdate: date,
+		exchange: "NSE_CASH",
+		voucherdesc: words,
+		vouchernumber: `V-${date}-${kind}`,
+		debit,
+		credit,
+		runbal,
+	});
+	const real = [
+		line("Nov 25, 2026", "Monthly Settlement", "Money transferred to your Bank Account due to Monthly Settlement", "5470.70", "0.00", "0.0"),
+		line("Nov 21, 2026", "DP Transaction Charges", "Charges for Sell / Pledge / Unpledge in your Demat Account", "14.75", "0.00", "5470.70"),
+		line("Nov 20, 2026", "Trades Executed", "Trades Executed for the Day in Equity Cash", "0.00", "5990.20", "5485.45"),
+		line("Nov 14, 2026", "Trades Executed", "Trades Executed for the Day in Equity Cash", "14519.50", "0.00", "-504.75"),
+		line("Nov 03, 2026", "Funds Withdrawal", "Money withdrawn to your Bank Account", "11000.0", "0.00", "14014.75"),
+		line("Nov 03, 2026", "Funds Deposited", "Money added to your Trading Account", "0.00", "25000.0", "25014.75"),
+		line("Oct 25, 2026", "CLOSING BALANCE", "CLOSING BALANCE", "0.00", "-0.0", "0"),
+		line("Oct 31, 2026", "OPENING BALANCE", "OPENING BALANCE", "0.00", "14.750000000000002", "0"),
 	];
 
-	it("works out the opening balance and passes the balance check", () => {
-		const res = normaliseDhanLedger(lines);
+	it("reads Dhan's real layout: newest first, opening in credit, kind and words apart", () => {
+		const res = normaliseDhanLedger(real);
 		expect(res.errors).toEqual([]);
-		expect(res.meta.openingBalance).toBe("1000.000000");
-		expect(res.meta.closingBalance).toBe("6479.28");
-		expect(res.meta.postingDateSpan).toEqual({ from: "2026-11-03", to: "2026-11-20" });
-		expect(res.rows.map((r) => r.row)).toEqual([1, 2, 3]);
-		expect(validateZerodhaLedgerBalances(res.rows, res.meta).ok).toBe(true);
-	});
-
-	it("takes the lines newest-first just as well", () => {
-		const res = normaliseDhanLedger([...lines].reverse());
-		expect(res.rows.map((r) => r.particulars)).toEqual(lines.map((l) => l.narration));
-		expect(validateZerodhaLedgerBalances(res.rows, res.meta).ok).toBe(true);
-	});
-
-	it("uses Dhan's own opening and closing lines when it sends them", () => {
-		const res = normaliseDhanLedger([
-			{ narration: "Opening Balance", voucherdate: "Nov 01, 2026", debit: "0", credit: "0", runbal: "1000.00" },
-			...lines,
-			{ narration: "Closing Balance", voucherdate: "Nov 30, 2026", debit: "0", credit: "0", runbal: "6479.28" },
+		expect(res.meta.openingBalance).toBe("14.75");
+		expect(res.meta.closingBalance).toBe("0");
+		expect(res.meta.postingDateSpan).toEqual({ from: "2026-11-03", to: "2026-11-25" });
+		expect(res.rows.map((r) => [r.postingDate, r.voucherType])).toEqual([
+			["2026-11-03", "Funds Deposited"],
+			["2026-11-03", "Funds Withdrawal"],
+			["2026-11-14", "Trades Executed"],
+			["2026-11-20", "Trades Executed"],
+			["2026-11-21", "DP Transaction Charges"],
+			["2026-11-25", "Monthly Settlement"],
 		]);
-		expect(res.rows).toHaveLength(3);
-		expect(res.meta.openingBalance).toBe("1000");
+		expect(res.rows[0]?.particulars).toBe("Money added to your Trading Account");
 		expect(validateZerodhaLedgerBalances(res.rows, res.meta).ok).toBe(true);
+	});
+
+	it("takes the docs' layout too: oldest first, kind in voucherdesc, opening worked out", () => {
+		const docs = [
+			{ narration: "FUNDS DEPOSITED", voucherdate: "Nov 03, 2026", exchange: "ALL", voucherdesc: "PAYIN", debit: "0.00", credit: "25000.00", runbal: "26000.00" },
+			{ narration: "FUNDS WITHDRAWN", voucherdate: "Nov 20, 2026", exchange: "ALL", voucherdesc: "PAYOUT", debit: "5000.00", credit: "0.00", runbal: "21000.00" },
+		];
+		const res = normaliseDhanLedger(docs);
+		expect(res.meta.openingBalance).toBe("1000.000000");
+		expect(res.rows.map((r) => r.voucherType)).toEqual(["PAYIN", "PAYOUT"]);
+		expect(validateZerodhaLedgerBalances(res.rows, res.meta).ok).toBe(true);
+		expect(res.rows.map((r) => classifyDhanLedgerLine(r).classification)).toEqual([
+			"external_deposit",
+			"external_withdrawal",
+		]);
 	});
 
 	it("lets the balance check catch a missing line", () => {
-		const res = normaliseDhanLedger([lines[0], lines[2]] as typeof lines);
+		const res = normaliseDhanLedger(real.filter((l) => l.narration !== "DP Transaction Charges"));
 		expect(validateZerodhaLedgerBalances(res.rows, res.meta).ok).toBe(false);
 	});
 
-	it("classifies only money in and money out", () => {
-		const res = normaliseDhanLedger(lines);
+	it("classifies every kind a real Dhan ledger had, and only in the right direction", () => {
+		const res = normaliseDhanLedger(real);
 		expect(res.rows.map((r) => classifyDhanLedgerLine(r).classification)).toEqual([
 			"external_deposit",
-			null,
+			"external_withdrawal",
+			"trade_settlement",
+			"trade_settlement",
+			"charge",
 			"external_withdrawal",
 		]);
-		// A "payin" that takes money out is not a deposit.
-		expect(
-			classifyDhanLedgerLine({ ...(res.rows[0] as (typeof res.rows)[number]), debit: "5", credit: "0" })
-				.classification,
-		).toBeNull();
+		const deposit = res.rows[0] as (typeof res.rows)[number];
+		// A "deposit" that takes money out, or a charge given back, is a question.
+		expect(classifyDhanLedgerLine({ ...deposit, debit: "5", credit: "0" }).classification).toBeNull();
+		const dp = res.rows[4] as (typeof res.rows)[number];
+		expect(classifyDhanLedgerLine({ ...dp, debit: "0", credit: "14.75" }).classification).toBeNull();
+		expect(classifyDhanLedgerLine({ ...dp, voucherType: "Interest On Funds" }).classification).toBeNull();
 	});
 });
 

@@ -6,9 +6,18 @@ export type DhanTag = "syncing" | "connected" | "needs_login" | null;
 export const dhanTag = (c: Pick<DhanConnection, "state" | "syncing">): DhanTag =>
 	c.syncing ? "syncing" : c.state === "connected" ? "connected" : c.state === "needs_login" ? "needs_login" : null;
 
-/** How many fills Kosh left out (futures, options, commodities…). */
+/** Dhan's rows for shares that came without a trade (bonus, split, IPO allotment, transfer in). */
+export const SHARE_CREDIT = "SHARE_CREDIT";
+
+/** How many trades Kosh left out (futures and options, commodities…). */
 export const skippedCount = (result: Pick<SyncResult, "skipped"> | null): number =>
-	result ? Object.values(result.skipped).reduce((n, v) => n + v, 0) : 0;
+	result
+		? Object.entries(result.skipped).reduce((n, [segment, v]) => (segment === SHARE_CREDIT ? n : n + v), 0)
+		: 0;
+
+/** How many share credits Kosh left to corporate actions and the holdings check. */
+export const creditCount = (result: Pick<SyncResult, "skipped"> | null): number =>
+	result?.skipped[SHARE_CREDIT] ?? 0;
 
 /** What a sync changed, for refreshing: anything added means the figures move. */
 export const syncAdded = (result: SyncResult): number =>

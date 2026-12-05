@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dhanTag, skippedCount, syncAdded, tokenIdFrom } from "./connections.utils";
+import { creditCount, dhanTag, skippedCount, syncAdded, tokenIdFrom } from "./connections.utils";
 
 const part = (added: number) => ({ added, duplicates: 0, questions: 0, problem: null });
 
@@ -14,6 +14,10 @@ describe("Dhan connection words", () => {
 	it("counts what was left out and what was added", () => {
 		expect(skippedCount(null)).toBe(0);
 		expect(skippedCount({ skipped: { NSE_FNO: 2, MCX_COMM: 1 } })).toBe(3);
+		// Share credits are counted apart: they aren't futures or commodities.
+		expect(skippedCount({ skipped: { NSE_FNO: 2, SHARE_CREDIT: 5 } })).toBe(2);
+		expect(creditCount({ skipped: { NSE_FNO: 2, SHARE_CREDIT: 5 } })).toBe(5);
+		expect(creditCount(null)).toBe(0);
 		const result = {
 			ok: true,
 			message: "",

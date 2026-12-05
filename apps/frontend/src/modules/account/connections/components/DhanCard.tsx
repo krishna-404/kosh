@@ -16,7 +16,7 @@ import { useRefreshMoney } from "@frontend/modules/money/money.queries";
 import { orpc } from "@frontend/utils/orpc.tanstack.client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { dhanTag, skippedCount, syncAdded } from "../connections.utils";
+import { creditCount, dhanTag, skippedCount, syncAdded } from "../connections.utils";
 import { DhanSetupDialog } from "./DhanSetupDialog";
 
 const TAG = {
@@ -99,6 +99,7 @@ export const DhanCard = ({ accountId }: { accountId: string }) => {
 	const tag = dhanTag(c);
 	const syncing = c.syncing || sync.pending;
 	const skipped = skippedCount(c.lastSync);
+	const credits = creditCount(c.lastSync);
 
 	const setup = (
 		<DhanSetupDialog
@@ -169,6 +170,14 @@ export const DhanCard = ({ accountId }: { accountId: string }) => {
 						{DHAN.skipped(skipped)}
 					</Typography>
 				)}
+				{credits > 0 && (
+					<Typography variant="body2" sx={{ color: "text.secondary" }}>
+						{DHAN.credits(credits)}
+					</Typography>
+				)}
+				<Typography variant="body2" sx={{ color: "text.secondary" }}>
+					{DHAN.notFromDhan}
+				</Typography>
 				<Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 0.5 }}>
 					{c.state === "connected" && c.canSync && (
 						<Button

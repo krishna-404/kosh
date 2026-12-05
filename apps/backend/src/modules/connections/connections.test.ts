@@ -12,8 +12,8 @@ import { createRouterClient } from "@orpc/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 // A Dhan account kept up to date from Dhan's API. Dhan itself is faked here:
-// it answers the documented endpoints (docs.dhanhq.co/api/v2) with made-up
-// data, and remembers the logins it handed out.
+// it answers the endpoints in the shapes a real Dhan account answered with
+// (December 2026; see broker-parsers/src/dhan/api.ts), with made-up data.
 
 type Session = Awaited<ReturnType<typeof createUserAndLogin>>;
 const as = (context: Session) => ({
@@ -33,19 +33,42 @@ async function signUp(): Promise<Person> {
 }
 
 const CLIENT = "1000000001";
-const APP = { clientId: CLIENT, apiKey: "dhan-key-ABCD", apiSecret: "dhan-secret-very-private" };
+const APP = {
+	clientId: CLIENT,
+	apiKey: "dhan-key-ABCD",
+	apiSecret: "dhan-secret-very-private",
+};
+// A second family member: their own Dhan client and their own API key.
+const SUNITA_CLIENT = "1000000002";
+const SUNITA_APP = {
+	clientId: SUNITA_CLIENT,
+	apiKey: "dhan-key-WXYZ",
+	apiSecret: "sunita-secret-also-private",
+};
 
-/** What the fake Dhan holds and how it behaves. */
-interface FakeDhan {
-	loginAs: string;
-	tokenGood: boolean;
+interface Book {
 	fills: Record<string, unknown>[];
 	ledger: Record<string, unknown>[];
 	holdings: Record<string, unknown>[];
+}
+
+/** What the fake Dhan holds and how it behaves. */
+interface FakeDhan extends Book {
+	/** Who Dhan says logged in; by default the client whose key started the login. */
+	loginAs: string | null;
+	tokenGood: boolean;
+	/** Other clients' books, by client ID. */
+	others: Record<string, Book>;
 	calls: string[];
 }
 
-const fill = (date: string, id: string, over: Record<string, unknown> = {}) => ({
+const APPS = [APP, SUNITA_APP];
+
+const fill = (
+	date: string,
+	id: string,
+	over: Record<string, unknown> = {},
+) => ({
 	orderId: `O${id}`,
 	exchangeTradeId: id,
 	transactionType: "BUY",
@@ -58,65 +81,144 @@ const fill = (date: string, id: string, over: Record<string, unknown> = {}) => (
 	isin: "INE009A01021",
 	stt: 14.5,
 	brokerageCharges: 0,
-	exchangeTime: `${date} 09:15:03`,
+	exchangeTime: `${date}T09:15:03`,
+	createTime: "NA",
+	orderType: null,
 	...over,
 });
 
-const line = (date: string, narration: string, voucher: string, debit: string, credit: string, runbal: string) => ({
-	narration,
-	voucherdate: new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", {
+const dhanDay = (date: string) =>
+	new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", {
 		month: "short",
 		day: "2-digit",
 		year: "numeric",
 		timeZone: "UTC",
-	}),
-	exchange: "ALL",
-	voucherdesc: voucher,
-	vouchernumber: `${date}-${voucher}`,
+	});
+
+// Dhan's real ledger: the short kind in `narration`, the sentence in `voucherdesc`.
+const line = (
+	date: string,
+	kind: string,
+	words: string,
+	debit: string,
+	credit: string,
+	runbal: string,
+) => ({
+	narration: kind,
+	voucherdate: dhanDay(date),
+	exchange: "NSE_CASH",
+	voucherdesc: words,
+	vouchernumber: `${date}-${kind}`,
 	debit,
 	credit,
 	runbal,
 });
 
-const toIso = (s: unknown) => new Date(`${String(s)} UTC`).toISOString().slice(0, 10);
+const toIso = (s: unknown) =>
+	new Date(`${String(s)} UTC`).toISOString().slice(0, 10);
 
 function fakeDhan(state: FakeDhan) {
 	const json = (body: unknown, status = 200) =>
-		new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+		new Response(JSON.stringify(body), {
+			status,
+			headers: { "content-type": "application/json" },
+		});
 	setDhanFetchForTests(async (url, init) => {
 		const u = new URL(url);
 		const headers = new Headers(init.headers);
 		state.calls.push(`${init.method} ${u.pathname}`);
 		if (u.host === "auth.dhan.co") {
-			if (headers.get("app_secret") !== APP.apiSecret)
-				return json({ errorType: "Auth", errorCode: "DH-901", errorMessage: "Invalid app credentials" }, 401);
+			const app = APPS.find((a) => a.apiKey === headers.get("app_id"));
+			if (!app || headers.get("app_secret") !== app.apiSecret)
+				return json(
+					{
+						errorType: "Auth",
+						errorCode: "DH-901",
+						errorMessage: "Invalid app credentials",
+					},
+					401,
+				);
 			if (u.pathname === "/app/generate-consent")
-				return json({ consentAppId: "consent-1", consentAppStatus: "GENERATED", status: "success" });
-			if (u.pathname === "/app/consumeApp-consent")
 				return json({
-					dhanClientId: state.loginAs,
-					dhanClientName: "ANIL DEMO",
-					accessToken: "dhan-access-token-xyz",
+					consentAppId: "consent-1",
+					consentAppStatus: "GENERATED",
+					status: "success",
+				});
+			if (u.pathname === "/app/consumeApp-consent") {
+				const who = state.loginAs ?? app.clientId;
+				return json({
+					dhanClientId: who,
+					dhanClientName: who === CLIENT ? "ANIL DEMO" : "SUNITA DEMO",
+					accessToken: `dhan-access-token-${who}`,
 					expiryTime: "2099-01-01T09:00:00.000",
 				});
+			}
 		}
-		if (!state.tokenGood || headers.get("access-token") !== "dhan-access-token-xyz")
-			return json({ errorType: "Invalid_Authentication", errorCode: "DH-901", errorMessage: "Client ID or user generated access token is invalid or expired." }, 401);
-		if (u.pathname === "/v2/holdings") return json(state.holdings);
+		const client = headers.get("client-id") ?? "";
+		if (
+			!state.tokenGood ||
+			headers.get("access-token") !== `dhan-access-token-${client}`
+		)
+			return json(
+				{
+					errorType: "Invalid_Authentication",
+					errorCode: "DH-901",
+					errorMessage:
+						"Client ID or user generated access token is invalid or expired.",
+				},
+				401,
+			);
+		const book: Book | undefined =
+			client === CLIENT ? state : state.others[client];
+		if (!book)
+			return json(
+				{
+					errorType: "Invalid_Authentication",
+					errorCode: "DH-901",
+					errorMessage: "Unknown client",
+				},
+				401,
+			);
+		if (u.pathname === "/v2/holdings") return json(book.holdings);
 		const trades = /^\/v2\/trades\/([\d-]+)\/([\d-]+)\/(\d+)$/.exec(u.pathname);
 		if (trades) {
 			const [, from = "", to = "", page] = trades;
 			if (page !== "0") return json([]);
-			return json(state.fills.filter((f) => {
-				const d = String(f.exchangeTime).slice(0, 10);
-				return d >= from && d <= to;
-			}));
+			return json(
+				book.fills.filter((f) => {
+					const d = String(f.exchangeTime).slice(0, 10);
+					return d >= from && d <= to;
+				}),
+			);
 		}
 		if (u.pathname === "/v2/ledger") {
 			const from = u.searchParams.get("from-date") ?? "";
 			const to = u.searchParams.get("to-date") ?? "";
-			// Newest first: Kosh has to put them the right way round.
-			return json(state.ledger.filter((l) => toIso(l.voucherdate) >= from && toIso(l.voucherdate) <= to).reverse());
+			// As Dhan does: newest first, then the closing and opening balances
+			// with the amount in `credit` and runbal "0".
+			const lines = book.ledger.filter(
+				(l) => toIso(l.voucherdate) >= from && toIso(l.voucherdate) <= to,
+			);
+			const before = book.ledger
+				.filter((l) => toIso(l.voucherdate) < from)
+				.at(-1);
+			const opening = before ? String(before.runbal) : "0";
+			const closing = lines.length ? String(lines.at(-1)?.runbal) : opening;
+			const marker = (kind: string, date: string, amount: string) => ({
+				narration: kind,
+				voucherdate: dhanDay(date),
+				exchange: "",
+				voucherdesc: kind,
+				vouchernumber: "",
+				debit: "0.00",
+				credit: amount,
+				runbal: "0",
+			});
+			return json([
+				...[...lines].reverse(),
+				marker("CLOSING BALANCE", to, closing),
+				marker("OPENING BALANCE", from, opening),
+			]);
 		}
 		return json({ errorMessage: "not found" }, 404);
 	});
@@ -131,28 +233,98 @@ describe("Dhan connection", () => {
 
 	beforeEach(async () => {
 		if (!defaultContext) throw new Error("defaultContext not initialized");
-		await db.users.where({ id: defaultContext.user.id }).update({ emailVerified: true });
+		await db.users
+			.where({ id: defaultContext.user.id })
+			.update({ emailVerified: true });
 		anil = as(defaultContext);
 		holderId = (await anil.portfolio.createPerson({ displayName: "Anil" })).id;
-		dhan = (await anil.portfolio.createAccount({ personId: holderId, broker: "dhan", label: "Anil Dhan" })).id;
+		dhan = (
+			await anil.portfolio.createAccount({
+				personId: holderId,
+				broker: "dhan",
+				label: "Anil Dhan",
+			})
+		).id;
 		unfix = useFixedToday("2026-12-05");
 		state = {
-			loginAs: CLIENT,
+			loginAs: null,
 			tokenGood: true,
+			others: {},
 			fills: [
+				// An older fill with Dhan's own trade number…
 				fill("2026-11-13", "50012345"),
-				fill("2026-11-20", "50019999", { transactionType: "SELL", tradedQuantity: 4, tradedPrice: 1500 }),
+				// …and a newer one Dhan only gives per order (trade number "0", average price).
+				fill("2026-11-20", "0", {
+					orderId: "52261120778",
+					transactionType: "SELL",
+					tradedQuantity: 4,
+					tradedPrice: 1500,
+				}),
+				// A bonus credited: price 0, no order. Not a purchase.
+				fill("2026-11-24", "0", {
+					orderId: "0",
+					exchangeOrderId: "0",
+					tradedPrice: 0,
+					tradedQuantity: 6,
+					exchangeTime: "2026-11-24T00:00:00",
+				}),
 				// Futures: not tracked.
 				fill("2026-11-21", "777", { exchangeSegment: "NSE_FNO", isin: "" }),
 			],
 			ledger: [
-				line("2026-11-03", "FUNDS DEPOSITED", "PAYIN", "0.00", "25000.00", "25000.00"),
-				line("2026-11-14", "NSE EQ BILL", "BILL", "14519.50", "0.00", "10480.50"),
-				line("2026-11-21", "NSE EQ BILL", "BILL", "0.00", "5990.20", "16470.70"),
-				line("2026-11-25", "FUNDS WITHDRAWN", "PAYOUT", "5000.00", "0.00", "11470.70"),
+				line(
+					"2026-11-03",
+					"Funds Deposited",
+					"Money added to your Trading Account",
+					"0.00",
+					"25000.0",
+					"25000.0",
+				),
+				line(
+					"2026-11-14",
+					"Trades Executed",
+					"Trades Executed for the Day in Equity Cash",
+					"14519.50",
+					"0.00",
+					"10480.5",
+				),
+				line(
+					"2026-11-21",
+					"Trades Executed",
+					"Trades Executed for the Day in Equity Cash",
+					"0.00",
+					"5990.2",
+					"16470.70000000001",
+				),
+				line(
+					"2026-11-22",
+					"DP Transaction Charges",
+					"Charges for Sell / Pledge / Unpledge in your Demat Account",
+					"14.75",
+					"0.00",
+					"16455.95",
+				),
+				line(
+					"2026-11-25",
+					"Funds Withdrawal",
+					"Money withdrawn to your Bank Account",
+					"5000.0",
+					"0.00",
+					"11455.95",
+				),
 			],
 			holdings: [
-				{ exchange: "ALL", tradingSymbol: "INFY", securityId: "1594", isin: "INE009A01021", totalQty: 6, dpQty: 6, t1Qty: 0, avgCostPrice: 1450.5, lastTradedPrice: 1510 },
+				{
+					exchange: "ALL",
+					tradingSymbol: "INFY",
+					securityId: "1594",
+					isin: "INE009A01021",
+					totalQty: 6,
+					dpQty: 6,
+					t1Qty: 0,
+					avgCostPrice: 1450.5,
+					lastTradedPrice: 1510,
+				},
 			],
 			calls: [],
 		};
@@ -166,49 +338,106 @@ describe("Dhan connection", () => {
 
 	async function connect() {
 		await anil.connections.dhanSave({ accountId: dhan, ...APP });
-		const { loginUrl } = await anil.connections.dhanStartLogin({ accountId: dhan });
-		expect(loginUrl).toBe("https://auth.dhan.co/login/consentApp-login?consentAppId=consent-1");
-		return anil.connections.dhanFinishLogin({ accountId: dhan, tokenId: "token-from-redirect" });
+		const { loginUrl } = await anil.connections.dhanStartLogin({
+			accountId: dhan,
+		});
+		expect(loginUrl).toBe(
+			"https://auth.dhan.co/login/consentApp-login?consentAppId=consent-1",
+		);
+		return anil.connections.dhanFinishLogin({
+			accountId: dhan,
+			tokenId: "token-from-redirect",
+		});
 	}
 
 	it("is offered on Dhan accounts only, with the redirect URL to give Dhan", async () => {
 		const status = await anil.connections.dhanStatus({ accountId: dhan });
-		expect(status).toMatchObject({ available: true, state: "not_set_up", canManage: true, canSync: true });
-		expect(status.redirectUrl).toBe(`http://localhost:5174/accounts/${dhan}/dhan`);
+		expect(status).toMatchObject({
+			available: true,
+			state: "not_set_up",
+			canManage: true,
+			canSync: true,
+		});
+		expect(status.redirectUrl).toBe(
+			`http://localhost:5174/accounts/${dhan}/dhan`,
+		);
 
-		const zerodha = (await anil.portfolio.createAccount({ personId: holderId, broker: "zerodha", label: "Z" })).id;
-		expect((await anil.connections.dhanStatus({ accountId: zerodha })).available).toBe(false);
-		await expect(anil.connections.dhanSave({ accountId: zerodha, ...APP })).rejects.toMatchObject({ status: 400 });
+		const zerodha = (
+			await anil.portfolio.createAccount({
+				personId: holderId,
+				broker: "zerodha",
+				label: "Z",
+			})
+		).id;
+		expect(
+			(await anil.connections.dhanStatus({ accountId: zerodha })).available,
+		).toBe(false);
+		await expect(
+			anil.connections.dhanSave({ accountId: zerodha, ...APP }),
+		).rejects.toMatchObject({ status: 400 });
 	});
 
 	it("keeps the key, secret and token sealed, and never sends them back", async () => {
 		await connect();
 		const row = await db.brokerConnections.findBy({ accountId: dhan });
-		for (const sealed of [row.apiKeySealed, row.apiSecretSealed, row.accessTokenSealed]) {
+		for (const sealed of [
+			row.apiKeySealed,
+			row.apiSecretSealed,
+			row.accessTokenSealed,
+		]) {
 			expect(sealed).toMatch(/^v1:/);
 			expect(sealed).not.toContain("dhan-");
 		}
 		const status = await anil.connections.dhanStatus({ accountId: dhan });
-		expect(status).toMatchObject({ state: "connected", clientId: CLIENT, apiKeyEnding: "ABCD", loggedInAs: "ANIL DEMO" });
-		expect(JSON.stringify(status)).not.toMatch(/secret|dhan-access-token|dhan-key/);
+		expect(status).toMatchObject({
+			state: "connected",
+			clientId: CLIENT,
+			apiKeyEnding: "ABCD",
+			loggedInAs: "ANIL DEMO",
+		});
+		expect(JSON.stringify(status)).not.toMatch(
+			/secret|dhan-access-token|dhan-key/,
+		);
 	});
 
 	it("lets only owners set up and log in; editors can sync; viewers only look", async () => {
 		const ramesh = await signUp();
 		const priya = await signUp();
 		const stranger = await signUp();
-		await anil.access.grant({ target: { accountId: dhan }, email: ramesh.email, level: "edit" });
-		await anil.access.grant({ target: { accountId: dhan }, email: priya.email, level: "view" });
+		await anil.access.grant({
+			target: { accountId: dhan },
+			email: ramesh.email,
+			level: "edit",
+		});
+		await anil.access.grant({
+			target: { accountId: dhan },
+			email: priya.email,
+			level: "view",
+		});
 
-		await expect(ramesh.connections.dhanSave({ accountId: dhan, ...APP })).rejects.toMatchObject({ status: 403 });
-		await expect(stranger.connections.dhanStatus({ accountId: dhan })).rejects.toMatchObject({ status: 404 });
-		await expect(stranger.connections.dhanSave({ accountId: dhan, ...APP })).rejects.toMatchObject({ status: 404 });
+		await expect(
+			ramesh.connections.dhanSave({ accountId: dhan, ...APP }),
+		).rejects.toMatchObject({ status: 403 });
+		await expect(
+			stranger.connections.dhanStatus({ accountId: dhan }),
+		).rejects.toMatchObject({ status: 404 });
+		await expect(
+			stranger.connections.dhanSave({ accountId: dhan, ...APP }),
+		).rejects.toMatchObject({ status: 404 });
 
 		await connect();
-		await expect(ramesh.connections.dhanStartLogin({ accountId: dhan })).rejects.toMatchObject({ status: 403 });
-		await expect(ramesh.connections.dhanDisconnect({ accountId: dhan })).rejects.toMatchObject({ status: 403 });
-		expect(await priya.connections.dhanStatus({ accountId: dhan })).toMatchObject({ canManage: false, canSync: false });
-		await expect(priya.connections.dhanSync({ accountId: dhan })).rejects.toMatchObject({ status: 403 });
+		await expect(
+			ramesh.connections.dhanStartLogin({ accountId: dhan }),
+		).rejects.toMatchObject({ status: 403 });
+		await expect(
+			ramesh.connections.dhanDisconnect({ accountId: dhan }),
+		).rejects.toMatchObject({ status: 403 });
+		expect(
+			await priya.connections.dhanStatus({ accountId: dhan }),
+		).toMatchObject({ canManage: false, canSync: false });
+		await expect(
+			priya.connections.dhanSync({ accountId: dhan }),
+		).rejects.toMatchObject({ status: 403 });
 
 		const result = await ramesh.connections.dhanSync({ accountId: dhan });
 		expect(result.ok).toBe(true);
@@ -216,23 +445,41 @@ describe("Dhan connection", () => {
 
 	it("finishes a login only for the person who started it, and only as the right Dhan client", async () => {
 		const sunita = await signUp();
-		await anil.access.grant({ target: { accountId: dhan }, email: sunita.email, level: "owner" });
+		await anil.access.grant({
+			target: { accountId: dhan },
+			email: sunita.email,
+			level: "owner",
+		});
 		await anil.connections.dhanSave({ accountId: dhan, ...APP });
 		await anil.connections.dhanStartLogin({ accountId: dhan });
 
 		await expect(
-			sunita.connections.dhanFinishLogin({ accountId: dhan, tokenId: "token-from-redirect" }),
+			sunita.connections.dhanFinishLogin({
+				accountId: dhan,
+				tokenId: "token-from-redirect",
+			}),
 		).rejects.toMatchObject({ data: { code: "login_expired" } });
 
 		state.loginAs = "2000000002";
 		await expect(
-			anil.connections.dhanFinishLogin({ accountId: dhan, tokenId: "token-from-redirect" }),
+			anil.connections.dhanFinishLogin({
+				accountId: dhan,
+				tokenId: "token-from-redirect",
+			}),
 		).rejects.toMatchObject({ data: { code: "wrong_client" } });
-		expect((await anil.connections.dhanStatus({ accountId: dhan })).state).toBe("needs_login");
+		expect((await anil.connections.dhanStatus({ accountId: dhan })).state).toBe(
+			"needs_login",
+		);
 
 		// A wrong secret: Dhan refuses to start a login.
-		await anil.connections.dhanSave({ accountId: dhan, ...APP, apiSecret: "wrong-secret" });
-		await expect(anil.connections.dhanStartLogin({ accountId: dhan })).rejects.toMatchObject({
+		await anil.connections.dhanSave({
+			accountId: dhan,
+			...APP,
+			apiSecret: "wrong-secret",
+		});
+		await expect(
+			anil.connections.dhanStartLogin({ accountId: dhan }),
+		).rejects.toMatchObject({
 			data: { code: "dhan_login" },
 		});
 	});
@@ -245,37 +492,68 @@ describe("Dhan connection", () => {
 			from: "2020-01-01",
 			to: "2026-12-05",
 			trades: { added: 2, duplicates: 0, questions: 0, problem: null },
-			// The two bills are not something Kosh classifies without a real Dhan ledger to learn from.
-			ledger: { added: 4, duplicates: 0, questions: 2, problem: null },
+			ledger: { added: 5, duplicates: 0, questions: 0, problem: null },
 			holdings: { added: 1, problem: null },
-			skipped: { NSE_FNO: 1 },
+			skipped: { NSE_FNO: 1, SHARE_CREDIT: 1 },
 		});
 
-		const trades = await db.trades.where({ accountId: dhan, isLive: true }).order("tradeDate").select("side", "quantity", "price");
-		expect(trades.map((t) => [t.side, Number(t.quantity), Number(t.price)])).toEqual([
+		const trades = await db.trades
+			.where({ accountId: dhan, isLive: true })
+			.order("tradeDate")
+			.select("side", "quantity", "price");
+		expect(
+			trades.map((t) => [t.side, Number(t.quantity), Number(t.price)]),
+		).toEqual([
 			["buy", 10, 1450.5],
 			["sell", 4, 1500],
 		]);
-		const flows = await db.cashFlows.where({ accountId: dhan, isLive: true }).order("flowDate").select("classification", "amount");
+		const flows = await db.cashFlows
+			.where({ accountId: dhan, isLive: true })
+			.order("flowDate")
+			.select("classification", "amount");
 		expect(flows.map((f) => [f.classification, Number(f.amount)])).toEqual([
 			["external_deposit", 25000],
+			["trade_settlement", -14519.5],
+			["trade_settlement", 5990.2],
+			["charge", -14.75],
 			["external_withdrawal", -5000],
 		]);
-		const raw = await db.rawTrades.where({ accountId: dhan }).select("brokerTradeId", "brokerSymbol", "charges");
-		expect(raw.map((r) => r.brokerTradeId).sort()).toEqual(["NSE_EQ:50012345", "NSE_EQ:50019999"]);
+		const raw = await db.rawTrades
+			.where({ accountId: dhan })
+			.select("brokerTradeId", "brokerSymbol", "charges");
+		expect(raw.map((r) => r.brokerTradeId).sort()).toEqual([
+			"NSE_EQ:50012345",
+			"NSE_EQ:order:52261120778",
+		]);
 		expect(raw[0]?.brokerSymbol).toBe("INFY");
-		expect(raw.find((r) => r.brokerTradeId === "NSE_EQ:50012345")?.charges).toEqual({ total: "14.5" });
+		expect(
+			raw.find((r) => r.brokerTradeId === "NSE_EQ:50012345")?.charges,
+		).toEqual({ total: "14.5" });
 
 		// Each part shows in Statements, from Dhan, with the API's answer kept verbatim.
 		const uploads = await anil.imports.list({ accountId: dhan });
-		expect(uploads.map((u) => u.kind).sort()).toEqual(["holdings", "ledger", "tradebook"]);
-		const batch = await db.importBatches.where({ accountId: dhan, kind: "tradebook" }).take();
+		expect(uploads.map((u) => u.kind).sort()).toEqual([
+			"holdings",
+			"ledger",
+			"tradebook",
+		]);
+		const batch = await db.importBatches
+			.where({ accountId: dhan, kind: "tradebook" })
+			.take();
 		expect(batch.broker).toBe("dhan");
-		const stored = await db.importFiles.find(batch.importFileId as string).select("content");
-		expect(JSON.parse(Buffer.from(stored.content).toString()).trades).toHaveLength(3);
+		const stored = await db.importFiles
+			.find(batch.importFileId as string)
+			.select("content");
+		expect(
+			JSON.parse(Buffer.from(stored.content).toString()).trades,
+		).toHaveLength(4);
 
 		const status = await anil.connections.dhanStatus({ accountId: dhan });
-		expect(status).toMatchObject({ syncedThrough: "2026-12-05", syncing: false, lastSync: { ok: true } });
+		expect(status).toMatchObject({
+			syncedThrough: "2026-12-05",
+			syncing: false,
+			lastSync: { ok: true },
+		});
 
 		// Next sync reads from a week before the last, and finds nothing new.
 		state.calls = [];
@@ -292,12 +570,139 @@ describe("Dhan connection", () => {
 		expect(await db.importBatches.where({ accountId: dhan }).count()).toBe(3);
 	});
 
+	it("connects each family member's own Dhan account to their own Kosh account, side by side", async () => {
+		const sunitaId = (
+			await anil.portfolio.createPerson({ displayName: "Sunita" })
+		).id;
+		const sunitaDhan = (
+			await anil.portfolio.createAccount({
+				personId: sunitaId,
+				broker: "dhan",
+				label: "Sunita Dhan",
+			})
+		).id;
+		state.others[SUNITA_CLIENT] = {
+			fills: [
+				fill("2026-11-18", "60000001", {
+					customSymbol: "TCS",
+					securityId: "11536",
+					isin: "INE467B01029",
+					tradedPrice: 4100,
+				}),
+			],
+			ledger: [
+				line(
+					"2026-11-17",
+					"Funds Deposited",
+					"Money added to your Trading Account",
+					"0.00",
+					"50000.0",
+					"50000.0",
+				),
+			],
+			holdings: [],
+		};
+
+		await connect();
+		await anil.connections.dhanSave({ accountId: sunitaDhan, ...SUNITA_APP });
+		await anil.connections.dhanStartLogin({ accountId: sunitaDhan });
+		expect(
+			await anil.connections.dhanFinishLogin({
+				accountId: sunitaDhan,
+				tokenId: "her-token",
+			}),
+		).toMatchObject({
+			loggedInAs: "SUNITA DEMO",
+		});
+
+		const mine = await anil.connections.dhanSync({ accountId: dhan });
+		const hers = await anil.connections.dhanSync({ accountId: sunitaDhan });
+		expect(mine).toMatchObject({ ok: true, trades: { added: 2 } });
+		expect(hers).toMatchObject({
+			ok: true,
+			trades: { added: 1 },
+			ledger: { added: 1, questions: 0 },
+		});
+		expect(
+			await db.trades.where({ accountId: dhan, isLive: true }).count(),
+		).toBe(2);
+		expect(
+			await db.trades.where({ accountId: sunitaDhan, isLive: true }).count(),
+		).toBe(1);
+		expect(
+			await anil.connections.dhanStatus({ accountId: sunitaDhan }),
+		).toMatchObject({
+			clientId: SUNITA_CLIENT,
+			apiKeyEnding: "WXYZ",
+			state: "connected",
+		});
+	});
+
+	it("won't connect one Dhan client to two Kosh accounts, which would bring everything in twice", async () => {
+		await connect();
+		const again = (
+			await anil.portfolio.createAccount({
+				personId: holderId,
+				broker: "dhan",
+				label: "Anil Dhan (again)",
+			})
+		).id;
+		await expect(
+			anil.connections.dhanSave({ accountId: again, ...APP }),
+		).rejects.toMatchObject({
+			status: 409,
+			data: { code: "client_elsewhere" },
+		});
+
+		// Set up as another client, but logged in to Dhan as the one already connected.
+		const ramesh = await signUp();
+		const rameshId = (
+			await ramesh.portfolio.createPerson({ displayName: "Ramesh" })
+		).id;
+		const theirs = (
+			await ramesh.portfolio.createAccount({
+				personId: rameshId,
+				broker: "dhan",
+				label: "Ramesh Dhan",
+			})
+		).id;
+		await ramesh.connections.dhanSave({ accountId: theirs, ...SUNITA_APP });
+		await ramesh.connections.dhanStartLogin({ accountId: theirs });
+		state.loginAs = CLIENT;
+		await expect(
+			ramesh.connections.dhanFinishLogin({
+				accountId: theirs,
+				tokenId: "token-from-redirect",
+			}),
+		).rejects.toMatchObject({
+			data: { code: "wrong_client" },
+		});
+
+		// Once the first is disconnected, the client can be connected elsewhere.
+		state.loginAs = null;
+		await anil.connections.dhanDisconnect({ accountId: dhan });
+		await anil.connections.dhanSave({ accountId: again, ...APP });
+		await anil.connections.dhanStartLogin({ accountId: again });
+		await expect(
+			anil.connections.dhanFinishLogin({
+				accountId: again,
+				tokenId: "token-from-redirect",
+			}),
+		).resolves.toMatchObject({
+			loggedInAs: "ANIL DEMO",
+		});
+	});
+
 	it("can be undone like an upload", async () => {
 		await connect();
 		await anil.connections.dhanSync({ accountId: dhan });
-		const batch = await db.importBatches.where({ accountId: dhan, kind: "tradebook" }).take();
+		const batch = await db.importBatches
+			.where({ accountId: dhan, kind: "tradebook" })
+			.take();
 		await anil.imports.undo({ batchId: batch.id });
-		expect(await db.trades.where({ accountId: dhan, isLive: true }).count()).toBe(0);
+		expect(
+			await db.trades.where({ accountId: dhan, isLive: true }).count(),
+		).toBe(0);
 	});
 
 	it("leaves out a ledger that doesn't add up, keeps the rest, and tries it again next time", async () => {
@@ -308,16 +713,25 @@ describe("Dhan connection", () => {
 		expect(result.ledger?.problem).toMatch(/didn’t add up/);
 		expect(result.trades?.added).toBe(2);
 		expect(await db.rawLedgerLines.where({ accountId: dhan }).count()).toBe(0);
-		expect((await anil.connections.dhanStatus({ accountId: dhan })).syncedThrough).toBeNull();
+		expect(
+			(await anil.connections.dhanStatus({ accountId: dhan })).syncedThrough,
+		).toBeNull();
 	});
 
 	it("asks for a new login when Dhan refuses the token", async () => {
 		await connect();
 		state.tokenGood = false;
 		const result = await anil.connections.dhanSync({ accountId: dhan });
-		expect(result).toMatchObject({ ok: false, message: expect.stringMatching(/log in to Dhan again/) });
-		expect((await anil.connections.dhanStatus({ accountId: dhan })).state).toBe("needs_login");
-		await expect(anil.connections.dhanSync({ accountId: dhan })).rejects.toMatchObject({
+		expect(result).toMatchObject({
+			ok: false,
+			message: expect.stringMatching(/log in to Dhan again/),
+		});
+		expect((await anil.connections.dhanStatus({ accountId: dhan })).state).toBe(
+			"needs_login",
+		);
+		await expect(
+			anil.connections.dhanSync({ accountId: dhan }),
+		).rejects.toMatchObject({
 			data: { code: "dhan_login" },
 		});
 	});
@@ -327,18 +741,29 @@ describe("Dhan connection", () => {
 		await anil.connections.dhanSync({ accountId: dhan });
 		await anil.connections.dhanDisconnect({ accountId: dhan });
 		const row = await db.brokerConnections.findBy({ accountId: dhan });
-		expect([row.apiKeySealed, row.apiSecretSealed, row.accessTokenSealed]).toEqual([null, null, null]);
-		expect((await anil.connections.dhanStatus({ accountId: dhan })).state).toBe("not_set_up");
-		expect(await db.trades.where({ accountId: dhan, isLive: true }).count()).toBe(2);
+		expect([
+			row.apiKeySealed,
+			row.apiSecretSealed,
+			row.accessTokenSealed,
+		]).toEqual([null, null, null]);
+		expect((await anil.connections.dhanStatus({ accountId: dhan })).state).toBe(
+			"not_set_up",
+		);
+		expect(
+			await db.trades.where({ accountId: dhan, isLive: true }).count(),
+		).toBe(2);
 	});
 });
 
 describe("Dhan sync windows", () => {
-	it("cover the span in 90-day pieces, oldest first", () => {
-		expect(windows("2026-01-01", "2026-04-15")).toEqual([
-			{ from: "2026-01-01", to: "2026-03-31" },
-			{ from: "2026-04-01", to: "2026-04-15" },
+	it("cover the span in year-long pieces, oldest first", () => {
+		expect(windows("2024-01-01", "2026-04-15")).toEqual([
+			{ from: "2024-01-01", to: "2024-12-30" },
+			{ from: "2024-12-31", to: "2025-12-30" },
+			{ from: "2025-12-31", to: "2026-04-15" },
 		]);
-		expect(windows("2026-12-05", "2026-12-05")).toEqual([{ from: "2026-12-05", to: "2026-12-05" }]);
+		expect(windows("2026-12-05", "2026-12-05")).toEqual([
+			{ from: "2026-12-05", to: "2026-12-05" },
+		]);
 	});
 });

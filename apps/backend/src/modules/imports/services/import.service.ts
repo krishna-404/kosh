@@ -1,6 +1,9 @@
 import { db } from "@backend/db/db";
 import { findInstrumentsByIsin } from "@backend/modules/instruments/services/isin.instruments.service";
-import { addDays, todayInIndia } from "@backend/modules/metrics/services/dates.metrics";
+import {
+	addDays,
+	todayInIndia,
+} from "@backend/modules/metrics/services/dates.metrics";
 import { onLedgerChanged } from "@backend/modules/metrics/services/ledger_changed";
 import {
 	atLeast,
@@ -12,8 +15,14 @@ import {
 	type DetectedStatement,
 	detectStatement,
 } from "@connected-repo/broker-parsers/detect";
-import { findHeaderRow, type Sheet } from "@connected-repo/broker-parsers/table";
-import { parseTemplateCash, parseTemplateTrades } from "@connected-repo/broker-parsers/template/template";
+import {
+	findHeaderRow,
+	type Sheet,
+} from "@connected-repo/broker-parsers/table";
+import {
+	parseTemplateCash,
+	parseTemplateTrades,
+} from "@connected-repo/broker-parsers/template/template";
 import type { ParseResult } from "@connected-repo/broker-parsers/types";
 import {
 	parseZerodhaHoldings,
@@ -88,7 +97,8 @@ export interface Analysis {
 
 const chunks = <T>(items: T[], size = CHUNK): T[][] => {
 	const out: T[][] = [];
-	for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+	for (let i = 0; i < items.length; i += size)
+		out.push(items.slice(i, i + size));
 	return out;
 };
 
@@ -98,10 +108,15 @@ const toEpoch = (date: string): number => Date.parse(`${date}T00:00:00Z`);
 function sheetToCsv(sheet: Sheet, header: readonly string[]): string | null {
 	const found = findHeaderRow(sheet.rows, header);
 	if (!found) return null;
-	const quote = (cell: string) => (/[",\n\r]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell);
+	const quote = (cell: string) =>
+		/[",\n\r]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell;
 	return sheet.rows
 		.slice(found.rowIndex)
-		.map((row, i) => (i === 0 ? row.map((c) => c.trim().toLowerCase()) : row).map(quote).join(","))
+		.map((row, i) =>
+			(i === 0 ? row.map((c) => c.trim().toLowerCase()) : row)
+				.map(quote)
+				.join(","),
+		)
 		.join("\n");
 }
 
@@ -113,7 +128,8 @@ async function resolveInstruments(
 	broker: string,
 ): Promise<Map<string, string>> {
 	const byIsin = new Map<string, { symbol: string; exchange: string }>();
-	for (const t of trades) if (t.isin && !byIsin.has(t.isin)) byIsin.set(t.isin, t);
+	for (const t of trades)
+		if (t.isin && !byIsin.has(t.isin)) byIsin.set(t.isin, t);
 	const isins = [...byIsin.keys()];
 	if (isins.length === 0) return new Map();
 
@@ -132,7 +148,9 @@ async function resolveInstruments(
 						name: seen.symbol,
 						currency: "INR",
 						exchangeCalendar:
-							seen.exchange === "NSE" || seen.exchange === "BSE" ? seen.exchange : null,
+							seen.exchange === "NSE" || seen.exchange === "BSE"
+								? seen.exchange
+								: null,
 					};
 				}),
 			)
@@ -145,15 +163,26 @@ async function resolveInstruments(
 	if (brokerEnum) {
 		const ids = [...idByIsin.values()];
 		const aliases = await db.instrumentAliases
-			.where({ instrumentId: { in: ids }, aliasKind: "broker_symbol", broker: brokerEnum })
+			.where({
+				instrumentId: { in: ids },
+				aliasKind: "broker_symbol",
+				broker: brokerEnum,
+			})
 			.select("instrumentId", "alias");
 		const have = new Set(aliases.map((a) => `${a.instrumentId}:${a.alias}`));
 		const wanted = [...byIsin]
-			.map(([isin, seen]) => ({ instrumentId: idByIsin.get(isin) as string, alias: seen.symbol }))
+			.map(([isin, seen]) => ({
+				instrumentId: idByIsin.get(isin) as string,
+				alias: seen.symbol,
+			}))
 			.filter((a) => !have.has(`${a.instrumentId}:${a.alias}`));
 		for (const group of chunks(wanted))
 			await db.instrumentAliases.createMany(
-				group.map((a) => ({ ...a, aliasKind: "broker_symbol" as const, broker: brokerEnum })),
+				group.map((a) => ({
+					...a,
+					aliasKind: "broker_symbol" as const,
+					broker: brokerEnum,
+				})),
 			);
 	}
 	return idByIsin;
@@ -163,7 +192,10 @@ export async function analyzeTradebook(
 	accountId: string,
 	// `charges`: what the broker reports on the fill (Dhan's API). Kept on the
 	// raw row; the cash leg, charges included, comes in through the ledger.
-	parsed: ParseResult<ZerodhaTrade & { charges?: string }, ZerodhaTradebookMeta>,
+	parsed: ParseResult<
+		ZerodhaTrade & { charges?: string },
+		ZerodhaTradebookMeta
+	>,
 	broker: string,
 ): Promise<Analysis> {
 	const errors = parsed.errors.map((e) => ({ row: e.row, message: e.message }));
@@ -190,12 +222,17 @@ export async function analyzeTradebook(
 		date: t.tradeDate,
 		text: `${t.side === "buy" ? "Bought" : "Sold"} ${trimDecimal(t.quantity)} ${t.symbol} at ₹${trimDecimal(t.price)}`,
 		amount: mulToMoney(t.quantity, t.price),
-		status: !freshIds.has(t.brokerTradeId) ? "duplicate" : t.isin === null ? "question" : "new",
+		status: !freshIds.has(t.brokerTradeId)
+			? "duplicate"
+			: t.isin === null
+				? "question"
+				: "new",
 	}));
 	// A duplicate inside the file shows once as new, later copies as duplicate.
 	const shown = new Set<string>();
 	for (const row of rows) {
-		if (row.status !== "duplicate" && shown.has(row.ref)) row.status = "duplicate";
+		if (row.status !== "duplicate" && shown.has(row.ref))
+			row.status = "duplicate";
 		shown.add(row.ref);
 	}
 
@@ -211,7 +248,10 @@ export async function analyzeTradebook(
 		errors,
 		rows,
 		problem: null,
-		meta: { segments: parsed.meta.segments, ...("skipped" in parsed.meta ? { skipped: parsed.meta.skipped } : {}) },
+		meta: {
+			segments: parsed.meta.segments,
+			...("skipped" in parsed.meta ? { skipped: parsed.meta.skipped } : {}),
+		},
 		write: async (batchId) => {
 			const instruments = await resolveInstruments(fresh, broker);
 			for (const group of chunks(fresh)) {
@@ -279,12 +319,18 @@ export async function analyzeTradebook(
 // ─── Ledger ─────────────────────────────────────────────────────────────
 
 /** What Kosh takes a ledger line to be, when it is sure — and the rule that said so. */
-export type Classify<TLine> = (line: TLine) => { classification: CashFlowClassification | null; rule: string };
+export type Classify<TLine> = (line: TLine) => {
+	classification: CashFlowClassification | null;
+	rule: string;
+};
 
 const zerodhaRule: Classify<ZerodhaLedgerLine> = (line) => {
 	const guess = classifyZerodhaLedgerLine(line);
 	// Kosh classifies only what it is sure of; the rest becomes a question.
-	return { classification: guess.confidence === "high" ? guess.classification : null, rule: guess.rule };
+	return {
+		classification: guess.confidence === "high" ? guess.classification : null,
+		rule: guess.rule,
+	};
 };
 
 export async function analyzeLedger<TLine extends ZerodhaLedgerLine>(
@@ -295,7 +341,8 @@ export async function analyzeLedger<TLine extends ZerodhaLedgerLine>(
 	const errors = parsed.errors.map((e) => ({ row: e.row, message: e.message }));
 	// The lines must reproduce the statement's own running balance, to the paisa.
 	const balance = validateZerodhaLedgerBalances(parsed.rows, parsed.meta);
-	for (const e of balance.errors) errors.push({ row: e.row, message: e.message });
+	for (const e of balance.errors)
+		errors.push({ row: e.row, message: e.message });
 
 	// Lines already in, counted — two identical lines on one day are two lines.
 	const existing = await db.rawLedgerLines
@@ -337,12 +384,20 @@ export async function analyzeLedger<TLine extends ZerodhaLedgerLine>(
 			date: e.line.postingDate,
 			text: e.line.particulars,
 			amount: signedFlowAmount(e.line.debit, e.line.credit),
-			status: e.duplicate ? "duplicate" : e.classification === null ? "question" : "new",
+			status: e.duplicate
+				? "duplicate"
+				: e.classification === null
+					? "question"
+					: "new",
 		})),
 		problem: null,
 		meta: {
-			openingBalance: parsed.meta.openingBalance ? toMoney(parsed.meta.openingBalance) : null,
-			closingBalance: parsed.meta.closingBalance ? toMoney(parsed.meta.closingBalance) : null,
+			openingBalance: parsed.meta.openingBalance
+				? toMoney(parsed.meta.openingBalance)
+				: null,
+			closingBalance: parsed.meta.closingBalance
+				? toMoney(parsed.meta.closingBalance)
+				: null,
 		},
 		write: async (batchId) => {
 			for (const group of chunks(fresh)) {
@@ -405,7 +460,11 @@ async function analyzeHoldings(
 	sheet: Sheet,
 	asOfInput: string | undefined,
 ): Promise<Analysis> {
-	return analyzeHoldingRows(accountId, parseZerodhaHoldings(sheet.rows), asOfInput);
+	return analyzeHoldingRows(
+		accountId,
+		parseZerodhaHoldings(sheet.rows),
+		asOfInput,
+	);
 }
 
 export async function analyzeHoldingRows(
@@ -481,12 +540,20 @@ interface Analysed {
 	preview: StatementPreview;
 }
 
-const EMPTY_SUMMARY = { total: 0, new: 0, duplicate: 0, error: 0, questions: 0 };
+const EMPTY_SUMMARY = {
+	total: 0,
+	new: 0,
+	duplicate: 0,
+	error: 0,
+	questions: 0,
+};
 
 async function analyse(input: StatementUpload): Promise<Analysed> {
 	const bytes = Buffer.from(input.contentBase64, "base64");
 	const sha256 = sha256HexOfBytes(bytes);
-	const account = await db.brokerAccounts.find(input.accountId).select("id", "label", "broker");
+	const account = await db.brokerAccounts
+		.find(input.accountId)
+		.select("id", "label", "broker");
 
 	const stopped = (
 		problem: Problem,
@@ -537,7 +604,11 @@ async function analyse(input: StatementUpload): Promise<Analysed> {
 			detected,
 		);
 	// Kosh's own layout belongs to whichever account it is uploaded to.
-	if (detected.broker !== "template" && account.broker !== "manual" && account.broker !== detected.broker)
+	if (
+		detected.broker !== "template" &&
+		account.broker !== "manual" &&
+		account.broker !== detected.broker
+	)
 		return stopped(
 			{
 				code: "wrong_broker",
@@ -559,7 +630,10 @@ async function analyse(input: StatementUpload): Promise<Analysed> {
 				message: "This file is already in. Nothing was added.",
 			},
 			detected,
-			{ fileName: same.fileName ?? input.fileName, at: same.appliedAt ?? same.createdAt },
+			{
+				fileName: same.fileName ?? input.fileName,
+				at: same.appliedAt ?? same.createdAt,
+			},
 		);
 
 	const sheet = file.sheets.find((s) => s.name === detected.sheet) as Sheet;
@@ -569,11 +643,19 @@ async function analyse(input: StatementUpload): Promise<Analysed> {
 	} else if (detected.broker === "template") {
 		analysis =
 			detected.kind === "tradebook"
-				? await analyzeTradebook(account.id, parseTemplateTrades(sheet.rows), account.broker)
-				: await analyzeLedger(account.id, parseTemplateCash(sheet.rows), (line) => ({
-						classification: line.what,
-						rule: line.what === null ? "unmatched" : "template_what",
-					}));
+				? await analyzeTradebook(
+						account.id,
+						parseTemplateTrades(sheet.rows),
+						account.broker,
+					)
+				: await analyzeLedger(
+						account.id,
+						parseTemplateCash(sheet.rows),
+						(line) => ({
+							classification: line.what,
+							rule: line.what === null ? "unmatched" : "template_what",
+						}),
+					);
 	} else {
 		const header =
 			detected.kind === "tradebook"
@@ -582,20 +664,35 @@ async function analyse(input: StatementUpload): Promise<Analysed> {
 		const text = file.text ?? sheetToCsv(sheet, header);
 		if (text === null)
 			return stopped(
-				{ code: "unrecognised", message: "Kosh couldn’t find the table in this file." },
+				{
+					code: "unrecognised",
+					message: "Kosh couldn’t find the table in this file.",
+				},
 				detected,
 			);
 		analysis =
 			detected.kind === "tradebook"
-				? await analyzeTradebook(account.id, parseZerodhaTradebook(text), detected.broker)
-				: await analyzeLedger(account.id, parseZerodhaLedger(text), zerodhaRule);
+				? await analyzeTradebook(
+						account.id,
+						parseZerodhaTradebook(text),
+						detected.broker,
+					)
+				: await analyzeLedger(
+						account.id,
+						parseZerodhaLedger(text),
+						zerodhaRule,
+					);
 	}
 
 	let problem = analysis.problem;
 	// A date centuries off — a typo, or not a typo — would have every figure
 	// worked out day by day from then, and prices asked for from then.
 	const tomorrow = addDays(todayInIndia(), 1);
-	if (!problem && analysis.span && (analysis.span.from < EARLIEST_DATE || analysis.span.to > tomorrow))
+	if (
+		!problem &&
+		analysis.span &&
+		(analysis.span.from < EARLIEST_DATE || analysis.span.to > tomorrow)
+	)
 		problem = {
 			code: "has_errors",
 			message:
@@ -646,7 +743,9 @@ async function analyse(input: StatementUpload): Promise<Analysed> {
  * Look at a file and say what uploading it would do. Changes nothing — but
  * it is the first step of an upload, so it needs the same level as applying.
  */
-export async function previewStatement(input: StatementUpload): Promise<StatementPreview> {
+export async function previewStatement(
+	input: StatementUpload,
+): Promise<StatementPreview> {
 	requireAccountLevel(input.accountId, "edit");
 	return (await analyse(input)).preview;
 }
@@ -735,14 +834,21 @@ export async function applyAnalysis(input: {
  *
  * An owner can undo any upload; someone who can edit, only their own.
  */
-export async function undoUpload(input: { batchId: string; reason?: string }): Promise<void> {
+export async function undoUpload(input: {
+	batchId: string;
+	reason?: string;
+}): Promise<void> {
 	const { userId } = requireAccess();
 	// Scoped: a batch of an account the caller cannot see is "not found".
 	const batch = await db.importBatches
 		.where({ id: input.batchId })
 		.select("id", "accountId", "status", "uploadedByUserId", "fileName")
 		.takeOptional();
-	if (!batch) throw new ORPCError("NOT_FOUND", { status: 404, message: "Upload not found" });
+	if (!batch)
+		throw new ORPCError("NOT_FOUND", {
+			status: 404,
+			message: "Upload not found",
+		});
 	const level = requireAccountLevel(batch.accountId, "edit");
 	if (level !== "owner" && batch.uploadedByUserId !== userId)
 		throw new ORPCError("FORBIDDEN", {
@@ -750,7 +856,10 @@ export async function undoUpload(input: { batchId: string; reason?: string }): P
 			message: "You can undo uploads you made. An owner can undo this one.",
 		});
 	if (batch.status === "retracted")
-		throw new ORPCError("BAD_REQUEST", { status: 400, message: "This upload was already undone." });
+		throw new ORPCError("BAD_REQUEST", {
+			status: 400,
+			message: "This upload was already undone.",
+		});
 
 	await db.$transaction(async () => {
 		const retraction = await db.events.create({
@@ -765,7 +874,9 @@ export async function undoUpload(input: { batchId: string; reason?: string }): P
 		// Everything this batch produced carries its id in the event payload —
 		// including answers people gave about its lines.
 		await db.events.where({
-			kind: { in: ["trade_recognized", "cash_flow_classified", "user_resolution"] },
+			kind: {
+				in: ["trade_recognized", "cash_flow_classified", "user_resolution"],
+			},
 			supersededByEventId: null,
 		}).whereSql`payload->>'batchId' = ${batch.id}`.update({
 			supersededByEventId: retraction.id,
@@ -779,8 +890,12 @@ export async function undoUpload(input: { batchId: string; reason?: string }): P
 			UPDATE cash_flows SET is_live = false
 			WHERE classified_event_id IN (SELECT id FROM events WHERE superseded_by_event_id = ${retraction.id})`;
 		await db.rawTrades.where({ batchId: batch.id }).update({ isLive: false });
-		await db.rawLedgerLines.where({ batchId: batch.id }).update({ isLive: false });
-		await db.rawHoldingsSnapshots.where({ batchId: batch.id }).update({ isLive: false });
+		await db.rawLedgerLines
+			.where({ batchId: batch.id })
+			.update({ isLive: false });
+		await db.rawHoldingsSnapshots
+			.where({ batchId: batch.id })
+			.update({ isLive: false });
 		await db.importBatches
 			.where({ id: batch.id })
 			.update({ status: "retracted", retractionEventId: retraction.id });

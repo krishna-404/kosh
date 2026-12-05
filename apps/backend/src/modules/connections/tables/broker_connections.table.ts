@@ -12,50 +12,51 @@ import type { SyncResult } from "@connected-repo/zod-schemas/kosh/connections.zo
 export class BrokerConnectionTable extends BaseTable {
 	readonly table = "broker_connections";
 
-	columns = this.setColumns(
-		(t) => ({
-			id: t.ulidWithDefault().primaryKey(),
-			accountId: t
-				.ulid()
-				.foreignKey("broker_accounts", "id", { onUpdate: "RESTRICT", onDelete: "RESTRICT" })
-				.unique(),
-			broker: t.brokerEnum(),
-			/** The broker's id for the account holder (Dhan client id). */
-			clientId: t.string(40).nullable(),
-			apiKeySealed: t.text().nullable(),
-			apiSecretSealed: t.text().nullable(),
-			apiKeyEnding: t.string(8).nullable(),
-			appSavedAt: t.timestampNumber().nullable(),
-			appSavedByUserId: t
-				.uuid()
-				.foreignKey("users", "id", { onUpdate: "RESTRICT", onDelete: "SET NULL" })
-				.nullable(),
-			/** A login in progress: Dhan's consent id, and who started it when. */
-			consentId: t.string(120).nullable(),
-			consentStartedAt: t.timestampNumber().nullable(),
-			consentByUserId: t
-				.uuid()
-				.foreignKey("users", "id", { onUpdate: "RESTRICT", onDelete: "SET NULL" })
-				.nullable(),
-			accessTokenSealed: t.text().nullable(),
-			tokenExpiresAt: t.timestampNumber().nullable(),
-			loggedInAs: t.string(200).nullable(),
-			/** Whose login the token is: scheduled syncs act as them. */
-			loggedInByUserId: t
-				.uuid()
-				.foreignKey("users", "id", { onUpdate: "RESTRICT", onDelete: "SET NULL" })
-				.nullable(),
-			/** Set while a sync runs, so two never overlap. */
-			syncingSince: t.timestampNumber().nullable(),
-			lastSyncAt: t.timestampNumber().nullable(),
-			lastSync: t.json<SyncResult>().nullable(),
-			/** Everything up to this day has been read. */
-			syncedThrough: t.date().nullable(),
-			disconnectedAt: t.timestampNumber().nullable(),
+	columns = this.setColumns((t) => ({
+		id: t.ulidWithDefault().primaryKey(),
+		accountId: t
+			.ulid()
+			.foreignKey("broker_accounts", "id", {
+				onUpdate: "RESTRICT",
+				onDelete: "RESTRICT",
+			})
+			.unique(),
+		broker: t.brokerEnum(),
+		/** The broker's id for the account holder (Dhan client id). */
+		clientId: t.string(40).nullable(),
+		apiKeySealed: t.text().nullable(),
+		apiSecretSealed: t.text().nullable(),
+		apiKeyEnding: t.string(8).nullable(),
+		appSavedAt: t.timestampNumber().nullable(),
+		appSavedByUserId: t
+			.uuid()
+			.foreignKey("users", "id", { onUpdate: "RESTRICT", onDelete: "SET NULL" })
+			.nullable(),
+		/** A login in progress: Dhan's consent id, and who started it when. */
+		consentId: t.string(120).nullable(),
+		consentStartedAt: t.timestampNumber().nullable(),
+		consentByUserId: t
+			.uuid()
+			.foreignKey("users", "id", { onUpdate: "RESTRICT", onDelete: "SET NULL" })
+			.nullable(),
+		accessTokenSealed: t.text().nullable(),
+		tokenExpiresAt: t.timestampNumber().nullable(),
+		loggedInAs: t.string(200).nullable(),
+		/** Whose login the token is: scheduled syncs act as them. */
+		loggedInByUserId: t
+			.uuid()
+			.foreignKey("users", "id", { onUpdate: "RESTRICT", onDelete: "SET NULL" })
+			.nullable(),
+		/** Set while a sync runs, so two never overlap. */
+		syncingSince: t.timestampNumber().nullable(),
+		lastSyncAt: t.timestampNumber().nullable(),
+		lastSync: t.json<SyncResult>().nullable(),
+		/** Everything up to this day has been read. */
+		syncedThrough: t.date().nullable(),
+		disconnectedAt: t.timestampNumber().nullable(),
 
-			...t.timestampsAsNumbers(),
-		}),
-	);
+		...t.timestampsAsNumbers(),
+	}));
 
 	scopes = this.setScopes({
 		default: (q) => {

@@ -28,7 +28,9 @@ export function startBrokerSyncCron(): void {
 				.catch((error) => logger.error({ error }, "Evening Dhan sync failed"));
 		}),
 		cron.schedule("25 * * * *", () => {
-			void renewDhanLogins().catch((error) => logger.warn({ error }, "Dhan login renewal failed"));
+			void renewDhanLogins().catch((error) =>
+				logger.warn({ error }, "Dhan login renewal failed"),
+			);
 		}),
 	];
 }

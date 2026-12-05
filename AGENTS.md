@@ -21,7 +21,7 @@
 ## Layer 2: Active Task
 - **Objective**: Build Kosh end to end, phase by phase — `docs/kosh/06-build-plan.md`.
 - **Status**: In progress. The plan's table ("Where each stands") is kept current; read it before starting work.
-- **Context**: Foundation (online-only, access per account), the design system and shell, and people/accounts/sharing are complete. The server side of statements, prices and returns, splits and bonuses, dividends, fees and any-broker uploads is complete; their screens are being built. Dhan accounts can sync from Dhan's API (ADR-020), not yet tried against a real Dhan account. Foreign shares and crypto are not started (price sources undecided).
+- **Context**: Foundation (online-only, access per account), the design system and shell, and people/accounts/sharing are complete. The server side of statements, prices and returns, splits and bonuses, dividends, fees and any-broker uploads is complete; their screens are being built. Dhan accounts can sync from Dhan's API (ADR-020); the parsing is checked against a real account's answers, the login round trip not yet run end to end. Foreign shares and crypto are not started (price sources undecided).
 
 ## Layer 3: Decision Records
 
