@@ -48,8 +48,22 @@ const optionalString = z.preprocess(
 	z.string().optional(),
 );
 
+/**
+ * A required URL whose error names what it got: a URL is not a secret, and
+ * "got \"\"" or "got \"kosh.example.com\"" says at once what is wrong
+ * (unset, or missing https://) where a bare "Invalid URL" does not.
+ */
+const requiredUrl = (example: string) =>
+	z.url({
+		error: (issue) =>
+			`must be a full URL such as ${example} — got ${JSON.stringify(issue.input)}`,
+	});
+
 const blankToUndefined = (val: unknown) => (val === "" ? undefined : val);
-const optionalRate = z.preprocess(blankToUndefined, z.coerce.number().min(0).max(1).optional());
+const optionalRate = z.preprocess(
+	blankToUndefined,
+	z.coerce.number().min(0).max(1).optional(),
+);
 
 const envSchema = z.object({
 	ALLOWED_ORIGINS: zString.optional(),
@@ -76,7 +90,9 @@ const envSchema = z.object({
 	MARKET_DATA_SYNC: z.preprocess(blankToUndefined, z.stringbool().optional()),
 	LOG_LEVEL: z.preprocess(
 		blankToUndefined,
-		z.enum(["trace", "debug", "info", "warn", "error", "fatal", "silent"]).optional(),
+		z
+			.enum(["trace", "debug", "info", "warn", "error", "fatal", "silent"])
+			.optional(),
 	),
 	NODE_ENV: NODE_ENV_ZOD,
 	OTEL_SERVICE_NAME: zString.min(1),
@@ -95,9 +111,14 @@ const envSchema = z.object({
 	// Comma-separated list of emails/phones with super-admin access (see rpcSuperAdminProcedure).
 	SUPER_ADMIN_EMAILS: optionalString,
 	SUPER_ADMIN_PHONE_NUMBERS: optionalString,
-	VITE_API_URL: z.url(),
-	WEBAPP_URL: z.url(),
-	S3_ENDPOINT: z.url(),
+	// The backend's own public origin (auth callbacks, cookies). Kosh serves
+	// /api/* on the web app's origin, so blank means "same as WEBAPP_URL".
+	VITE_API_URL: z.preprocess(
+		blankToUndefined,
+		requiredUrl("https://kosh.example.com").optional(),
+	),
+	WEBAPP_URL: requiredUrl("https://kosh.example.com"),
+	S3_ENDPOINT: requiredUrl("https://s3.example.com"),
 	S3_REGION: zString.min(1),
 	S3_ACCESS_KEY_ID: zString.min(1),
 	S3_SECRET_ACCESS_KEY: zString.min(1),
@@ -113,7 +134,12 @@ const envSchema = z.object({
 // ----------------------------------------
 // Final Schema & Export
 // ----------------------------------------
-export const env = envSchema.parse(process.env);
+const parsedEnv = envSchema.parse(process.env);
+
+export const env = {
+	...parsedEnv,
+	VITE_API_URL: parsedEnv.VITE_API_URL ?? parsedEnv.WEBAPP_URL,
+};
 
 // Environment helpers
 export const isDev = env.NODE_ENV === "development";

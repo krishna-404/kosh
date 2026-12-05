@@ -100,17 +100,32 @@ COPY --from=builder --chown=nodejs:nodejs /app/apps/backend/package.json ./apps/
 # Copy built package outputs. Every @connected-repo/* package the backend
 # imports at RUNTIME must have its dist copied here — the installer stage only
 # brings package.json files, so a missing dist becomes a MODULE_NOT_FOUND at
-# boot. Backend runtime deps: zod-schemas, broker-parsers (which itself
-# depends on zod-schemas). Add a line here when a new workspace package
-# becomes a backend runtime dependency.
+# boot. Add a line here when a new workspace package becomes a backend
+# runtime dependency — the check below fails the build until you do.
 COPY --from=builder --chown=nodejs:nodejs /app/packages/zod-schemas/dist ./packages/zod-schemas/dist
 COPY --from=builder --chown=nodejs:nodejs /app/packages/broker-parsers/dist ./packages/broker-parsers/dist
+COPY --from=builder --chown=nodejs:nodejs /app/packages/corporate-actions/dist ./packages/corporate-actions/dist
+COPY --from=builder --chown=nodejs:nodejs /app/packages/finance-math/dist ./packages/finance-math/dist
 COPY --from=builder --chown=nodejs:nodejs /app/packages/typescript-config ./packages/typescript-config
 
 # Add entrypoint script
 COPY --chown=nodejs:nodejs apps/backend/scripts/docker-entrypoint.sh /usr/local/bin/
 USER root
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+# Fail the build if any @connected-repo/* module the compiled backend or a
+# copied package requires cannot be found in this image (a missing dist COPY
+# above), instead of the container crashing with MODULE_NOT_FOUND on boot.
+RUN node -e ' \
+  const fs = require("fs"), path = require("path"); \
+  const seen = new Set(), missing = []; \
+  const walk = (d) => { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); \
+    if (fs.statSync(p).isDirectory()) walk(p); \
+    else if (p.endsWith(".js")) for (const m of fs.readFileSync(p, "utf8").matchAll(/require\("(@connected-repo\/[^"]+)"\)/g)) seen.add(m[1]); } }; \
+  walk("apps/backend/dist"); \
+  for (const pkg of fs.readdirSync("packages")) if (fs.existsSync(`packages/${pkg}/dist`)) walk(`packages/${pkg}/dist`); \
+  for (const s of seen) { try { require.resolve(s, { paths: [path.resolve("apps/backend")] }); } catch { missing.push(s); } } \
+  if (missing.length) { console.error("Missing from the image (add its dist COPY):", missing.join(", ")); process.exit(1); } \
+  console.log("Workspace imports resolve:", seen.size);'
 # Remove declaration files from migrations directory to prevent rake-db errors
 RUN find ./apps/backend/dist/db/migrations -type f \( -name "*.d.ts" -o -name "*.d.ts.map" \) -delete
 # Install curl for the healthcheck
