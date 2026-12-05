@@ -135,7 +135,7 @@ const routerObjectWithNavbar: ReactRouterWithNavbar[] = [
 ];
 
 // Call this AFTER Sentry.init()
-const sentryCreateBrowserRouter = Sentry.wrapCreateBrowserRouterV7(
+const sentryCreateBrowserRouter = Sentry.wrapCreateBrowserRouter(
   createBrowserRouter,
 );
 

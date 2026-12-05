@@ -51,14 +51,24 @@ export async function initInstrumentation() {
     dsn: env.VITE_SENTRY_DSN,
     release: `${env.VITE_OTEL_SERVICE_NAME}@${env.VITE_SENTRY_RELEASE || pkg.version}`,
     environment: env.VITE_SENTRY_ENV || env.VITE_USER_NODE_ENV,
-    // No IP address and no request headers: the person is named by id alone
+    // No IP address, cookies or bodies: the person is named by id alone
     // (setSentryUser). A family's holdings never travel with an event.
-    sendDefaultPii: false,
+    // Sentry 11 collects all of these by default; only the browser and the
+    // page it was on (User-Agent, Referer) are kept, as before.
+    dataCollection: {
+      userInfo: false,
+      cookies: false,
+      httpHeaders: { request: { allow: ["user-agent", "referer"] }, response: false },
+      httpBodies: [],
+      urlQueryParams: false,
+      databaseQueryData: false,
+      queues: false,
+      stackFrameVariables: false,
+      graphQL: { document: false, variables: false },
+      genAI: { inputs: false, outputs: false },
+      mcp: { inputs: false, outputs: false },
+    },
     integrations: [
-      // If you're using react router, use the integration for your react router version instead.
-      // Learn more at
-      // https://docs.sentry.io/platforms/javascript/guides/react/configuration/integrations/react-router/
-      Sentry.browserTracingIntegration(),
       // Warnings and errors from the console go to Logs, not to Issues; a
       // plain console.log is development noise.
       Sentry.consoleLoggingIntegration({ levels: ["warn", "error"] }),
@@ -76,7 +86,8 @@ export async function initInstrumentation() {
         blockAllMedia: true,
         stickySession: true,
       }),
-      Sentry.reactRouterV7BrowserTracingIntegration({
+      // Page loads and navigations, named by route (it is browserTracingIntegration too).
+      Sentry.reactRouterBrowserTracingIntegration({
         useEffect,
         useLocation,
         useNavigationType,
@@ -84,8 +95,6 @@ export async function initInstrumentation() {
         matchRoutes,
       }),
     ],
-    // Enable logs to be sent to Sentry
-    enableLogs: true,
     // Also emit W3C `traceparent` on outbound fetches so the backend (and any
     // downstream) stitches under the vendor-neutral standard, not just Sentry's
     // own `sentry-trace` header.
@@ -119,25 +128,14 @@ export async function initInstrumentation() {
       }
       return event;
     },
-    beforeSendTransaction: (event) => {
-      if (event.transaction) {
-        event.transaction = normalizeUrlPath(event.transaction);
-      }
-      if (event.request?.url) {
-        event.request.url = normalizeUrl(event.request.url);
-      }
-      return event;
-    },
-    // Interaction and web-vital spans are sent on their own, past
-    // beforeSendTransaction: their names and attributes carry the route too.
+    // Sentry 11 streams every span on its own (page loads included); their
+    // names and attributes carry the route, so they are collapsed here.
     beforeSendSpan: (span) => {
-      if (span.description) span.description = normalizeUrlPath(span.description);
-      if (span.data) {
-        for (const [key, value] of Object.entries(span.data)) {
-          if (typeof value !== "string") continue;
-          if (/^https?:\/\//.test(value)) span.data[key] = normalizeUrl(value);
-          else if (value.startsWith("/")) span.data[key] = normalizeUrlPath(value);
-        }
+      span.name = normalizeUrlPath(span.name);
+      for (const [key, value] of Object.entries(span.attributes)) {
+        if (typeof value !== "string") continue;
+        if (/^https?:\/\//.test(value)) span.attributes[key] = normalizeUrl(value);
+        else if (value.startsWith("/")) span.attributes[key] = normalizeUrlPath(value);
       }
       return span;
     },
