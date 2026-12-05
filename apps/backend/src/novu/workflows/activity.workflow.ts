@@ -8,13 +8,16 @@ const CTA: Record<string, string> = {
 	statement_added: "See the statement",
 	questions_waiting: "Answer the questions",
 	upload_undone: "See the account",
+	team_alert: "See what failed",
+	team_digest: "Open the reviewers’ desk",
 };
 
 /**
  * Every message Kosh sends about what people did (ported from MyPropInfo):
  * the server has already chosen the channels from the person's choices
  * (`zod-schemas/notifications/notifications.ts`), and each step runs only when
- * its channel is on. None carries an amount.
+ * its channel is on. None carries an amount. Kosh's team (superadmins) gets
+ * its alerts and daily list through the same workflow.
  */
 export const activityWorkflow = workflow(
 	"activity",
@@ -90,6 +93,6 @@ export const activityWorkflow = workflow(
 		} as const,
 		name: "Activity",
 		description:
-			"Sharing, access changes, statements, questions and undone uploads, on the channels each person chose.",
+			"Sharing, access changes, statements, questions and undone uploads, and the team's alerts and daily list, on the channels each person chose.",
 	},
 );

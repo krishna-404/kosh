@@ -22,6 +22,8 @@ const parseList = (
 };
 
 const superAdminEmails = parseList(env.SUPER_ADMIN_EMAILS);
+/** The superadmins' addresses, lower-cased: whom Kosh's team messages go to. */
+export const superAdminEmailList = (): string[] => [...superAdminEmails];
 const superAdminPhones = parseList(
 	env.SUPER_ADMIN_PHONE_NUMBERS,
 	normalizePhone,

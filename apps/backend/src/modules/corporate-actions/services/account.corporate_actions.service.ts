@@ -5,6 +5,7 @@ import {
 	requireAccess,
 	requireAccountLevel,
 } from "@backend/modules/portfolio/services/access.portfolio.service";
+import { afterFactor } from "@connected-repo/corporate-actions/holdings";
 import {
 	type AccountAction,
 	HOLDING_ACTIONS,
@@ -93,7 +94,8 @@ export async function listAccountActions(
 				state:
 					a.state === "applies" ? ("applies" as const) : ("review" as const),
 				quantityBefore: trim(before),
-				quantityAfter: factor === null ? null : trim(before * factor),
+				quantityAfter:
+					factor === null ? null : trim(afterFactor(before, factor)),
 				counterpart: a.counterpartInstrumentId
 					? (refs.get(a.counterpartInstrumentId) ?? null)
 					: null,
@@ -132,14 +134,32 @@ export async function listHoldingMismatches(
 						.where({ id: { in: ids } })
 						.select("id", "isin", "symbolCanonical")
 				: [];
-		// Shares Kosh's team is checking an action on: the person is told, not asked.
+		// A statement may name a share by an ISIN it has since left behind.
+		const byIsin = await findInstrumentsByIsin(
+			reported.flatMap((row) => (row.isin ? [row.isin] : [])),
+		);
+		// Shares Kosh's team is checking an action on — either side of a
+		// merger — the person is told, not asked.
+		const named = [...new Set([...ids, ...byIsin.values()])];
 		const checking = new Set(
-			ids.length > 0
-				? await db.corporateActions.where({
-						instrumentId: { in: ids },
-						state: "review",
-						exDate: { lte: latest.asOf },
-					}).whereSql`"action_type" <> 'dividend'`.pluck("instrumentId")
+			named.length > 0
+				? (
+						await db.corporateActions
+							.where({ state: "review", exDate: { lte: latest.asOf } })
+							.where({
+								OR: [
+									{ instrumentId: { in: named } },
+									{ counterpartInstrumentId: { in: named } },
+								],
+							}).whereSql`"action_type" <> 'dividend'`.select(
+							"instrumentId",
+							"counterpartInstrumentId",
+						)
+					).flatMap((a) =>
+						a.counterpartInstrumentId
+							? [a.instrumentId, a.counterpartInstrumentId]
+							: [a.instrumentId],
+					)
 				: [],
 		);
 		const dismissed = new Set(
@@ -183,18 +203,14 @@ export async function listHoldingMismatches(
 				beingChecked: instrumentId !== null && checking.has(instrumentId),
 			});
 		};
-		// A statement may name a share by an ISIN it has since left behind.
-		const byIsin = await findInstrumentsByIsin(
-			reported.flatMap((row) => (row.isin ? [row.isin] : [])),
-		);
 		for (const row of reported) {
 			const instrumentId = row.isin ? byIsin.get(row.isin) : undefined;
 			const instrument = instruments.find((i) => i.id === instrumentId);
 			if (instrument) seen.add(instrument.id);
 			push(
 				instrument?.symbolCanonical ?? row.brokerSymbol,
-				instrument?.id ?? null,
-				instrument ? (held.get(instrument.id) ?? 0) : 0,
+				instrumentId ?? null,
+				instrumentId ? (held.get(instrumentId) ?? 0) : 0,
 				Number(row.quantity),
 			);
 		}

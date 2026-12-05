@@ -20,6 +20,7 @@
 - `portfolio` — people, accounts, groups, access (`access.portfolio.service.ts` is the only place levels are decided), the directory, activity.
 - `imports` — statements in: `recognise` (file → kind) → an analyser per kind (`tradebook` / `ledger` / `holdings`, source-agnostic) → `apply` (one transaction) · `uploads` (list, undo). `questions` — what Kosh could not work out, and the answers.
 - `connections` — accounts read from a broker's API, any broker behind `BrokerConnector` (see [its AGENTS.md](src/modules/connections/AGENTS.md)); `cron_jobs/broker_sync.cron.ts` syncs each evening and renews logins.
+- `team` — what the superadmins are told: a source or job that stopped working, and a daily list of what waits on them (see [its AGENTS.md](src/modules/team/AGENTS.md)); `cron_jobs/team_digest.cron.ts` sends the list.
 - `superadmin-mcp` — read-only MCP for Claude sessions at `/superadmin`, opened only by `SUPERADMIN_MCP_TOKEN` (see [its AGENTS.md](src/modules/superadmin-mcp/AGENTS.md)).
 - `market-data` — downloads (stored verbatim in `provider_payloads`), closes, the sync.
 - `metrics` — the per-account day-by-day series (in memory, keyed by `ledgerVersion:pricesVersion:today`) and everything computed from it: returns, holdings, groups compared, what-if.

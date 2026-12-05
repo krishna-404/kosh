@@ -4,6 +4,8 @@
 // An event applies at the START of its ex-date: a trade on the ex-date is
 // already in the new terms.
 
+import { wholeShares } from "./swap.js";
+
 export interface SignedTrade {
 	instrumentId: string;
 	/** YYYY-MM-DD */
@@ -31,15 +33,26 @@ export interface HoldingEvent {
 const byDate = <T extends { date: string }>(list: readonly T[]): T[] =>
 	[...list].sort((a, b) => a.date.localeCompare(b.date));
 
+/**
+ * What `held` becomes under a factor. Shares are whole: the fractions a
+ * consolidation, a merger or a demerger leaves are sold together and paid out
+ * in cash, so 31 shares at 23 for 2 are 356, not 356.5. Units already held in
+ * fractions (a fund's) stay exact.
+ */
+export function afterFactor(held: number, factor: number): number {
+	const whole = Math.abs(held - Math.round(held)) < 1e-6;
+	return whole ? wholeShares(held, factor) : held * factor;
+}
+
 /** Apply one event to a book of quantities. */
 export function applyEvent(book: Map<string, number>, event: HoldingEvent): void {
 	const held = book.get(event.instrumentId) ?? 0;
 	if (Math.abs(held) <= 1e-9) return;
 	if (event.counterpartId === null) {
-		book.set(event.instrumentId, held * event.factor);
+		book.set(event.instrumentId, afterFactor(held, event.factor));
 		return;
 	}
-	book.set(event.counterpartId, (book.get(event.counterpartId) ?? 0) + held * event.factor);
+	book.set(event.counterpartId, (book.get(event.counterpartId) ?? 0) + afterFactor(held, event.factor));
 	if (!event.keep) book.delete(event.instrumentId);
 }
 

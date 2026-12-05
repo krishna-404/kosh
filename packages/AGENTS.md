@@ -37,7 +37,7 @@ Material-UI components + RHF wrappers
 Pure: a broker's file or API answer → the neutral rows in `rows.ts` (`TradeRow`, `LedgerLine`, `HoldingRow`), plus each broker's ledger classifier and the shared `ledger-validator.ts`. One folder per source (`zerodha/`, `dhan/`, `template/`). Fixtures are synthetic; real statements never enter the repo.
 
 ### @connected-repo/corporate-actions
-Pure maths: the announcement parser (`announcement.ts`, `purpose-parser.ts`; tested on NSE's own wording from 2023–26), `distribution.ts` (a REIT's or InvIT's payment → interest, dividend, capital, other; trusted only when the parts add up), `holdings.ts` (central actions → `HoldingEvent`s, holdings at a date, cost carried through mergers and demergers), `verify.ts` (does a second source — prices, a share credit, a holdings statement — agree with a factor?), adjustment and reconciliation.
+Pure maths: the announcement parser (`announcement.ts`, `purpose-parser.ts`; tested on NSE's own wording from 2023–26), `distribution.ts` (a REIT's or InvIT's payment → interest, dividend, capital, other; trusted only when the parts add up), `holdings.ts` (central actions → `HoldingEvent`s, holdings at a date, cost carried through mergers and demergers; a whole holding stays whole — fractions are paid in cash), `swap.ts` (the ratio a share swap's counts imply: 31 → 356 is 23:2), `verify.ts` (does a second source — prices, a share credit, a holdings statement — agree with a factor?), adjustment and reconciliation.
 
 ## Adding Package
 

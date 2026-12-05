@@ -39,7 +39,8 @@ export function emailLayout(input: {
 		`<div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:14px;padding:28px 24px">`,
 		`<p style="margin:0 0 20px;font-size:15px;font-weight:700;letter-spacing:0.02em;color:${ACCENT}">Kosh</p>`,
 		`<h1 style="margin:0 0 12px;font-size:20px;line-height:1.3">${escapeHtml(input.title)}</h1>`,
-		`<p style="margin:0;font-size:15px;line-height:1.55;color:${MUTED}">${escapeHtml(input.body)}</p>`,
+		// A line break in the message is kept: the team's daily list is one line per thing.
+		`<p style="margin:0;font-size:15px;line-height:1.55;color:${MUTED}">${escapeHtml(input.body).replace(/\n/g, "<br>")}</p>`,
 		`<p style="margin:24px 0 0"><a href="${escapeHtml(input.cta.url)}" style="display:inline-block;padding:12px 20px;border-radius:999px;background:${ACCENT};color:#ffffff;font-weight:600;text-decoration:none">${escapeHtml(input.cta.label)}</a></p>`,
 		settings,
 		`<p style="margin:16px 0 0;font-size:12px;color:${MUTED}">Kosh never shows amounts in an email and never asks for your broker password or an OTP.</p>`,

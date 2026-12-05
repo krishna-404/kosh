@@ -7,6 +7,7 @@ import { moneyRouter } from "@backend/modules/metrics/money.router";
 import { useFixedToday } from "@backend/modules/metrics/services/dates.metrics";
 import { clearSeriesCache } from "@backend/modules/metrics/services/series.metrics.service";
 import { portfolioRouter } from "@backend/modules/portfolio/portfolio.router";
+import { questionsRouter } from "@backend/modules/questions/questions.router";
 import { defaultContext } from "@backend/test/setup";
 import {
 	type Announcement,
@@ -56,6 +57,7 @@ describe("What NSE announced", () => {
 		money: createRouterClient(moneyRouter, { context: context() }),
 		actions: createRouterClient(corporateActionsRouter, { context: context() }),
 		dividends: createRouterClient(dividendsRouter, { context: context() }),
+		questions: createRouterClient(questionsRouter, { context: context() }),
 	});
 	let account: string;
 	let alphax: string;
@@ -277,5 +279,119 @@ describe("What NSE announced", () => {
 		expect(await waiting()).toMatchObject([
 			{ actionType: "share_credit", exDate: "2024-10-08" },
 		]);
+	});
+	/** ALPHAX stopped trading on 15 Nov; the holdings statement of 30 Dec shows none of it, and `gammax` GAMMAX — a company never bought. */
+	async function swappedFor(gammax: string): Promise<void> {
+		await db.priceBars
+			.where({ instrumentId: alphax, barDate: "2024-12-31" })
+			.delete();
+		await db.priceBars.create({
+			instrumentId: alphax,
+			barDate: "2024-11-15",
+			close: "290",
+			source: "nse",
+		});
+		const GAMMAX = "INE003C01013";
+		const scrips = Buffer.from(
+			JSON.stringify([
+				{
+					isin: GAMMAX,
+					exchange: "NSE",
+					securityId: "9001",
+					symbol: "GAMMAX",
+					name: "Gamma Health Care Ltd",
+					kind: "equity",
+				},
+			]),
+		);
+		await db.providerPayloads.create({
+			source: "dhan_scrips",
+			key: "equity",
+			url: "test",
+			status: "ok",
+			sizeBytes: scrips.length,
+			content: scrips,
+			fetchedAt: Date.now(),
+		});
+		const batch = await db.importBatches
+			.where({ accountId: account })
+			.select("id")
+			.take();
+		await db.rawHoldingsSnapshots.create({
+			batchId: batch.id,
+			accountId: account,
+			asOf: "2024-12-30",
+			isin: GAMMAX,
+			brokerSymbol: "GAMMAX",
+			quantity: gammax,
+			rawRow: {},
+		});
+		await syncCorporateActions();
+		await syncCorporateActions(); // Once only.
+	}
+
+	it("sends a share that became another company's, with no announcement, to Kosh's team as a merger", async () => {
+		await swappedFor("1725");
+		const boss = await signUpSuperadmin();
+		const waiting = (
+			await boss.actions.review.list({ state: "review" })
+		).filter((r) => r.share.id === alphax);
+		// Brokers' records alone never count: the terms they imply wait for a superadmin.
+		expect(waiting).toMatchObject([
+			{
+				actionType: "merger",
+				exDate: "2024-11-16",
+				counterpart: { symbol: "GAMMAX" },
+			},
+		]);
+		expect(Number(waiting[0]?.quantityFactor)).toBe(11.5);
+		expect(waiting[0]?.rawText).toContain("(23:2)");
+
+		// Until it is decided, the holder is told Kosh's team is on it rather than asked.
+		const asked = (await anil().questions.list({ accountId: account })).filter(
+			(q) => q.kind === "holding_mismatch",
+		);
+		expect(
+			asked
+				.map((q) =>
+					q.kind === "holding_mismatch" ? [q.symbol, q.beingChecked] : [],
+				)
+				.sort(),
+		).toEqual([
+			["ALPHAX", true],
+			["GAMMAX", true],
+		]);
+
+		// Decided: 150 shares at 23 for 2 are 1,725 whole shares, with what they cost.
+		await boss.actions.review.decide({
+			verdict: "applies",
+			actionId: waiting[0]?.actionId as string,
+			actionType: "merger",
+			exDate: "2024-11-18",
+			quantityFactor: 11.5,
+			counterpartInstrumentId: waiting[0]?.counterpart?.id as string,
+			note: "Scheme of amalgamation, 23 for 2, record date 18 Nov",
+		});
+		const gammax = (
+			await anil().money.holdings({ ...scope(), includeSold: true })
+		).holdings.find((h) => h.symbol === "GAMMAX");
+		expect(gammax).toMatchObject({ quantity: "1725", invested: "64500.00" });
+		expect(
+			(await anil().questions.list({ accountId: account })).filter(
+				(q) => q.kind === "holding_mismatch",
+			),
+		).toEqual([]);
+	});
+
+	it("proposes no ratio for a swap no whole-number ratio explains", async () => {
+		await swappedFor("1723");
+		const boss = await signUpSuperadmin();
+		const waiting = (
+			await boss.actions.review.list({ state: "review" })
+		).filter((r) => r.share.id === alphax);
+		expect(waiting).toMatchObject([
+			{ actionType: "merger", counterpart: { symbol: "GAMMAX" } },
+		]);
+		expect(waiting[0]?.rawText).not.toMatch(/\(\d+:\d+\)/);
 	});
 });

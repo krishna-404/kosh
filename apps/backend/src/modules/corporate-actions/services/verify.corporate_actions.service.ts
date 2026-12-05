@@ -20,14 +20,17 @@ import {
 	loadBooks,
 } from "./holdings.corporate_actions.service";
 
-// Two places before anything changes what someone holds.
+// Before anything changes what someone holds, two sources must agree.
 //
-// An action applies by itself only when at least two independent sources
-// agree on it, and at least one of them is the market (NSE's announcement,
-// its price file, or the share's new ISIN) — a broker's credit and the same
-// broker's holdings statement are one broker's books, not two witnesses.
-// Everything else waits in `review` for a superadmin, and is not counted.
-// A row a superadmin has decided is never touched here.
+// An action applies by itself only when two independent sources agree on it
+// and one of them is the market: NSE's announcement, its price file, or the
+// share's new ISIN. A broker's credit and a holdings statement are one voice
+// between them — the announcement and a broker's records of it being done in
+// an account are the double confirmation; brokers' records alone never are.
+// A settled holdings statement that shows the count without the action holds
+// it back, whatever else agrees. Everything else waits in `review` for a
+// superadmin, and is not counted. A row a superadmin has decided is never
+// touched here.
 
 const MARKET: readonly ConfirmationSource[] = [
 	"nse_feed",
@@ -35,6 +38,8 @@ const MARKET: readonly ConfirmationSource[] = [
 	"nse_isin_change",
 ];
 const DAY_MS = 86_400_000;
+/** Days after the ex-date by which a bonus's or split's shares are in every account. */
+const SETTLED_DAYS = 30;
 const addDays = (date: string, days: number): string =>
 	new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS)
 		.toISOString()
@@ -152,6 +157,16 @@ async function judge(row: Row): Promise<Verdict> {
 
 	const factor =
 		row.quantityFactor === null ? null : Number(row.quantityFactor);
+	// One read from an account's own holdings keeps what it found: the reviewer checks it.
+	if (
+		(row.actionType === "merger" || row.actionType === "demerger") &&
+		row.source === "evidence"
+	)
+		return {
+			state: "review",
+			reason: row.stateReason,
+			confirmations: row.confirmations,
+		};
 	if (row.actionType === "merger" || row.actionType === "demerger")
 		return {
 			state: "review",
@@ -193,7 +208,13 @@ async function judge(row: Row): Promise<Verdict> {
 	const credit = await fromCredits(row, event);
 	if (credit) found.push(credit);
 	const holdings = await fromHoldings(row, event);
-	if (holdings) found.push(holdings);
+	if (holdings.confirmation) found.push(holdings.confirmation);
+	if (holdings.contradiction)
+		return {
+			state: "review",
+			reason: `A broker's records disagree: ${holdings.contradiction}`,
+			confirmations: found,
+		};
 
 	return decide(found, notes);
 }
@@ -338,13 +359,22 @@ async function fromCredits(
 	return null;
 }
 
-/** A holdings statement after the ex-date shows the count the action predicts — and not the count without it. */
+/**
+ * Holdings statements after the ex-date: one that shows the count the action
+ * predicts (and not the count without it) confirms it; one that shows the
+ * count without it (and not with it), once any credit would have arrived,
+ * disagrees.
+ */
 async function fromHoldings(
 	row: Row,
 	event: HoldingEvent,
-): Promise<Confirmation | null> {
+): Promise<{
+	confirmation: Confirmation | null;
+	contradiction: string | null;
+}> {
+	const none = { confirmation: null, contradiction: null };
 	const isins = await isinsOf(row.instrumentId);
-	if (isins.length === 0) return null;
+	if (isins.length === 0) return none;
 	// Up to the next action on the share: past it, a statement speaks for that one too.
 	const next = await db.corporateActions
 		.where({
@@ -364,11 +394,13 @@ async function fromHoldings(
 			asOf: { gte: row.exDate, ...(next ? { lt: next.exDate } : {}) },
 		})
 		.select("accountId", "asOf", "quantity");
-	if (snapshots.length === 0) return null;
+	if (snapshots.length === 0) return none;
 	const books = await loadBooks(
 		[...new Set(snapshots.map((s) => s.accountId))],
 		{ except: row.id },
 	);
+	let confirmation: Confirmation | null = null;
+	let contradiction: string | null = null;
 	for (const s of snapshots) {
 		const book = books.get(s.accountId) as Book;
 		const next = addDays(s.asOf, 1);
@@ -377,14 +409,21 @@ async function fromHoldings(
 			heldGoingInto({ ...book, events: [...book.events, event] }, next).get(
 				row.instrumentId,
 			) ?? 0;
-		if (holdingsConfirm(withIt, without, Number(s.quantity)))
-			return {
+		const reported = Number(s.quantity);
+		if (!confirmation && holdingsConfirm(withIt, without, reported))
+			confirmation = {
 				source: "holdings",
-				factor: without > 0 ? Number(s.quantity) / without : null,
-				detail: `A holdings statement on ${s.asOf} shows ${shown(Number(s.quantity))}, not ${shown(without)}`,
+				factor: without > 0 ? reported / without : null,
+				detail: `A holdings statement on ${s.asOf} shows ${shown(reported)}, not ${shown(without)}`,
 			};
+		if (
+			!contradiction &&
+			s.asOf >= addDays(row.exDate, SETTLED_DAYS) &&
+			holdingsConfirm(without, withIt, reported)
+		)
+			contradiction = `a holdings statement on ${s.asOf} shows ${shown(reported)}, the count without it (${shown(withIt)} with it)`;
 	}
-	return null;
+	return { confirmation, contradiction };
 }
 
 /**

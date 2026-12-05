@@ -19,6 +19,10 @@ export const NOTIFICATION_KINDS = [
 	"questions_waiting",
 	// Another person took an upload back out of an account you can see.
 	"upload_undone",
+	// Kosh's team only: a data source Kosh depends on stopped working.
+	"team_alert",
+	// Kosh's team only: once a day, everything waiting on the team.
+	"team_digest",
 ] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
@@ -67,7 +71,12 @@ export const DEFAULT_CHANNELS: Record<NotificationKind, Channels> = {
 	statement_added: { inApp: true, push: false, email: false },
 	questions_waiting: { inApp: true, push: true, email: false },
 	upload_undone: { inApp: true, push: false, email: false },
+	team_alert: { inApp: true, push: true, email: true },
+	team_digest: { inApp: true, push: false, email: true },
 };
+
+/** Sent only to Kosh's superadmins, about Kosh itself — never about anyone's money. */
+export const TEAM_KINDS: ReadonlySet<NotificationKind> = new Set(["team_alert", "team_digest"]);
 
 /** In the app whatever the person chooses: a change to their own access, and questions that wait on them. */
 export const ALWAYS_IN_APP: ReadonlySet<NotificationKind> = new Set(["access_changed", "questions_waiting"]);

@@ -4,7 +4,10 @@ import {
 	getMarketState,
 	loadCloses,
 } from "@backend/modules/market-data/services/prices.market.service";
-import type { HoldingEvent } from "@connected-repo/corporate-actions/holdings";
+import {
+	afterFactor,
+	type HoldingEvent,
+} from "@connected-repo/corporate-actions/holdings";
 import { addDays, dayRange, todayInIndia } from "./dates.metrics";
 
 // One account, day by day: what it held, what that was worth, how much cash
@@ -419,13 +422,13 @@ function applyToDay(
 	if (Math.abs(held) <= 1e-9) return;
 	const px = lastTradePrice.get(e.instrumentId);
 	if (e.counterpartId === null) {
-		quantity.set(e.instrumentId, held * e.factor);
+		quantity.set(e.instrumentId, afterFactor(held, e.factor));
 		if (px !== undefined) lastTradePrice.set(e.instrumentId, px / e.factor);
 		return;
 	}
 	quantity.set(
 		e.counterpartId,
-		(quantity.get(e.counterpartId) ?? 0) + held * e.factor,
+		(quantity.get(e.counterpartId) ?? 0) + afterFactor(held, e.factor),
 	);
 	const carried = e.keep ? e.costFraction : 1;
 	if (px !== undefined && !lastTradePrice.has(e.counterpartId))

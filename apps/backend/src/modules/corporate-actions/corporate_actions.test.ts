@@ -195,6 +195,26 @@ describe("Corporate actions", () => {
 		expect((await holding())?.quantity).toBe("250");
 	});
 
+	it("holds back an action a broker's settled holdings statement disagrees with, whatever else agrees", async () => {
+		await pricesShowTheBonus();
+		// Six months on, the statement shows 150: the count without the bonus.
+		await anil.imports.apply(
+			file(
+				account,
+				"holdings.csv",
+				holdingsFile([`ALPHAX,${ALPHAX},IT,150,300.00`]),
+			),
+		);
+		await syncCorporateActions();
+		expect((await holding())?.quantity).toBe("150");
+		const boss = await signUpSuperadmin();
+		const [item] = await boss.actions.review.list({ state: "review" });
+		expect(item).toMatchObject({
+			actionType: "bonus",
+			stateReason: expect.stringMatching(/^A broker's records disagree: /),
+		});
+	});
+
 	it("does not count an announcement alone: it waits for a second source or a superadmin", async () => {
 		await syncCorporateActions();
 		expect((await holding())?.quantity).toBe("150");

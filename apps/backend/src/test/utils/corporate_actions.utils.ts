@@ -5,6 +5,7 @@ import {
 	forgetFeedReads,
 	syncCorporateActionFeed,
 } from "@backend/modules/corporate-actions/services/feed.corporate_actions.service";
+import { proposeSwaps } from "@backend/modules/corporate-actions/services/swaps.corporate_actions.service";
 import { verifyActions } from "@backend/modules/corporate-actions/services/verify.corporate_actions.service";
 import { settleDividends } from "@backend/modules/dividends/services/dividends.service";
 import type { FetchedFile } from "@backend/modules/market-data/services/fetcher.market";
@@ -53,6 +54,7 @@ export async function syncCorporateActions(today = "2025-01-01") {
 	if (problems.length > 0) throw new Error(problems.join("; "));
 	const verified = await verifyActions();
 	await explainCredits();
+	await proposeSwaps();
 	return {
 		found: feed.stored,
 		applied: verified.nowApplying,

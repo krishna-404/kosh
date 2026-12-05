@@ -16,6 +16,7 @@ import { ROUTES } from "@frontend/copy/nav.copy";
 import { NOTIFICATIONS_COPY } from "@frontend/copy/notifications.copy";
 import { NOTIFICATION_GROUPS } from "@frontend/lib/notifications/groups";
 import { useNotificationPreferences } from "@frontend/lib/notifications/use-notification-preferences";
+import { useCanReview } from "@frontend/modules/superadmin/review.queries";
 
 /**
  * Every kind of message Kosh sends, each with its three ways (ported from
@@ -24,6 +25,7 @@ import { useNotificationPreferences } from "@frontend/lib/notifications/use-noti
  */
 export default function NotificationPreferencesPage() {
 	const { query, preferences, save, isSaving } = useNotificationPreferences();
+	const onTeam = useCanReview().data?.canReview === true;
 
 	return (
 		<Page title={NOTIFICATIONS_COPY.pageTitle} subtitle={NOTIFICATIONS_COPY.pageSubtitle} back={ROUTES.profile}>
@@ -41,7 +43,7 @@ export default function NotificationPreferencesPage() {
 					{NOTIFICATIONS_COPY.loadFailed}
 				</Alert>
 			) : (
-				NOTIFICATION_GROUPS.map((group) => (
+				NOTIFICATION_GROUPS.filter((group) => !group.team || onTeam).map((group) => (
 					<SectionCard key={group.title} title={group.title}>
 						{group.kinds.map((kind) => {
 							const words = NOTIFICATIONS_COPY.kinds[kind];

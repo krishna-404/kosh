@@ -11,6 +11,7 @@ import {
 } from "@backend/modules/metrics/services/dates.metrics";
 import { requireAccountLevel } from "@backend/modules/portfolio/services/access.portfolio.service";
 import { notifyQuestions } from "@backend/modules/portfolio/services/notify.portfolio.service";
+import { recordSource } from "@backend/modules/team/services/health.team.service";
 import type {
 	SyncPart,
 	SyncResult,
@@ -236,7 +237,13 @@ export async function syncAccount(
 			)),
 		};
 		result = { ...describe(connector.name, facts), ...facts };
+		await recordSource(`broker:${connector.name}`, []);
 	} catch (error) {
+		// A login that ran out is the person's to renew; anything else is the broker's API failing.
+		if (!(error instanceof BrokerError && error.login))
+			await recordSource(`broker:${connector.name}`, [
+				error instanceof Error ? error.message : String(error),
+			]);
 		if (!(error instanceof BrokerError)) {
 			await db.brokerConnections
 				.find(row.id)

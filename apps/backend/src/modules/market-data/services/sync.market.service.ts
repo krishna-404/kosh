@@ -6,6 +6,7 @@ import {
 } from "@backend/lib/request-context";
 import { explainCredits } from "@backend/modules/corporate-actions/services/credits.corporate_actions.service";
 import { syncCorporateActionFeed } from "@backend/modules/corporate-actions/services/feed.corporate_actions.service";
+import { proposeSwaps } from "@backend/modules/corporate-actions/services/swaps.corporate_actions.service";
 import { verifyActions } from "@backend/modules/corporate-actions/services/verify.corporate_actions.service";
 import { settleDividends } from "@backend/modules/dividends/services/dividends.service";
 import {
@@ -14,6 +15,10 @@ import {
 } from "@backend/modules/instruments/services/isin.instruments.service";
 import { mergeDuplicateInstruments } from "@backend/modules/instruments/services/merge.instruments.service";
 import { announceQuietly } from "@backend/modules/realtime/services/realtime.service";
+import {
+	watchJob,
+	watchSource,
+} from "@backend/modules/team/services/health.team.service";
 import { captureBackendException } from "@backend/utils/backend-error-tracking.utils";
 import { logger } from "@backend/utils/logger.utils";
 import {
@@ -160,6 +165,21 @@ async function trackInstruments(): Promise<void> {
 		await db.instruments.where({ id: row.instrument_id })
 			.whereSql`"tracked_since" IS NULL OR "tracked_since" > ${row.since}::date`.update(
 			{ trackedSince: row.since, pricedFrom: null, pricedThrough: null },
+		);
+
+	// A merger's or demerger's company is held from the day the action counts.
+	const reached = await db.$query<{ instrument_id: string; since: string }>`
+		SELECT counterpart_instrument_id AS instrument_id, min(ex_date)::text AS since
+		FROM corporate_actions WHERE state = 'applies' AND counterpart_instrument_id IS NOT NULL
+		GROUP BY 1`;
+	for (const row of reached.rows)
+		await db.instruments.where({ id: row.instrument_id })
+			.whereSql`"tracked_since" IS NULL OR "tracked_since" > ${addDays(row.since, -7)}::date`.update(
+			{
+				trackedSince: addDays(row.since, -7),
+				pricedFrom: null,
+				pricedThrough: null,
+			},
 		);
 
 	// The benchmarks are needed from the first day anyone has money in.
@@ -556,26 +576,36 @@ async function run(options: SyncOptions): Promise<SyncReport> {
 			SELECT min(tracked_since)::text AS since FROM instruments
 			WHERE tracked_since IS NOT NULL AND isin IS NOT NULL AND (price_source IS NULL OR price_source = 'nse')`;
 		const from = earliest.rows[0]?.since;
-		if (from) {
-			await fetchBhavcopies(from, today, options.maxDays ?? 60, report);
-			await applyBhavcopies(today, report);
-		}
-		// Only once NSE's files have been gone through can "not on NSE" be said.
-		if (report.daysRemaining === 0) await resolveFunds(report);
-		await syncNavs(today, report);
+		// Each source's tries are recorded: one failing twice running tells Kosh's team.
+		if (from)
+			await watchSource("nse_prices", report.problems, async () => {
+				await fetchBhavcopies(from, today, options.maxDays ?? 60, report);
+				await applyBhavcopies(today, report);
+			});
+		await watchSource("fund_prices", report.problems, async () => {
+			// Only once NSE's files have been gone through can "not on NSE" be said.
+			if (report.daysRemaining === 0) await resolveFunds(report);
+			await syncNavs(today, report);
+		});
 		// 5. Names for what NSE does not list. Not worth stopping the run for.
 		const naming: string[] = [];
-		await syncScripList(naming);
+		await watchSource("share_list", naming, () => syncScripList(naming));
 		await nameFromScrips();
 		if (naming.length > 0)
 			logger.warn({ problems: naming }, "Dhan's list of shares");
 		// 6. Corporate actions, each applying only once two sources agree.
-		const feed = await syncCorporateActionFeed(today, report.problems);
+		const feed = await watchSource(
+			"nse_corporate_actions",
+			report.problems,
+			() => syncCorporateActionFeed(today, report.problems),
+		);
 		report.actionsFound = feed.stored;
 		report.monthsRemaining = feed.monthsRemaining;
 		report.actionsApplied = (await verifyActions()).nowApplying;
 		// After the check: a credit is measured against holdings with what now applies.
 		await explainCredits();
+		// A share that became another's with no announcement Kosh reads: a merger for review.
+		await proposeSwaps();
 		report.dividendsFound = await settleDividends();
 	} finally {
 		const note =
@@ -639,7 +669,7 @@ export function watchForSyncRequests(everyMs = 2000): () => void {
 
 export function kickMarketSync(): void {
 	if (background) return;
-	background = (async () => {
+	background = watchJob("Market data sync", async () => {
 		for (let round = 0; round < 200; round++) {
 			const report = await syncMarketData({ maxDays: 120 });
 			if (report.problems.length > 0) {
@@ -651,7 +681,7 @@ export function kickMarketSync(): void {
 			}
 			if (report.daysRemaining === 0 && report.monthsRemaining === 0) return;
 		}
-	})()
+	})
 		.catch((error) => {
 			// Logged and sent to Sentry: a failing sync only logged went unseen.
 			logger.error({ error }, "Market data sync failed");

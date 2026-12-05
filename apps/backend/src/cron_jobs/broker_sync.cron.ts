@@ -3,6 +3,7 @@ import {
 	renewLogins,
 	syncAllConnections,
 } from "@backend/modules/connections/services/scheduled.connections.service";
+import { watchJob } from "@backend/modules/team/services/health.team.service";
 import { logger } from "@backend/utils/logger.utils";
 import cron, { type ScheduledTask } from "node-cron";
 
@@ -24,14 +25,14 @@ export function startBrokerSyncCron(): void {
 	if (isTest || tasks.length > 0) return;
 	tasks = [
 		cron.schedule("15 14 * * 1-5", () => {
-			void syncAllConnections()
+			void watchJob("Evening broker sync", syncAllConnections)
 				.then((n) => logger.info({ accounts: n }, "Evening broker sync done"))
 				.catch((error) =>
 					logger.error({ error }, "Evening broker sync failed"),
 				);
 		}),
 		cron.schedule("25 * * * *", () => {
-			void renewLogins().catch((error) =>
+			void watchJob("Broker login renewal", renewLogins).catch((error) =>
 				logger.warn({ error }, "Broker login renewal failed"),
 			);
 		}),

@@ -37,6 +37,8 @@ import { SubscriptionsTable } from "@backend/modules/subscriptions/tables/subscr
 import { FeatureFlagTable } from "@backend/modules/system/tables/feature_flags.table";
 import { RateLimitTable } from "@backend/modules/system/tables/rate_limits.table";
 import { SettingTable } from "@backend/modules/system/tables/settings.table";
+import { SourceHealthTable } from "@backend/modules/team/tables/source_health.table";
+import { TeamDigestsTable } from "@backend/modules/team/tables/team_digests.table";
 import { TeamApiTable } from "@backend/modules/teams/tables/teams_api.table";
 import { UserTable } from "@backend/modules/users/tables/users.table";
 import { orchidORM } from "orchid-orm/node-postgres";
@@ -62,6 +64,8 @@ export const db = orchidORM(
 		rawLedgerLines: RawLedgerLineTable,
 		rawHoldingsSnapshots: RawHoldingsSnapshotTable,
 		rawShareCredits: RawShareCreditTable,
+		sourceHealth: SourceHealthTable,
+		teamDigests: TeamDigestsTable,
 		instruments: InstrumentTable,
 		marketState: MarketStateTable,
 		priceBars: PriceBarTable,

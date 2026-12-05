@@ -13,6 +13,14 @@ export const NOTIFICATIONS_COPY = {
 		},
 		statement_added: { title: "A statement was added", body: "Someone else added one to an account you see." },
 		upload_undone: { title: "An upload was undone", body: "Someone else took one back out of an account you see." },
+		team_alert: {
+			title: "A data source stopped working",
+			body: "Prices, corporate actions, fund prices or a broker’s API, as soon as one fails twice running.",
+		},
+		team_digest: {
+			title: "What waits on Kosh’s team",
+			body: "Once a day, while anything needs a superadmin: actions to review, sources failing, prices missing.",
+		},
 	} satisfies Record<NotificationKind, { title: string; body: string }>,
 	channels: { inApp: "Bell", push: "Push", email: "Email" } satisfies Record<NotificationChannel, string>,
 	alwaysOn: "Always on",

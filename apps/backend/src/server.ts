@@ -16,6 +16,7 @@ import { startBrokerSyncCron } from "@backend/cron_jobs/broker_sync.cron";
 import { startMarketDataCron } from "@backend/cron_jobs/market_data.cron";
 import { startPurgeDeletionsCron } from "@backend/cron_jobs/purge_deletions.cron";
 import { startReconcileFcmTokensCron } from "@backend/cron_jobs/reconcile_fcm_tokens.cron";
+import { startTeamDigestCron } from "@backend/cron_jobs/team_digest.cron";
 import { startEventBus } from "@backend/events/events.utils";
 import { syncNovuBridge } from "@backend/novu/bridge_sync";
 import { decideNovuSync, recordNovuSync } from "@backend/novu/sync_state";
@@ -158,6 +159,7 @@ try {
 	startMarketDataCron();
 	startBrokerSyncCron();
 	startPurgeDeletionsCron();
+	startTeamDigestCron();
 
 	handleServerClose(server);
 } catch (err) {

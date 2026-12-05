@@ -5,6 +5,7 @@ import {
 	isChannelOn,
 	NOTIFICATION_KINDS,
 	type NotificationPreferences,
+	TEAM_KINDS,
 	withChannel,
 } from "@connected-repo/zod-schemas/notifications/notifications";
 import { NOTIFICATIONS_COPY } from "@frontend/copy/notifications.copy";
@@ -12,8 +13,8 @@ import { useNotificationPreferences } from "@frontend/lib/notifications/use-noti
 import { type PushStanding, usePushSwitch } from "@frontend/lib/push/use-push-switch";
 import { notify } from "@frontend/utils/notify";
 
-/** What needs you soon: the kinds that push by default. */
-const URGENT = NOTIFICATION_KINDS.filter((kind) => DEFAULT_CHANNELS[kind].push);
+/** What needs you soon: the kinds that push by default (the team's own alerts aside). */
+const URGENT = NOTIFICATION_KINDS.filter((kind) => DEFAULT_CHANNELS[kind].push && !TEAM_KINDS.has(kind));
 
 /** Whether any urgent kind already reaches the person by email. */
 const urgentEmailOn = (preferences: NotificationPreferences): boolean =>

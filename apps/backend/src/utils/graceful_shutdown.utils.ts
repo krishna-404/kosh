@@ -3,6 +3,7 @@ import { stopBrokerSyncCron } from "@backend/cron_jobs/broker_sync.cron";
 import { stopMarketDataCron } from "@backend/cron_jobs/market_data.cron";
 import { stopPurgeDeletionsCron } from "@backend/cron_jobs/purge_deletions.cron";
 import { stopReconcileFcmTokensCron } from "@backend/cron_jobs/reconcile_fcm_tokens.cron";
+import { stopTeamDigestCron } from "@backend/cron_jobs/team_digest.cron";
 import { db } from "@backend/db/db";
 import { getTbusStartPromise } from "@backend/events/events.utils";
 import { tbus } from "@backend/events/tbus";
@@ -107,6 +108,7 @@ export const handleServerClose = (server: Server) => {
 			stopMarketDataCron();
 			stopBrokerSyncCron();
 			stopPurgeDeletionsCron();
+			stopTeamDigestCron();
 
 			await tbus.stop().catch((error) => {
 				logger.error({ err: error }, "Error stopping pg-tbus event bus");
