@@ -1,6 +1,5 @@
 import "./otel.sdk";
 
-import { spawn } from "node:child_process";
 import {
 	createServer as createHttpServer,
 	Server as HttpServer,
@@ -16,6 +15,7 @@ import {
 import { startMarketDataCron } from "@backend/cron_jobs/market_data.cron";
 import { startReconcileFcmTokensCron } from "@backend/cron_jobs/reconcile_fcm_tokens.cron";
 import { startEventBus } from "@backend/events/events.utils";
+import { syncNovuBridge } from "@backend/novu/bridge_sync";
 import { captureBackendException } from "@backend/utils/backend-error-tracking.utils";
 import { handleServerClose } from "@backend/utils/graceful_shutdown.utils";
 import { logger } from "@backend/utils/logger.utils";
@@ -49,47 +49,38 @@ function syncNovuWorkflowsInBackground(): void {
 
 	const bridgeUrl = `${env.VITE_API_URL}/api/novu`;
 	const apiUrl = env.NOVU_API_URL;
-	setTimeout(() => {
-		logger.info({ bridgeUrl, apiUrl }, "Starting Novu workflow sync");
-		// Pass NOVU_SECRET_KEY via env, not argv, so it stays out of `ps` output.
-		const child = spawn(
-			"npx",
-			[
-				"-y",
-				"novu@latest",
-				"sync",
-				"--bridge-url",
-				bridgeUrl,
-				"--api-url",
-				apiUrl,
-			],
-			{
-				env: { ...process.env, NOVU_SECRET_KEY: env.NOVU_SECRET_KEY },
-				stdio: ["ignore", "pipe", "pipe"],
-			},
+	const secretKey = env.NOVU_SECRET_KEY;
+	// Novu calls back on the public bridge URL, which reaches this container
+	// only once the proxy routes to it — so the first try waits 8 s, and a
+	// failed one is tried again a little later before giving up until the
+	// next start.
+	const delaysMs = [8_000, 30_000, 120_000];
+
+	const attempt = async (n: number): Promise<void> => {
+		logger.info(
+			{ bridgeUrl, apiUrl, attempt: n + 1 },
+			"Starting Novu workflow sync",
 		);
-		let stdout = "";
-		let stderr = "";
-		child.stdout.on("data", (d) => {
-			stdout += d.toString();
-		});
-		child.stderr.on("data", (d) => {
-			stderr += d.toString();
-		});
-		child.on("close", (code) => {
-			if (code === 0) {
-				logger.info({ stdout }, "Novu workflow sync completed");
-			} else {
+		try {
+			const result = await syncNovuBridge({ apiUrl, bridgeUrl, secretKey });
+			logger.info({ status: result.status }, "Novu workflow sync completed");
+		} catch (err) {
+			const next = delaysMs[n + 1];
+			if (next === undefined) {
 				logger.error(
-					{ code, stdout, stderr },
-					"Novu workflow sync failed — new workflows will 422 until next boot retries",
+					{ err, bridgeUrl, apiUrl },
+					"Novu workflow sync failed — new workflows will 422 until the next start",
 				);
+				return;
 			}
-		});
-		child.on("error", (err) => {
-			logger.error({ err }, "Novu workflow sync process error");
-		});
-	}, 8000);
+			logger.warn(
+				{ err, retryInMs: next },
+				"Novu workflow sync failed; trying again",
+			);
+			setTimeout(() => void attempt(n + 1), next);
+		}
+	};
+	setTimeout(() => void attempt(0), delaysMs[0]);
 }
 
 try {
