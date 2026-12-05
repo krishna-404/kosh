@@ -38,11 +38,8 @@ import {
 	todayInIndia,
 	yearsBefore,
 } from "./dates.metrics";
-import {
-	type AccountSeries,
-	type ExternalFlow,
-	getAccountSeries,
-} from "./series.metrics.service";
+import { getAccountSeries } from "./series.metrics.service";
+import type { AccountSeries, ExternalFlow } from "./series.types.metrics";
 
 // Returns for any selection of accounts over any window — the same sums
 // whether the selection is one account, a holder, a saved group or

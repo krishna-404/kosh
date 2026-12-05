@@ -347,6 +347,18 @@ describe("What NSE announced", () => {
 		expect(Number(waiting[0]?.quantityFactor)).toBe(11.5);
 		expect(waiting[0]?.rawText).toContain("(23:2)");
 
+		// ALPHAX's page shows it, not counted yet.
+		const before = await anil().money.script({
+			...scope(),
+			instrumentId: alphax,
+		});
+		expect(before.history.find((e) => e.kind === "action")).toMatchObject({
+			actionType: "merger",
+			state: "review",
+			direction: "out",
+			other: { symbol: "GAMMAX" },
+		});
+
 		// Until it is decided, the holder is told Kosh's team is on it rather than asked.
 		const asked = (await anil().questions.list({ accountId: account })).filter(
 			(q) => q.kind === "holding_mismatch",
@@ -381,6 +393,26 @@ describe("What NSE announced", () => {
 				(q) => q.kind === "holding_mismatch",
 			),
 		).toEqual([]);
+
+		// GAMMAX's page tells how it came: ALPHAX's buys, whose cost it carries, then the merger.
+		const { history } = await anil().money.script({
+			...scope(),
+			instrumentId: waiting[0]?.counterpart?.id as string,
+		});
+		expect(
+			history.map((e) => [e.kind, e.kind === "trade" ? e.of?.symbol : null]),
+		).toEqual([
+			["action", null],
+			["trade", "ALPHAX"],
+			["trade", "ALPHAX"],
+		]);
+		expect(history[0]).toMatchObject({
+			actionType: "merger",
+			direction: "in",
+			other: { symbol: "ALPHAX" },
+			quantityBefore: "150",
+			quantityAfter: "1725",
+		});
 	});
 
 	it("proposes no ratio for a swap no whole-number ratio explains", async () => {

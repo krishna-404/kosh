@@ -29,7 +29,8 @@ describe("which ways a message goes out", () => {
 			.filter(([, channels]) => channels.push)
 			.map(([kind]) => kind)
 			.sort();
-		expect(pushed).toEqual(["access_changed", "access_shared", "questions_waiting"]);
+		// A team alert is for Kosh's superadmins only: a source or job has stopped.
+		expect(pushed).toEqual(["access_changed", "access_shared", "questions_waiting", "team_alert"]);
 	});
 
 	it("lets any channel be turned on, but push still needs a device", () => {

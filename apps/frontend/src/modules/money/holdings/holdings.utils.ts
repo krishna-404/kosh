@@ -206,11 +206,14 @@ export const quantityWords = (quantity: string | number): string => {
 export const priceWords = (price: string | number): string =>
 	formatMoney(price, { decimals: Number.isInteger(Number(price)) ? 0 : 2 });
 
-/** How many of the trades were buys and how many sells. */
-export const tradeCounts = (trades: readonly Pick<Script["trades"][number], "side">[]) => ({
-	buys: trades.filter((trade) => trade.side === "buy").length,
-	sells: trades.filter((trade) => trade.side === "sell").length,
-});
+/** How many of its history's trades were buys and how many sells. */
+export const tradeCounts = (history: Script["history"]) => {
+	const trades = history.flatMap((event) => (event.kind === "trade" ? [event] : []));
+	return {
+		buys: trades.filter((trade) => trade.side === "buy").length,
+		sells: trades.filter((trade) => trade.side === "sell").length,
+	};
+};
 
 /**
  * Whether the server said "not found" — which is also its answer for a script

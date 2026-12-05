@@ -214,22 +214,54 @@ export const SCRIPT = {
 	shareOfHoldings: "Share of these holdings",
 	underTenth: "under 0.1%",
 
-	// Buys and sells
-	tradesTitle: "Buys and sells",
-	tradesLabel: "Buys and sells of this script",
-	tradeColumns: {
-		date: "Date",
-		account: "Account",
-		side: "Buy or sell",
-		quantity: "Quantity",
-		price: "Price",
-		amount: "Amount",
+	// Everything that happened to it
+	historyTitle: "What happened",
+	historySubtitle: "Every buy and sell, split, bonus, merger and dividend in the accounts in view, newest first.",
+	historyFilterLabel: "Show",
+	historyFilters: {
+		all: "All",
+		trades: "Buys and sells",
+		actions: "Splits, bonuses, mergers",
+		dividends: "Dividends",
 	},
 	bought: "Bought",
 	sold: "Sold",
-	/** Phone: "Bought 299 at ₹834.50" */
+	/** "Bought 299 at ₹834.50" */
 	tradeLine: (side: string, quantity: string, price: string): string => `${side} ${quantity} at ${price}`,
-	showingTrades: (shown: number, total: number): string => `Showing the latest ${shown} of ${total}`,
+	/** A trade in a company that became this one: "Bought 150 ALPHAX at ₹430" */
+	tradeOfLine: (side: string, quantity: string, symbol: string, price: string): string =>
+		`${side} ${quantity} ${symbol} at ${price}`,
+	creditLine: (quantity: string): string => `${quantity} shares put in by the broker, without a trade`,
+	/** "Dividend of ₹5 a share on 250" */
+	dividendLine: (perShare: string, quantity: string): string => `Dividend of ${perShare} a share on ${quantity}`,
+	dividendCapital: (amount: string): string => `${amount} of it capital paid back`,
+	dividendReceived: (date: string | null): string => (date ? `Reached the bank on ${date}` : "Reached the bank"),
+	dividendMissing: "Marked as never received",
+	/** Its part of the settlement's bill: brokerage, taxes and fees. */
+	tradeCharges: (amount: string): string => `${amount} in charges`,
+	ownRecord: "Your own record",
+	/** "Bonus: 100 shares became 200" */
+	actionChanged: (kind: string, before: string, after: string): string => `${kind}: ${before} shares became ${after}`,
+	/** When the ratio is not known yet. */
+	actionHeld: (kind: string, before: string): string => `${kind}, on ${before} shares held`,
+	cancelled: (before: string): string => `Shares cancelled: ${before} shares became none`,
+	/** This share merged into another: "Merged into Gamma Health Care: 150 shares became 1,725 of it" */
+	mergedInto: (other: string, before: string, after: string | null): string =>
+		after === null ? `Merged into ${other}, on ${before} shares held` : `Merged into ${other}: ${before} shares became ${after} of it`,
+	/** Another merged into this one: "From Alpha Ltd’s merger: 150 of its shares became 1,725" */
+	mergedFrom: (other: string, before: string, after: string | null): string =>
+		after === null
+			? `From ${other}’s merger, on ${before} of its shares`
+			: `From ${other}’s merger: ${before} of its shares became ${after}`,
+	/** This company demerged another: "Demerger: 50 shares of Beta Ltd added" */
+	demergedOut: (other: string, after: string | null): string =>
+		after === null ? `Demerger of ${other}` : `Demerger: ${after} shares of ${other} added`,
+	/** Demerged from another: "Demerged from Alpha Ltd: 50 shares for its 100" */
+	demergedFrom: (other: string, before: string, after: string | null): string =>
+		after === null ? `Demerged from ${other}` : `Demerged from ${other}: ${after} shares for its ${before}`,
+	beingChecked: "Being checked by Kosh’s team — not counted yet",
+	beingCheckedTag: "Being checked",
+	showingHistory: (shown: number, total: number): string => `Showing the latest ${shown} of ${total}`,
 	showAll: (count: number): string => `Show all ${count}`,
-	noTrades: "No buys or sells of it are in these accounts’ statements.",
+	noHistory: "Nothing about it is in these accounts’ statements.",
 } as const;

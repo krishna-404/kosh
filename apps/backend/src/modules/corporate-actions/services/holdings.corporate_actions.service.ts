@@ -1,8 +1,6 @@
 import { db } from "@backend/db/db";
-import {
-	bumpLedger,
-	setHoldingEventSource,
-} from "@backend/modules/metrics/services/series.metrics.service";
+import { bumpLedger } from "@backend/modules/metrics/services/series.metrics.service";
+import { setHoldingEventSource } from "@backend/modules/metrics/services/series_sources.metrics";
 import { announceQuietly } from "@backend/modules/realtime/services/realtime.service";
 import {
 	eventsReaching,

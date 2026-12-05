@@ -16,7 +16,8 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Caveats } from "../components/Caveats";
 import { PeriodToggle } from "../components/PeriodToggle";
 import { ScopePicker, useMyGroups, useScopeLabel } from "../components/ScopePicker";
-import { useGroupsCompared, useHoldings, useReturns } from "../money.queries";
+import { useCharges, useGroupsCompared, useHoldings, useReturns } from "../money.queries";
+import { ChargesCard } from "../overview/ChargesCard";
 import { GroupsCompared } from "../overview/GroupsCompared";
 import { MoneyMoved } from "../overview/MoneyMoved";
 import { NoStatements, Welcome } from "../overview/NothingYet";
@@ -32,7 +33,7 @@ const stack = { display: "flex", flexDirection: "column", gap: { xs: 2, md: 2.75
 
 /**
  * Overview: what the selection is worth, how it has done against the same
- * money in NIFTY and gold, how the money moved, which scripts did most
+ * money in NIFTY and gold, how the money moved, what trading cost, which scripts did most
  * either way, and the person's groups side by side. Every figure is the
  * server's; this page only lays them out and says what stands behind them.
  */
@@ -62,6 +63,7 @@ export default function OverviewPage() {
 
 	const returns = useReturns(scope, period);
 	const holdings = useHoldings(scope);
+	const charges = useCharges(scope, period);
 	const compared = useGroupsCompared(period);
 
 	const me = directory.data?.me;
@@ -132,6 +134,15 @@ export default function OverviewPage() {
 					from={data.window.from}
 					cashFlowsPath={scope.kind === "account" ? accountTabPath(scope.id, "cash") : null}
 					chart={wide}
+				/>
+				<ChargesCard
+					charges={charges.data}
+					isPending={charges.isPending}
+					failed={charges.isError ? errorWords(charges.error, OVERVIEW.charges.loadFailed) : null}
+					onRetry={() => void charges.refetch()}
+					stale={charges.isPlaceholderData && !stale}
+					search={scopeSearch(scope, period)}
+					wide={wide}
 				/>
 				<ScriptLists
 					holdings={holdings.data}

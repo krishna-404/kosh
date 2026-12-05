@@ -13,12 +13,12 @@ import { MONEY } from "@frontend/copy/money.copy";
 import { NAV, ROUTES } from "@frontend/copy/nav.copy";
 import { errorWords } from "@frontend/modules/access/people.utils";
 import { ScopePicker } from "@frontend/modules/money/components/ScopePicker";
+import { HistoryCard } from "@frontend/modules/money/holdings/HistoryCard";
 import { isNotFound, tradeCounts } from "@frontend/modules/money/holdings/holdings.utils";
 import { PriceCard } from "@frontend/modules/money/holdings/PriceCard";
 import { SameMoneyCard } from "@frontend/modules/money/holdings/SameMoneyCard";
 import { AboutScriptCard, HeldInCard } from "@frontend/modules/money/holdings/ScriptAside";
 import { ScriptFigures } from "@frontend/modules/money/holdings/ScriptFigures";
-import { TradesCard } from "@frontend/modules/money/holdings/TradesCard";
 import { useScript } from "@frontend/modules/money/money.queries";
 import { EVERYTHING, useScope } from "@frontend/modules/money/scope";
 import { Link as RouterLink, useLocation, useParams } from "react-router";
@@ -26,8 +26,8 @@ import { Link as RouterLink, useLocation, useParams } from "react-router";
 /**
  * One script (a share, a fund, an ETF) across the accounts in view: what it
  * is worth and what it has returned, the same buys and sells put in NIFTY
- * instead, its price, where it is held, and every buy and sell behind the
- * figures.
+ * instead, its price, where it is held, and everything that happened to it:
+ * the buys and sells behind the figures, splits, bonuses, mergers, dividends.
  */
 export default function ScriptPage() {
 	const { instrumentId } = useParams();
@@ -91,14 +91,14 @@ export default function ScriptPage() {
 		);
 	}
 
-	const { holding, trades, chart } = data;
-	const { buys, sells } = tradeCounts(trades);
+	const { holding, history, chart } = data;
+	const { buys, sells } = tradeCounts(history);
 	const figures = <ScriptFigures holding={holding} buys={buys} sells={sells} />;
 	const sameMoney = <SameMoneyCard holding={holding} />;
 	const price = <PriceCard name={holding.name} chart={chart} />;
 	const heldIn = <HeldInCard heldIn={holding.heldIn} />;
 	const about = <AboutScriptCard holding={holding} />;
-	const buysAndSells = <TradesCard trades={trades} phone={phone} />;
+	const whatHappened = <HistoryCard history={history} />;
 
 	return (
 		<Page
@@ -135,7 +135,7 @@ export default function ScriptPage() {
 						{figures}
 						{sameMoney}
 						{price}
-						{buysAndSells}
+						{whatHappened}
 					</Box>
 					<Box component="aside" sx={{ width: 330, flex: "none", display: "flex", flexDirection: "column", gap: 2 }}>
 						{heldIn}
@@ -148,7 +148,7 @@ export default function ScriptPage() {
 					{sameMoney}
 					{heldIn}
 					{price}
-					{buysAndSells}
+					{whatHappened}
 					{about}
 				</>
 			)}

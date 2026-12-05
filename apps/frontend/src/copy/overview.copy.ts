@@ -85,6 +85,36 @@ export const OVERVIEW = {
 		toYourBank: "paid to the bank",
 	},
 
+	// ─── What trading cost ────────────────────────────────────────────────
+	charges: {
+		title: "What trading cost",
+		/** "₹1,240 on ₹8,40,000 bought and sold — 0.15%" */
+		onTraded: (total: string, traded: string, share: string): string =>
+			`${total} on ${traded} bought and sold — ${share}`,
+		total: (total: string): string => `${total} in all`,
+		kinds: {
+			brokerage: "Brokerage",
+			stt: "STT",
+			stamp_duty: "Stamp duty",
+			exchange_txn: "Exchange fees",
+			sebi_fee: "SEBI fee",
+			gst: "GST",
+			// Short enough for a phone's bar label; the terms brokers' own bills use.
+			dp_charge: "DP charges",
+			amc: "Demat AMC",
+			other: "Other charges",
+		},
+		/** Said once under the list when a part was worked out. */
+		worked:
+			"≈ Worked out: a broker that sends one bill for a day’s trades doesn’t say what each part was. Kosh splits it by the tax and fee rates in force that day; what is left is brokerage and its GST. The total is the bill, exactly.",
+		yearsTitle: "By financial year",
+		year: (year: string): string => `FY ${year}`,
+		sharesTitle: "On which shares",
+		unassigned: "Not tied to a share",
+		moreShares: (count: number): string => plural(count, "1 more share", `${count} more shares`),
+		loadFailed: "Couldn’t load what trading cost.",
+	},
+
 	// ─── Scripts ahead of and behind NIFTY ────────────────────────────────
 	scripts: {
 		aheadTitle: "Ahead of NIFTY",

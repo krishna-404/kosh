@@ -8,7 +8,23 @@ import {
 	afterFactor,
 	type HoldingEvent,
 } from "@connected-repo/corporate-actions/holdings";
+import {
+	type ChargePoint,
+	ledgerCharges,
+	settlementCharge,
+} from "./charge_parts.metrics";
 import { addDays, dayRange, todayInIndia } from "./dates.metrics";
+import type {
+	AccountSeries,
+	DatedAmount,
+	ExternalFlow,
+	TradePoint,
+} from "./series.types.metrics";
+import {
+	dividendsFor,
+	holdingEventsFor,
+	managerFeesFor,
+} from "./series_sources.metrics";
 
 // One account, day by day: what it held, what that was worth, how much cash
 // sat in it, and the money that went in and out. Everything the money
@@ -18,87 +34,6 @@ import { addDays, dayRange, todayInIndia } from "./dates.metrics";
 // bars, kept in memory, and thrown away the moment either changes (the
 // account's `ledgerVersion`, or the market's `pricesVersion`). Nothing here
 // is ever written back.
-
-export interface ExternalFlow {
-	id: string;
-	date: string;
-	/** Signed: + into the account, − out of it. */
-	amount: number;
-	what:
-		| "deposit"
-		| "withdrawal"
-		| "opening_balance"
-		| "bought"
-		| "sold"
-		| "dividend"
-		| "manager_fee";
-}
-
-/** A dividend counted for an account: positive, on the day it is counted. */
-export interface DividendPoint {
-	id: string;
-	instrumentId: string;
-	date: string;
-	amount: number;
-	/** The part of `amount` that is a REIT's or InvIT's capital coming back: not income. */
-	capital: number;
-	confirmed: boolean;
-}
-
-export interface TradePoint {
-	date: string;
-	instrumentId: string;
-	side: "buy" | "sell";
-	quantity: number;
-	price: number;
-	value: number;
-}
-
-export interface DatedAmount {
-	date: string;
-	amount: number;
-}
-
-export interface AccountSeries {
-	accountId: string;
-	/** First day with anything in it; null for an account with no statements. */
-	start: string | null;
-	/** Every calendar day from `start` to today. */
-	dates: string[];
-	/** Holdings at the day's close. */
-	securities: Float64Array;
-	/** Ledger balance at the end of the day, less trades not yet settled. */
-	cash: Float64Array;
-	total: Float64Array;
-	/** 1 on days when some holding had no market price and was carried at its last trade price. */
-	oldPrice: Uint8Array;
-	/** Money in and out. From the ledger; from the trades themselves when no ledger is in. */
-	flows: ExternalFlow[];
-	basis: "ledger" | "trades" | "none";
-	trades: TradePoint[];
-	/** Brokerage, taxes and charges, as positive amounts on the day they were debited. */
-	fees: DatedAmount[];
-	interest: DatedAmount[];
-	/**
-	 * Dividends, which go to the holder's bank rather than into the account:
-	 * each is also in `flows` as money that left on the day it is counted.
-	 */
-	dividends: DividendPoint[];
-	/**
-	 * What a fund manager charged from OUTSIDE the account (it is in no
-	 * statement): not in `flows`, `fees` or the value — counted only when a
-	 * return is asked for after fees.
-	 */
-	managerFees: ManagerFee[];
-	/** What is held today. */
-	quantities: Map<string, number>;
-	/** Splits, bonuses, mergers and demergers that changed what was held, oldest first. */
-	events: HoldingEvent[];
-	/** Held today with no market price at all. */
-	unpriced: string[];
-	/** The newest price date used. */
-	pricesAsOf: string | null;
-}
 
 const EMPTY = (accountId: string): AccountSeries => ({
 	accountId,
@@ -120,49 +55,6 @@ const EMPTY = (accountId: string): AccountSeries => ({
 	unpriced: [],
 	pricesAsOf: null,
 });
-
-/**
- * Changes to what is held, on a day, without a trade: a split or bonus
- * multiplies a holding, a merger moves it to another company, a demerger
- * adds one. Applied at the start of the ex-date. Filled in by the
- * corporate-actions module (only actions that apply); until it loads there
- * are none.
- */
-let holdingEventsFor: (
-	instrumentIds: readonly string[],
-) => Promise<HoldingEvent[]> = async () => [];
-export const setHoldingEventSource = (
-	source: typeof holdingEventsFor,
-): void => {
-	holdingEventsFor = source;
-};
-
-/** Filled in by the dividends module; until it loads there are none. */
-let dividendsFor: (accountId: string) => Promise<DividendPoint[]> =
-	async () => [];
-export const setDividendSource = (source: typeof dividendsFor): void => {
-	dividendsFor = source;
-};
-
-export interface ManagerFee {
-	date: string;
-	amount: number;
-	/** Built up since the last bill, not billed yet. */
-	accrued: boolean;
-}
-/** Filled in by the fees module; until it loads nobody is charged anything. */
-let managerFeesFor: (
-	accountId: string,
-	account: {
-		start: string;
-		today: string;
-		valueOn: (date: string) => number;
-		flows: readonly ExternalFlow[];
-	},
-) => Promise<ManagerFee[]> = async () => [];
-export const setFeeSource = (source: typeof managerFeesFor): void => {
-	managerFeesFor = source;
-};
 
 const SETTLE_WITHIN_DAYS = 7;
 
@@ -188,7 +80,15 @@ async function buildSeries(
 	const flowRows = await db.cashFlows
 		.where({ accountId, isLive: true })
 		.order({ flowDate: "ASC" })
-		.select("id", "flowDate", "amount", "classification", "origin");
+		.select(
+			"id",
+			"flowDate",
+			"amount",
+			"classification",
+			"origin",
+			"sourceLedgerLineId",
+			"classifiedEventId",
+		);
 
 	const trades: TradePoint[] = tradeRows.map((t) => ({
 		date: t.tradeDate,
@@ -227,7 +127,10 @@ async function buildSeries(
 	// ── Money in and out, fees, interest ──────────────────────────────────
 	const hasLedger = lines.length > 0;
 	const flows: ExternalFlow[] = [];
-	const fees: DatedAmount[] = [];
+	const fees: ChargePoint[] = await ledgerCharges(
+		flowRows.filter((f) => f.classification === "charge"),
+		traded,
+	);
 	const interest: DatedAmount[] = [];
 	const settlements = new Map<string, number>();
 	for (const f of flowRows) {
@@ -247,8 +150,6 @@ async function buildSeries(
 							? "deposit"
 							: "withdrawal",
 			});
-		else if (f.classification === "charge")
-			fees.push({ date: f.flowDate, amount: -amount });
 		else if (f.classification === "interest")
 			interest.push({ date: f.flowDate, amount });
 		else if (f.classification === "trade_settlement")
@@ -285,6 +186,7 @@ async function buildSeries(
 	const pending = new Float64Array(n + 1);
 	const settleDays = [...settlements.keys()].sort();
 	const tradedInto = new Map<string, number>();
+	const settledBy = new Map<string, TradePoint[]>();
 	for (const t of trades) {
 		const signed = t.side === "buy" ? t.value : -t.value;
 		const settle = settleDays.find(
@@ -292,16 +194,25 @@ async function buildSeries(
 		);
 		if (!settle) continue;
 		tradedInto.set(settle, (tradedInto.get(settle) ?? 0) + signed);
+		settledBy.set(settle, [...(settledBy.get(settle) ?? []), t]);
 		const from = indexOf.get(t.date) as number;
 		const to = indexOf.get(settle) as number;
 		pending[from] = (pending[from] as number) + signed;
 		pending[to] = (pending[to] as number) - signed;
 	}
-	// What a settlement took beyond the trades it settled is the cost of trading.
-	for (const [date, traded] of tradedInto) {
-		const cost = -(settlements.get(date) ?? 0) - traded;
-		if (Math.abs(cost) >= 0.005) fees.push({ date, amount: cost });
+	// What a settlement took beyond the trades it settled is the cost of
+	// trading: split into brokerage, taxes and fees, and across those trades.
+	for (const [date, tradedValue] of tradedInto) {
+		const cost = -(settlements.get(date) ?? 0) - tradedValue;
+		if (Math.abs(cost) < 0.005) continue;
+		const settled = settledBy.get(date) ?? [];
+		const { charge, perTrade } = settlementCharge(date, cost, settled);
+		fees.push(charge);
+		settled.forEach((t, i) => {
+			t.charges = (t.charges ?? 0) + (perTrade[i] ?? 0);
+		});
 	}
+	fees.sort((a, b) => a.date.localeCompare(b.date));
 
 	// ── Day by day ────────────────────────────────────────────────────────
 	const securities = new Float64Array(n);

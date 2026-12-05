@@ -113,3 +113,15 @@ export async function findInstrumentsByIsin(
 	}
 	return found;
 }
+
+/** Every ISIN a share has gone by: its own, and the old ones it was known by. */
+export async function isinsOf(instrumentId: string): Promise<string[]> {
+	const own = await db.instruments
+		.where({ id: instrumentId })
+		.select("isin")
+		.takeOptional();
+	const old = await db.instrumentAliases
+		.where({ instrumentId, aliasKind: "old_isin" })
+		.pluck("alias");
+	return [...new Set([...(own?.isin ? [own.isin] : []), ...old])];
+}

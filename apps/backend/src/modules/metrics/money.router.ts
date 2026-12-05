@@ -1,6 +1,7 @@
 import { db } from "@backend/db/db";
 import { getMarketState } from "@backend/modules/market-data/services/prices.market.service";
 import { requestMarketSync } from "@backend/modules/market-data/services/sync.market.service";
+import { getCharges } from "@backend/modules/metrics/services/charges.metrics.service";
 import {
 	getGroupsCompared,
 	getWhatIf,
@@ -13,6 +14,7 @@ import { marketSyncEnabled } from "@backend/modules/metrics/services/ledger_chan
 import { getReturns } from "@backend/modules/metrics/services/returns.metrics.service";
 import { rpcPortfolioProcedure } from "@backend/procedures/protected.procedure";
 import {
+	chargesZod,
 	groupsComparedZod,
 	holdingsInputZod,
 	holdingsZod,
@@ -61,6 +63,12 @@ const whatIf = rpcPortfolioProcedure
 	.output(whatIfZod)
 	.handler(({ input }) => getWhatIf(input.groupId, input.period));
 
+// What trading and the demat accounts cost, by kind, year and share.
+const charges = rpcPortfolioProcedure
+	.input(moneyInputZod)
+	.output(chargesZod)
+	.handler(({ input }) => getCharges(input.scope, input.period));
+
 // Where prices stand, and a nudge to fetch what is missing. Fetching is a
 // background job shared by everyone; asking for it twice does nothing extra.
 const market = rpcPortfolioProcedure
@@ -99,4 +107,5 @@ export const moneyRouter = {
 	groups,
 	whatIf,
 	market,
+	charges,
 };

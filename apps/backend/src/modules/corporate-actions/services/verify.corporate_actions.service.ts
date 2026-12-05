@@ -1,4 +1,5 @@
 import { db } from "@backend/db/db";
+import { isinsOf } from "@backend/modules/instruments/services/isin.instruments.service";
 import type { HoldingEvent } from "@connected-repo/corporate-actions/holdings";
 import {
 	creditConfirms,
@@ -302,18 +303,6 @@ async function fromIsinChange(
 				detail: `ISIN ${alias.alias} gave way to a new one on ${alias.validTo}`,
 			}
 		: null;
-}
-
-/** Every number a share has gone by. */
-async function isinsOf(instrumentId: string): Promise<string[]> {
-	const own = await db.instruments
-		.where({ id: instrumentId })
-		.select("isin")
-		.takeOptional();
-	const old = await db.instrumentAliases
-		.where({ instrumentId, aliasKind: "old_isin" })
-		.pluck("alias");
-	return [...new Set([...(own?.isin ? [own.isin] : []), ...old])];
 }
 
 /** A broker credited the new shares the action creates, without a trade. */

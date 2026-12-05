@@ -27,6 +27,10 @@ export const useScript = (instrumentId: string | undefined, scope: Scope) =>
 		}),
 	);
 
+/** What trading and keeping the demat accounts cost: by kind, financial year and share. */
+export const useCharges = (scope: Scope, period: Period = "all") =>
+	useQuery(orpc.money.charges.queryOptions({ input: { scope, period }, placeholderData: keepPreviousData }));
+
 /** The caller's groups, each judged on its own money. */
 export const useGroupsCompared = (period: Period = "all") =>
 	useQuery(orpc.money.groups.queryOptions({ input: { period }, placeholderData: keepPreviousData }));

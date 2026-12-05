@@ -34,7 +34,10 @@ Material-UI components + RHF wrappers
 📖 See [ui-mui/AGENTS.md](./ui-mui/AGENTS.md)
 
 ### @connected-repo/broker-parsers
-Pure: a broker's file or API answer → the neutral rows in `rows.ts` (`TradeRow`, `LedgerLine`, `HoldingRow`), plus each broker's ledger classifier and the shared `ledger-validator.ts`. One folder per source (`zerodha/`, `dhan/`, `template/`). Fixtures are synthetic; real statements never enter the repo.
+Pure: a broker's file or API answer → the neutral rows in `rows.ts` (`TradeRow`, `LedgerLine`, `HoldingRow`), plus each broker's ledger classifier and the shared `ledger-validator.ts`. `charges.ts` reads a charge line's kind (brokerage, DP, AMC…) again from the rule that classified it. One folder per source (`zerodha/`, `dhan/`, `template/`). Fixtures are synthetic; real statements never enter the repo.
+
+### @connected-repo/finance-math
+Pure money maths: XIRR, time-weighted and Dietz returns, risk figures, cash-flow helpers, and `trade-charges.ts` — the taxes and fees on an Indian equity trade from the rates in force on its day (dated tables: STT, stamp duty, exchange, SEBI, GST), and a settlement's one bill split by kind and across its trades. The bill is the truth: the worked-out parts give way to it, and what is left over is brokerage. A new rate is a new dated row, never an edit of an old one.
 
 ### @connected-repo/corporate-actions
 Pure maths: the announcement parser (`announcement.ts`, `purpose-parser.ts`; tested on NSE's own wording from 2023–26), `distribution.ts` (a REIT's or InvIT's payment → interest, dividend, capital, other; trusted only when the parts add up), `holdings.ts` (central actions → `HoldingEvent`s, holdings at a date, cost carried through mergers and demergers; a whole holding stays whole — fractions are paid in cash), `swap.ts` (the ratio a share swap's counts imply: 31 → 356 is 23:2), `verify.ts` (does a second source — prices, a share credit, a holdings statement — agree with a factor?), adjustment and reconciliation.

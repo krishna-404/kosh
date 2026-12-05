@@ -343,8 +343,9 @@ describe("Money", () => {
 			...account(anilAccount),
 			instrumentId: h.holdings[0]?.instrumentId as string,
 		});
-		expect(script.trades).toEqual([
+		expect(script.history).toEqual([
 			{
+				kind: "trade",
 				date: "2024-01-02",
 				side: "buy",
 				quantity: "100",
@@ -352,9 +353,41 @@ describe("Money", () => {
 				value: "50000.00",
 				accountLabel: "Anil · Zerodha",
 				accountId: anilAccount,
+				of: null,
+				charges: "50.00", // the whole of the settlement's bill: the only trade it settled
 			},
 		]);
 		expect(script.chart.closes.at(-1)).toBe(600);
+	});
+
+	it("splits what the trades cost into taxes and fees, by year and by share", async () => {
+		const charges = await anil.money.charges(account(anilAccount));
+		// ₹50 beyond the ₹50,000 bought. Zerodha's tradebook lists no charges,
+		// so the parts are worked out from the rates on the day; they come to
+		// more than the bill (STT alone is 0.1%), so they give way to it.
+		expect(charges).toMatchObject({
+			total: "50.00",
+			traded: "50000.00",
+			unassigned: "0.00",
+			kinds: [
+				{ kind: "stt", amount: "42.05", worked: true },
+				{ kind: "stamp_duty", amount: "6.31", worked: true },
+				{ kind: "exchange_txn", amount: "1.35", worked: true },
+				{ kind: "gst", amount: "0.25", worked: true },
+				{ kind: "sebi_fee", amount: "0.04", worked: true },
+			],
+			years: [{ year: "2023-24", total: "50.00" }],
+			shares: [{ symbol: "ALPHAX", amount: "50.00" }],
+		});
+		// A period after the trade has nothing in it.
+		const unfixLater = useFixedToday("2025-07-01");
+		const lastYear = await anil.money.charges({
+			...account(anilAccount),
+			period: "1y",
+		});
+		unfixLater();
+		useFixedToday("2025-01-01");
+		expect(lastYear).toMatchObject({ total: "0.00", kinds: [], shares: [] });
 	});
 
 	it("works from trades alone when no ledger is in, and says so", async () => {

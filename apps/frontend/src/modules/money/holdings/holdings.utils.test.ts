@@ -301,7 +301,20 @@ describe("one script", () => {
 	});
 
 	it("counts buys and sells", () => {
-		expect(tradeCounts([{ side: "buy" }, { side: "sell" }, { side: "buy" }])).toEqual({ buys: 2, sells: 1 });
+		const trade = (side: "buy" | "sell") => ({
+			kind: "trade" as const,
+			date: "2024-01-02",
+			accountId: "a",
+			accountLabel: "Anil · Zerodha",
+			side,
+			quantity: "1",
+			price: "1",
+			value: "1.00",
+			of: null,
+			charges: null,
+		});
+		const credit = { kind: "credit" as const, date: "2024-01-03", accountId: "a", accountLabel: "Anil", quantity: "5" };
+		expect(tradeCounts([trade("buy"), trade("sell"), credit, trade("buy")])).toEqual({ buys: 2, sells: 1 });
 		expect(tradeCounts([])).toEqual({ buys: 0, sells: 0 });
 	});
 

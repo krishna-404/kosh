@@ -6,10 +6,8 @@ import {
 	sharesOf,
 } from "@backend/modules/corporate-actions/services/holdings.corporate_actions.service";
 import { todayInIndia } from "@backend/modules/metrics/services/dates.metrics";
-import {
-	bumpLedger,
-	setDividendSource,
-} from "@backend/modules/metrics/services/series.metrics.service";
+import { bumpLedger } from "@backend/modules/metrics/services/series.metrics.service";
+import { setDividendSource } from "@backend/modules/metrics/services/series_sources.metrics";
 import {
 	atLeast,
 	requireAccess,

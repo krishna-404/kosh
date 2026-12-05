@@ -82,6 +82,12 @@ test('a statement is checked, added, shown, questioned and undone', async ({ bro
   const questions = await api<unknown[]>(page, 'questions/list', { accountId: account.id });
   expect(questions).toEqual([]);
 
+  // ── The answer is a charge, and the Overview says what trading cost ──
+  await page.goto(`/overview?in=account:${account.id}`);
+  await expect(page.getByText('What trading cost', { exact: true })).toBeVisible();
+  await expect(page.getByText('Other charges', { exact: true })).toBeVisible();
+  await page.goto(`/accounts/${account.id}?tab=statements`);
+
   // ── Undo takes the trades back out; nothing is left held ──
   const uploads = await api<{ batchId: string; fileName: string }[]>(page, 'imports/list', { accountId: account.id });
   const trades = uploads.find((u) => u.fileName === 'trades.csv');

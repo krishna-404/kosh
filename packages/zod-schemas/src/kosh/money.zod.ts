@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { brokerZod, groupKindZod } from "../enums.zod.js";
+import { shareRefZod } from "./corporate_actions.zod.js";
 import { feeEffectZod } from "./income.zod.js";
 
 /**
@@ -203,20 +204,71 @@ export const scriptInputZod = z.object({
 	instrumentId: z.string(),
 });
 
+// ─── One script's history ───────────────────────────────────────────────
+
+const shareEventBase = {
+	/** A trade's day, an action's or dividend's ex-date, the day a broker credited shares. */
+	date: z.string(),
+	accountId: z.string(),
+	accountLabel: z.string(),
+};
+
+/** Everything that happened to one script in one account: what its figures are built from. */
+export const shareEventZod = z.discriminatedUnion("kind", [
+	z.object({
+		...shareEventBase,
+		kind: z.literal("trade"),
+		side: z.enum(["buy", "sell"]),
+		quantity: z.string(),
+		price: z.string(),
+		value: z.string(),
+		/** A trade in another company's shares that became this one (a merger, a demerger): its cost is carried here. */
+		of: shareRefZod.nullable(),
+		/** Its part of what its settlement took beyond the trades (brokerage, taxes); null before the ledger shows it. */
+		charges: z.string().nullable(),
+	}),
+	z.object({
+		...shareEventBase,
+		kind: z.literal("action"),
+		/** `split`, `bonus`, `consolidation`, `merger`, `demerger`, `extinguishment`, `share_credit`… */
+		actionType: z.string(),
+		/** `applies`: counted · `review`: being checked by Kosh's team, not counted yet. */
+		state: z.enum(["applies", "review"]),
+		/** The exchange's words, or the reviewer's summary. */
+		announcement: z.string(),
+		/** Of the share the action is on, going in; after it (of the other company's, for a merger or demerger). */
+		quantityBefore: z.string(),
+		quantityAfter: z.string().nullable(),
+		/** A merger's or demerger's other company, and which way the shares went: `out` to it, `in` from it. */
+		other: shareRefZod.nullable(),
+		direction: z.enum(["out", "in"]).nullable(),
+	}),
+	z.object({
+		...shareEventBase,
+		kind: z.literal("dividend"),
+		quantity: z.string(),
+		amountPerShare: z.string(),
+		amount: z.string(),
+		/** A REIT's or InvIT's capital paid back, within `amount`. */
+		capitalAmount: z.string(),
+		/** Counted as announced (false: the person's own record of a payment). */
+		counted: z.boolean(),
+		state: z.enum(["open", "received", "missing"]),
+		receivedOn: z.string().nullable(),
+	}),
+	z.object({
+		...shareEventBase,
+		/** Shares a broker put in the account without a trade. */
+		kind: z.literal("credit"),
+		quantity: z.string(),
+	}),
+]);
+export type ShareEvent = z.infer<typeof shareEventZod>;
+
 export const scriptZod = z.object({
 	holding: holdingZod,
-	trades: z.array(
-		z.object({
-			date: z.string(),
-			side: z.enum(["buy", "sell"]),
-			quantity: z.string(),
-			price: z.string(),
-			value: z.string(),
-			accountLabel: z.string(),
-			/** So a trade can link to the account it was made in. */
-			accountId: z.string().optional(),
-		}),
-	),
+	/** Newest first. */
+	history: z.array(shareEventZod),
 	chart: z.object({ dates: z.array(z.string()), closes: z.array(z.number()) }),
 });
 export type Script = z.infer<typeof scriptZod>;
@@ -298,3 +350,49 @@ export const marketStatusZod = z.object({
 	trouble: z.string().nullable().optional(),
 	loading: z.boolean(),
 });
+
+// ─── Charges ────────────────────────────────────────────────────────────
+
+/**
+ * What trading and the demat account cost, by kind: brokerage and the taxes
+ * and fees on trades (split from each settlement's bill), DP charges on
+ * sales, the demat account's yearly fee, and the rest.
+ */
+export const CHARGE_KINDS = [
+	"brokerage",
+	"stt",
+	"stamp_duty",
+	"exchange_txn",
+	"sebi_fee",
+	"gst",
+	"dp_charge",
+	"amc",
+	"other",
+] as const;
+export const chargeKindZod = z.enum(CHARGE_KINDS);
+export type ChargeKind = z.infer<typeof chargeKindZod>;
+
+const chargeAmountZod = z.object({
+	kind: chargeKindZod,
+	amount: z.string(),
+	/** Worked out from the rates in force, rather than listed by the broker (the bill it is part of is exact). */
+	worked: z.boolean(),
+});
+
+export const chargesZod = z.object({
+	period: periodZod,
+	from: z.string(),
+	to: z.string(),
+	total: z.string(),
+	/** Bought and sold in the period: what the trading costs were on. */
+	traded: z.string(),
+	/** Most first; kinds with nothing are left out. */
+	kinds: z.array(chargeAmountZod),
+	/** Financial years (April to March), newest first. */
+	years: z.array(z.object({ year: z.string(), total: z.string(), kinds: z.array(chargeAmountZod) })),
+	/** The shares trading costs and DP charges were on, most first. */
+	shares: z.array(z.object({ instrumentId: z.string(), symbol: z.string(), name: z.string(), amount: z.string() })),
+	/** Charges no share is named for: the demat account's fee, and others. */
+	unassigned: z.string(),
+});
+export type Charges = z.infer<typeof chargesZod>;

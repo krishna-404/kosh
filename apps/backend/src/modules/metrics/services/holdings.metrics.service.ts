@@ -16,6 +16,7 @@ import type {
 } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { ORPCError } from "@orpc/server";
 import { addDays, money } from "./dates.metrics";
+import { shareHistory } from "./history.metrics.service";
 import {
 	loadBenchmarks,
 	loadSelection,
@@ -23,7 +24,7 @@ import {
 	resolveScope,
 	type Selection,
 } from "./returns.metrics.service";
-import type { TradePoint } from "./series.metrics.service";
+import type { TradePoint } from "./series.types.metrics";
 
 // Share by share: what each holding is worth, what it has returned, and what
 // the same buys and sells would be worth in NIFTY — so it is plain which
@@ -301,24 +302,15 @@ export async function getScript(
 			message: "Holding not found",
 		});
 
-	const trades = selection.series
-		.flatMap((s) =>
-			s.trades
-				.filter((t) => t.instrumentId === instrumentId)
-				.map((t) => ({
-					date: t.date,
-					side: t.side,
-					quantity: trim(t.quantity),
-					price: String(t.price),
-					value: money(t.value),
-					accountLabel: labels.get(s.accountId)?.label ?? "An account",
-					accountId: s.accountId,
-				})),
-		)
-		.sort((a, b) => b.date.localeCompare(a.date));
+	const history = await shareHistory({
+		instrumentId,
+		series: selection.series,
+		label: (accountId) => labels.get(accountId)?.label ?? "An account",
+	});
+	const firstTrade = history.filter((e) => e.kind === "trade").at(-1);
 
 	const series = closes.get(instrumentId);
-	const from = trades[trades.length - 1]?.date ?? selection.today;
+	const from = firstTrade?.date ?? selection.today;
 	const points = series
 		? series.dates
 				.map((d, i) => ({ d, c: series.closes[i] as number }))
@@ -330,7 +322,7 @@ export async function getScript(
 	);
 	return {
 		holding,
-		trades,
+		history,
 		chart: { dates: sampled.map((p) => p.d), closes: sampled.map((p) => p.c) },
 	};
 }

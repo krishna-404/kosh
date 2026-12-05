@@ -52,7 +52,10 @@ export function applyEvent(book: Map<string, number>, event: HoldingEvent): void
 		book.set(event.instrumentId, afterFactor(held, event.factor));
 		return;
 	}
-	book.set(event.counterpartId, (book.get(event.counterpartId) ?? 0) + afterFactor(held, event.factor));
+	book.set(
+		event.counterpartId,
+		(book.get(event.counterpartId) ?? 0) + afterFactor(held, event.factor),
+	);
 	if (!event.keep) book.delete(event.instrumentId);
 }
 

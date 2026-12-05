@@ -195,6 +195,42 @@ describe("Corporate actions", () => {
 		expect((await holding())?.quantity).toBe("250");
 	});
 
+	it("puts every buy, action and dividend on the share's page, newest first", async () => {
+		await pricesShowTheBonus();
+		await syncCorporateActions();
+		const { history } = await anil.money.script({
+			scope: { kind: "account", id: account },
+			instrumentId: alphax,
+		});
+		expect(history.map((e) => [e.kind, e.date])).toEqual([
+			["dividend", "2024-08-01"],
+			["trade", "2024-07-01"],
+			["action", "2024-06-03"],
+			["trade", "2024-01-02"],
+		]);
+		expect(history[2]).toMatchObject({
+			kind: "action",
+			actionType: "bonus",
+			state: "applies",
+			quantityBefore: "100",
+			quantityAfter: "200",
+			other: null,
+			direction: null,
+			accountLabel: "Anil · Zerodha",
+		});
+		// ₹5 on the 250 held going into 1 August: the 200 from the bonus and the 50 bought in July.
+		expect(history[0]).toMatchObject({
+			kind: "dividend",
+			quantity: "250",
+			amountPerShare: "5",
+			counted: true,
+			state: "open",
+		});
+		expect(Number(history[0]?.kind === "dividend" && history[0].amount)).toBe(
+			1250,
+		);
+	});
+
 	it("holds back an action a broker's settled holdings statement disagrees with, whatever else agrees", async () => {
 		await pricesShowTheBonus();
 		// Six months on, the statement shows 150: the count without the bonus.
