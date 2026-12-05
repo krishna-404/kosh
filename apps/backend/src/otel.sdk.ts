@@ -147,8 +147,22 @@ export const otelNodeSdk = new NodeSDK({
 		new PgInstrumentation({
 			requireParentSpan: true,
 			enhancedDatabaseReporting: true,
+			// instrumentation-pg writes the SQL only as `db.query.text`; Sentry reads
+			// `db.statement`, else every span is "pg.query:SELECT <db>" and Queries
+			// can't tell them apart. The text has `$n` placeholders, never values.
+			requestHook: (span, { query }) => {
+				span.setAttribute("db.statement", query.text);
+			},
 		}),
-		new HttpInstrumentation(),
+		new HttpInstrumentation({
+			// instrumentation-http writes the path only as `url.path`; Sentry names
+			// server spans from `http.route`, else every one is just "POST"/"GET".
+			startIncomingSpanHook: (request) => ({
+				"http.route": normalizeUrlPath(
+					new URL(request.url ?? "/", "http://kosh").pathname,
+				),
+			}),
+		}),
 	],
 });
 
