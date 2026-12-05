@@ -15,6 +15,7 @@ import { AccessNotices } from "./AccessNotices";
 import { OfflineBanner } from "./OfflineBanner";
 import { BOTTOM_NAV_HEIGHT, BottomTabs, TopBar } from "./PhoneBars";
 import { Sidebar } from "./Sidebar";
+import { TOP_INSET } from "./top-inset";
 import { type ShellSlots, ShellSlotsContext } from "./shell.context";
 
 /**
@@ -67,7 +68,7 @@ export const AppShell = () => {
 					enabled={isInstalledApp}
 					onRefresh={() => queryClient.refetchQueries({ type: "active" })}
 				/>
-				<Box sx={{ display: "flex", minHeight: "100dvh" }}>
+				<Box sx={{ display: "flex", minHeight: `calc(100dvh - ${TOP_INSET})` }}>
 					{desktop && <Sidebar />}
 					<Box sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
 						<OfflineBanner />

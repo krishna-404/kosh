@@ -11,6 +11,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { NavLinkItem } from "./NavLinkItem";
 import { UserMenu } from "./UserMenu";
+import { TOP_INSET } from "./top-inset";
 
 const SIDEBAR_WIDTH = 252;
 
@@ -27,8 +28,9 @@ export const Sidebar = () => {
 				width: SIDEBAR_WIDTH,
 				flex: "none",
 				position: "sticky",
-				top: 0,
-				height: "100dvh",
+				// Below the update strip when there is one.
+				top: TOP_INSET,
+				height: `calc(100dvh - ${TOP_INSET})`,
 				display: "flex",
 				flexDirection: "column",
 				gap: "3px",

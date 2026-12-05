@@ -7,6 +7,7 @@ import { tabItems } from "@frontend/configs/nav.config";
 import { useSessionInfo } from "@frontend/contexts/UserContext";
 import { useState } from "react";
 import { NavLink } from "react-router";
+import { TOP_INSET } from "./top-inset";
 import { UserMenu } from "./UserMenu";
 
 const TOP_BAR_HEIGHT = 60;
@@ -29,7 +30,8 @@ export const TopBar = ({ leadingRef, titleRef, actionRef }: TopBarProps) => {
 			component="header"
 			sx={(theme) => ({
 				position: "sticky",
-				top: 0,
+				// Below the update strip when there is one.
+				top: TOP_INSET,
 				zIndex: theme.zIndex.appBar,
 				height: TOP_BAR_HEIGHT,
 				flex: "none",

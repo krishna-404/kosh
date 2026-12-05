@@ -12,8 +12,9 @@ export const RootLayout = () => {
 	return (
 		<>
 			<TopProgressBar />
-			<Outlet />
+			{/* First in the page, so a new version's strip pushes everything below it down. */}
 			<UpdateBanner />
+			<Outlet />
 		</>
 	);
 };

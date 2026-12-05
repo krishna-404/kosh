@@ -137,6 +137,11 @@ export const ReceiptDialog = ({ open, dividend, onClose, onSave }: ReceiptDialog
 		<ResponsiveDialog
 			open={open}
 			onClose={saving ? () => undefined : onClose}
+			isDirty={
+				amount !== startingAmount(dividend) ||
+				receivedOn !== (dividend.receivedOn ?? "") ||
+				reference !== (dividend.bankReference ?? "")
+			}
 			maxWidth="xs"
 			title={D.dialog.title}
 			subtitle={
