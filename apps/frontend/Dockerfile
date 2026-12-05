@@ -104,8 +104,9 @@ COPY apps/frontend/nginx.conf.template /etc/nginx/templates/default.conf.templat
 COPY apps/frontend/docker-entrypoint.envsh /docker-entrypoint.d/05-render-nginx-conf.envsh
 RUN chmod +x /docker-entrypoint.d/05-render-nginx-conf.envsh
 
-# Reverse-proxy target. Overridden by docker-compose to point at the internal
-# backend service (e.g. "backend:3000") on the shared Docker network.
+# Reverse-proxy target: the backend container's name (or host) and port on the
+# shared Docker network. Set BACKEND_UPSTREAM on the frontend container at
+# runtime (Dokploy: the app's Environment, then redeploy) to override.
 ENV BACKEND_UPSTREAM=backend:3000
 
 # Build-time smoke test: run the full entrypoint pipeline against dummy env
@@ -114,15 +115,12 @@ ENV BACKEND_UPSTREAM=backend:3000
 # ordering (.sh vs .envsh), and syntax errors in the nginx template BEFORE
 # the image ships — instead of the container crash-looping on first deploy.
 #
-# BACKEND_UPSTREAM is set to 127.0.0.1:3000 (guaranteed resolvable) because
-# nginx does eager DNS resolution at config parse time and `backend:3000`
-# isn't resolvable in the build sandbox. Runtime still uses backend:3000
-# via the ENV directive above / Dokploy override.
+# The backend is resolved per request, so an unresolvable BACKEND_UPSTREAM
+# (as `backend:3000` is in the build sandbox) no longer fails `nginx -t`.
 #
 # SENTRY_DSN uses a realistic-looking value so the tunnel derivation runs
 # its real code path, not just the sentinel branch.
 RUN SENTRY_DSN='https://public@o0.ingest.sentry.io/1' \
-    BACKEND_UPSTREAM='127.0.0.1:3000' \
     /docker-entrypoint.sh nginx -t
 
 EXPOSE 80

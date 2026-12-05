@@ -1,11 +1,14 @@
 # Rendered at container start by /docker-entrypoint.d/40-render-nginx-conf.sh.
-# envsubst expands: ${BACKEND_UPSTREAM}, ${SENTRY_INGEST_URL}, ${SENTRY_INGEST_HOST}.
-# Every other $var is Nginx's own.
+# envsubst expands: ${BACKEND_UPSTREAM}, ${SENTRY_INGEST_URL}, ${SENTRY_INGEST_HOST},
+# ${NGINX_LOCAL_RESOLVERS} (the container's DNS servers, from the base image's
+# 15-local-resolvers.envsh). Every other $var is Nginx's own.
 
-upstream backend_upstream {
-    server ${BACKEND_UPSTREAM};
-    keepalive 32;
-}
+# The backend is looked up per request through the container's DNS, not once
+# at startup: a backend that is down, restarting or not yet on the network
+# answers /api/* with 502 for that moment instead of keeping nginx from
+# starting at all. valid=10s picks up a redeployed backend's new address.
+resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
+resolver_timeout 5s;
 
 server {
     listen 80 default_server;
@@ -52,7 +55,10 @@ server {
         limit_except POST { deny all; }
         client_max_body_size 5m;
 
-        proxy_pass ${SENTRY_INGEST_URL};
+        # Resolved per request too (variable), so a DNS hiccup at boot can't stop
+        # nginx. The variable holds the full ingest URI, which nginx sends as is.
+        set $sentry_ingest ${SENTRY_INGEST_URL};
+        proxy_pass $sentry_ingest;
         proxy_http_version 1.1;
         # Send the Sentry host in the Host header, not the visible origin —
         # Sentry's ingest routes on Host and would 404 otherwise.
@@ -73,7 +79,10 @@ server {
     # Same origin from the browser's POV → cookies stay first-party and CORS
     # is bypassed entirely.
     location /api/ {
-        proxy_pass http://backend_upstream;
+        # A variable makes nginx resolve at request time (see `resolver` above).
+        # No URI part, so the original request path is passed through unchanged.
+        set $backend_upstream http://${BACKEND_UPSTREAM};
+        proxy_pass $backend_upstream;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
