@@ -9,7 +9,8 @@ export const dbConfig = {
 		schemas: ["tbus"],
 	},
 	// Uncomment when you actually need schema-scoped tables. Requires the schema
-	// to exist in the DB (CREATE SCHEMA <name>) before migrations run.
+	// to exist in the DB (CREATE SCHEMA <name>) before migrations run, and a
+	// DB_SCHEMA entry re-added to env.config.ts + the .env files.
 	// schema: env.DB_SCHEMA,
 	// pg pool size. node-postgres defaults to 10 which is too tight under
 	// concurrent oRPC traffic on a shared cluster — see DB_POOL_SIZE in env.config.ts.

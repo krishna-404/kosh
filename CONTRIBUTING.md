@@ -15,8 +15,9 @@
 
 3. **Set up environment variables**
    ```bash
-   cp .env.example .env
-   # Edit .env with your configuration
+   cp apps/backend/.env.example apps/backend/.env
+   cp apps/frontend/.env.example apps/frontend/.env
+   # Edit both with your configuration
    ```
 
 4. **Initialize database**
