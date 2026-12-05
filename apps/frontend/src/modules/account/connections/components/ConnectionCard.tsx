@@ -15,9 +15,10 @@ import { errorWords } from "@frontend/modules/access/people.utils";
 import { orpc } from "@frontend/utils/orpc.tanstack.client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useConnection, useConnectionSync } from "../connections.queries";
+import { useFollowedConnection } from "../connections.queries";
 import { connectionTag, creditCount, skippedCount } from "../connections.utils";
 import { ApiKeySetupDialog } from "./ApiKeySetupDialog";
+import { SyncProgressPanel } from "./SyncProgressPanel";
 
 const tags = (words: ConnectionWords) =>
 	({
@@ -32,9 +33,10 @@ const until = (ms: number) => formatWhen(ms);
 /**
  * "Connected to <broker>" on a connectable account's Statements tab, for any
  * broker: set up the API key (owners), log in when the login has run out
- * (owners), sync now (anyone who can edit), and what the last sync brought
- * in. Its uploads show in the Uploads card like any statement, and undo the
- * same way. One card per account; a login can have any number of them.
+ * (owners), sync now (anyone who can edit), a sync in detail while it runs
+ * — wherever it was started — and what the last one brought in. Its uploads
+ * show in the Uploads card like any statement, and undo the same way. One
+ * card per account; a login can have any number of them.
  */
 export const ConnectionCard = ({ accountId, broker }: { accountId: string; broker: ConnectableBroker }) => {
 	const snack = useSnack();
@@ -42,8 +44,7 @@ export const ConnectionCard = ({ accountId, broker }: { accountId: string; broke
 	const words = connectionWords(broker);
 	const TAG = tags(words);
 	const statusQuery = orpc.connections.status.queryOptions({ input: { accountId } });
-	const status = useConnection(accountId);
-	const sync = useConnectionSync(accountId);
+	const { status, sync, phase } = useFollowedConnection(accountId);
 	const start = useMutation(orpc.connections.startLogin.mutationOptions());
 	const disconnect = useMutation(orpc.connections.disconnect.mutationOptions());
 	const [setupOpen, setSetupOpen] = useState(false);
@@ -82,8 +83,10 @@ export const ConnectionCard = ({ accountId, broker }: { accountId: string; broke
 
 	const tag = connectionTag(c);
 	const syncing = c.syncing || sync.pending;
-	const skipped = skippedCount(c.lastSync);
-	const credits = creditCount(c.lastSync);
+	// While a sync runs its progress stands where its result will; the last result is about an earlier one.
+	const following = phase !== "idle";
+	const skipped = following ? 0 : skippedCount(c.lastSync);
+	const credits = following ? 0 : creditCount(c.lastSync);
 
 	const setup = (
 		<ApiKeySetupDialog
@@ -139,8 +142,9 @@ export const ConnectionCard = ({ accountId, broker }: { accountId: string; broke
 				{c.state === "needs_login" && (
 					<Banner tone="warn">{c.canManage ? words.needsLogin : words.needsLoginNotOwner}</Banner>
 				)}
-				{c.lastSync && !c.lastSync.ok && <Banner tone="bad">{c.lastSync.message}</Banner>}
-				{c.lastSync?.ok && (
+				{following && <SyncProgressPanel progress={c.progress} words={words} />}
+				{!following && c.lastSync && !c.lastSync.ok && <Banner tone="bad">{c.lastSync.message}</Banner>}
+				{!following && c.lastSync?.ok && (
 					<Typography variant="body2" sx={{ fontWeight: 600 }}>
 						{c.lastSync.message}
 					</Typography>

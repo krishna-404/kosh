@@ -1,4 +1,4 @@
-import type { ConnectableBroker } from "@connected-repo/zod-schemas/kosh/connections.zod";
+import type { ConnectableBroker, SyncStep } from "@connected-repo/zod-schemas/kosh/connections.zod";
 
 /**
  * Words for keeping an account up to date from its broker's API — the card on
@@ -11,6 +11,13 @@ import type { ConnectableBroker } from "@connected-repo/zod-schemas/kosh/connect
 
 const plural = (n: number, one: string, many: string): string =>
 	`${n.toLocaleString("en-IN")} ${n === 1 ? one : many}`;
+
+/** What each part of a sync finds, one and many. */
+const FOUND: Record<Exclude<SyncStep, "saving">, [string, string]> = {
+	holdings: ["holding", "holdings"],
+	trades: ["trade", "trades"],
+	ledger: ["ledger line", "ledger lines"],
+};
 
 /** What differs per broker. */
 interface BrokerWords {
@@ -123,10 +130,61 @@ export const connectionWords = (broker: ConnectableBroker | null) => {
 			done: `Disconnected from ${n}.`,
 		},
 
+		/** A sync as it runs: the steps, the stretch of days being read, what has been found. */
+		progress: {
+			/** Before the first report: the request is out. */
+			starting: `Asking ${n} for this account…`,
+			steps: {
+				holdings: "Holdings",
+				trades: "Trades",
+				ledger: "Ledger",
+				saving: "Checking and saving",
+			} satisfies Record<SyncStep, string>,
+			/** Read out for each step's mark; never shown by colour alone. */
+			states: { done: "Done", now: "Under way", to_come: "To come" },
+			/** The headline for the step under way: "Reading trades for 1 Apr – 30 Jun 2024 · 2 of 8". */
+			reading: (
+				step: SyncStep,
+				span: string | null,
+				place: { index: number; count: number } | null,
+			) => {
+				if (step === "saving") return "Checking for anything already in, then saving what’s new";
+				const what = { holdings: "holdings", trades: "trades", ledger: "the ledger" }[step];
+				const base = span ? `Reading ${what} for ${span}` : `Reading ${what}`;
+				return place ? `${base} · ${place.index} of ${place.count}` : base;
+			},
+			/** "1 Apr – 30 Jun 2024", "1 Jan 2023 – today", or one day. */
+			span: (s: { from: string; to: string | null; endsToday: boolean }) =>
+				s.to === null
+					? s.endsToday
+						? "today"
+						: s.from
+					: `${s.from} – ${s.endsToday ? "today" : s.to}`,
+			/** What a part has found: "312 trades found". */
+			found: (step: Exclude<SyncStep, "saving">, count: number, underWay: boolean) =>
+				count === 0
+					? underWay
+						? "None found yet"
+						: "None found"
+					: `${plural(count, ...FOUND[step])} found`,
+			/** "Covering 1 Jan 2023 – today · 1 min 20 s so far" */
+			covering: (span: string, took: string) => `Covering ${span} · ${took} so far`,
+			took: (t: { hours: number; minutes: number; seconds: number }) =>
+				t.hours > 0
+					? `${t.hours} h ${t.minutes} min`
+					: t.minutes > 0
+						? `${t.minutes} min ${t.seconds} s`
+						: `${t.seconds} s`,
+			barLabel: "How far this step has got",
+			stalled: `This is taking longer than usual — ${n} can be slow to answer at busy times. There’s nothing you need to do; you can leave this page and the sync carries on.`,
+		},
+
 		back: {
 			title: `Finishing your ${n} login`,
 			working: `Checking your login with ${n}…`,
 			syncing: `Logged in. Bringing in this account from ${n} — the first time can take a minute.`,
+			/** The sync is done and its result is in; the account opens next. */
+			done: "Opening the account…",
 			noToken: `${n} didn’t send a login back. Start again from the account.`,
 			failed: `${n} didn’t accept the login.`,
 			toAccount: "Go to the account",
