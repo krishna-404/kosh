@@ -23,15 +23,17 @@ const SLASH_DASH = String.raw`(?:\s*/\s*-)?`;
 
 type Extractor = (text: string, rawText: string) => PurposeExtraction | null;
 
+// The amount, however NSE wrote it over three years: "Rs 8 Per Share", "Rs 7 Per Sh",
+// "Rs -10 Per Share", "Rs - 26 Per Share", "1 Rs Per Share", "- 1.25 Per Share".
 const DIVIDEND_AMOUNT_RE = new RegExp(
-	String.raw`dividend\b.*?${RUPEE}\s*${AMOUNT}${SLASH_DASH}\s*per\s+share`,
+	String.raw`dividend\b.*?(?:${RUPEE}\s*-?\s*${AMOUNT}|${AMOUNT}(?:\s*${RUPEE})?)${SLASH_DASH}\s*per\s+sh(?:are)?\b`,
 	"i",
 );
 
 function extractDividend(text: string, rawText: string): PurposeExtraction | null {
 	if (!/\bdividend\b/i.test(text)) return null;
 	const match = DIVIDEND_AMOUNT_RE.exec(text);
-	const amount = match?.[1];
+	const amount = match?.[1] ?? match?.[2];
 	if (amount === undefined) {
 		return { parsed: { type: "dividend", rawText }, confidence: "low", rawText };
 	}
@@ -105,6 +107,26 @@ function extractSplit(text: string, rawText: string): PurposeExtraction | null {
 	return null;
 }
 
+// "Consolidation Of Equity Shares From Re 1 Per Share To Rs 10 Per Share": face values
+// old → new, read like a split to a higher face value (one share becomes 1/10).
+const CONSOLIDATION_RE = new RegExp(
+	String.raw`\bconsolidat\w*\b.*?fr(?:o)?m\s+${RUPEE}\s*${AMOUNT}${SLASH_DASH}${PER_SHARE}\s*to\s+${RUPEE}\s*${AMOUNT}${SLASH_DASH}`,
+	"i",
+);
+
+function extractConsolidation(text: string, rawText: string): PurposeExtraction | null {
+	const match = CONSOLIDATION_RE.exec(text);
+	if (match?.[1] === undefined || match[2] === undefined) return null;
+	const fromFv = Number(match[1]);
+	const toFv = Number(match[2]);
+	if (!(fromFv > 0) || !(toFv > fromFv)) return null;
+	return {
+		parsed: { type: "split", ratioOld: fromFv, ratioNew: toFv, rawText },
+		confidence: "high",
+		rawText,
+	};
+}
+
 const RIGHTS_RATIO_RE = /\brights(?:\s+issue)?\s+(\d+)\s*:\s*(\d+)(?!\.?\d)/i;
 const PREMIUM_RE = new RegExp(
 	String.raw`premium\s+(?:of\s+)?${RUPEE}\s*${AMOUNT}${SLASH_DASH}`,
@@ -159,6 +181,7 @@ const EXTRACTORS: Extractor[] = [
 	extractDividend,
 	extractBonus,
 	extractSplit,
+	extractConsolidation,
 	extractRights,
 	extractDemerger,
 	extractMerger,

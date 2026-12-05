@@ -40,8 +40,19 @@ export const ACTION_STATES = ["applies", "review", "rejected", "info"] as const;
 export const actionStateZod = z.enum(ACTION_STATES);
 export type ActionState = z.infer<typeof actionStateZod>;
 
-/** Kinds that change what is held, and so can apply. */
-export const HOLDING_ACTIONS = ["split", "bonus", "consolidation", "merger", "demerger"] as const;
+/**
+ * Kinds that change what is held, and so can apply. `extinguishment`: every
+ * share cancelled for nothing (an insolvency resolution plan, a scheme) — the
+ * holding goes to zero and what it cost is lost. Only a reviewer enters one.
+ */
+export const HOLDING_ACTIONS = [
+	"split",
+	"bonus",
+	"consolidation",
+	"merger",
+	"demerger",
+	"extinguishment",
+] as const;
 export const holdingActionZod = z.enum(HOLDING_ACTIONS);
 export type HoldingAction = z.infer<typeof holdingActionZod>;
 
@@ -101,8 +112,8 @@ export const reviewListInputZod = z.object({
 const termsZod = z.object({
 	actionType: holdingActionZod,
 	exDate: z.iso.date(),
-	/** Shares (of the counterpart, for a merger or demerger) per share held. */
-	quantityFactor: z.number().positive().max(100_000),
+	/** Shares (of the counterpart, for a merger or demerger) per share held. 0 for an extinguishment. */
+	quantityFactor: z.number().min(0).max(100_000),
 	counterpartInstrumentId: z.string().optional(),
 	/** Demerger: the share of cost that moves to the counterpart. */
 	costFraction: z.number().min(0).max(1).optional(),
@@ -111,6 +122,13 @@ const termsZod = z.object({
 });
 
 const withCounterpart = <T extends z.infer<typeof termsZod>>(terms: T, ctx: z.RefinementCtx) => {
+	const cancelled = terms.actionType === "extinguishment";
+	if (cancelled !== (terms.quantityFactor === 0))
+		ctx.addIssue({
+			code: "custom",
+			path: ["quantityFactor"],
+			message: cancelled ? "Shares cancelled become none: 0." : "Say what one share becomes.",
+		});
 	const needs = terms.actionType === "merger" || terms.actionType === "demerger";
 	if (needs && !terms.counterpartInstrumentId)
 		ctx.addIssue({ code: "custom", path: ["counterpartInstrumentId"], message: "Say which company it becomes." });

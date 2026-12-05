@@ -21,6 +21,8 @@ const KIND: Partial<Record<string, string>> = {
 	consolidation: "Consolidation",
 	merger: "Merger",
 	demerger: "Demerger",
+	extinguishment: "Shares cancelled",
+	bonus_other: "Bonus in another security",
 	share_credit: "Shares credited",
 	dividend: "Dividend",
 };
@@ -40,6 +42,10 @@ export const HOLDING_KIND: Record<HoldingAction, { label: string; hint: string }
 	consolidation: { label: "Consolidation", hint: "Fewer shares, each worth more" },
 	merger: { label: "Merger", hint: "The share becomes another company’s" },
 	demerger: { label: "Demerger", hint: "The share stays, and a new company’s shares are added" },
+	extinguishment: {
+		label: "Shares cancelled",
+		hint: "An insolvency plan or a scheme cancels every share and pays nothing: the holding is lost",
+	},
 };
 
 /** Where an action was confirmed, inside a sentence: "Confirmed by NSE’s announcement and its prices". */
@@ -141,6 +147,7 @@ export const REVIEW = {
 	otherCompany: "of the other company",
 	newCompany: "of the new company",
 	ratioUnknown: "Ratio not known yet",
+	cancelled: "Every share is cancelled; nothing is paid",
 	perShare: "a share",
 	/** After the percentage: "35% of the cost moves to NEWCO". */
 	costMoves: (counterpart: string): string => `of the cost moves to ${counterpart}`,

@@ -14,6 +14,7 @@ import {
 import { HOLDING_KIND, REVIEW } from "@frontend/copy/corporate_actions.copy";
 import { type FormEvent, useEffect, useId, useState } from "react";
 import {
+	cancelsShares,
 	factorWords,
 	itemHeadline,
 	needsCounterpart,
@@ -176,22 +177,24 @@ export const TermsDialog = ({ open, onClose, item, decisions }: TermsDialogProps
 					fullWidth
 				/>
 
-				<TextField
-					id={fieldId("factor")}
-					label={factorLabel}
-					value={form.factor}
-					onChange={(event) => change("factor", event.target.value)}
-					error={Boolean(problems.factor)}
-					helperText={
-						problems.factor ??
-						(factor === null
-							? REVIEW.terms.factorHelper
-							: factorWords(factor, kind, counterpartSymbol))
-					}
-					autoComplete="off"
-					slotProps={{ htmlInput: decimalKeys }}
-					sx={{ maxWidth: { sm: 360 } }}
-				/>
+				{!cancelsShares(kind) && (
+					<TextField
+						id={fieldId("factor")}
+						label={factorLabel}
+						value={form.factor}
+						onChange={(event) => change("factor", event.target.value)}
+						error={Boolean(problems.factor)}
+						helperText={
+							problems.factor ??
+							(factor === null
+								? REVIEW.terms.factorHelper
+								: factorWords(factor, kind, counterpartSymbol))
+						}
+						autoComplete="off"
+						slotProps={{ htmlInput: decimalKeys }}
+						sx={{ maxWidth: { sm: 360 } }}
+					/>
+				)}
 
 				{needsCounterpart(kind) && (
 					<SharePicker

@@ -146,7 +146,8 @@ async function build(selection: Selection): Promise<Built> {
 		let bought = 0;
 		let sold = 0;
 		let lastTradePrice = 0;
-		let received = 0; // dividends
+		let received = 0; // dividends: income only
+		let capitalBack = 0; // a trust's capital paid back: lowers what was invested
 		let units = 0; // what the same buys and sells would hold of NIFTY
 		const flows: Flow[] = [];
 		const heldIn: Holding["heldIn"] = [];
@@ -166,7 +167,8 @@ async function build(selection: Selection): Promise<Built> {
 			// A dividend is money this share handed back; the same money comes out of NIFTY that day.
 			for (const d of s.dividends) {
 				if (d.instrumentId !== instrument.id) continue;
-				received += d.amount;
+				received += d.amount - d.capital;
+				capitalBack += d.capital;
 				flows.push({ date: d.date, amount: d.amount });
 				const index = closeOnOrAfter(nifty, d.date);
 				if (index) units -= d.amount / index;
@@ -212,8 +214,8 @@ async function build(selection: Selection): Promise<Built> {
 			priceDate,
 			value: money(value),
 			weight: 0,
-			invested: money(bought),
-			gain: money(value + sold + received - bought),
+			invested: money(bought - capitalBack),
+			gain: money(value + sold + received - (bought - capitalBack)),
 			xirr: rate(closeOut(value)),
 			benchmarkXirr:
 				benchmarkValue === null ? null : rate(closeOut(benchmarkValue)),

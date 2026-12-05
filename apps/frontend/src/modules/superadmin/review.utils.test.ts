@@ -62,6 +62,10 @@ describe("the ratio in words", () => {
 		expect(factorWords(0.4, "consolidation")).toBe("1 share becomes 0.4");
 	});
 
+	it("says shares cancelled become none, whatever the factor", () => {
+		expect(factorWords(0, "extinguishment")).toBe("Every share is cancelled; nothing is paid");
+	});
+
 	it("names the other company for a merger or demerger", () => {
 		expect(factorWords(0.5, "merger", "BETAX")).toBe("1 share becomes 0.5 BETAX");
 		expect(factorWords(0.5, "merger")).toBe("1 share becomes 0.5 of the other company");
@@ -157,6 +161,19 @@ describe("the terms form", () => {
 				quantityFactor: 0.2,
 				counterpartInstrumentId: "i2",
 				costFraction: 0.4,
+				note: "Board approved a 1:1 bonus",
+			},
+		});
+	});
+
+	it("sends shares cancelled as becoming none, with no ratio to type", () => {
+		expect(termsFrom({ ...FORM, actionType: "extinguishment", factor: "" })).toEqual({
+			ok: true,
+			share: alpha,
+			terms: {
+				actionType: "extinguishment",
+				exDate: "2024-06-03",
+				quantityFactor: 0,
 				note: "Board approved a 1:1 bonus",
 			},
 		});

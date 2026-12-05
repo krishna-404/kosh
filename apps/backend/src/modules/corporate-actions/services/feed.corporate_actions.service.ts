@@ -165,6 +165,9 @@ async function storeAnnouncements(): Promise<number> {
 		const instrumentId = a.isin ? byIsin.get(a.isin) : undefined;
 		return instrumentId ? [{ ...a, instrumentId }] : [];
 	});
+	// The same announcement is the same row. Read again by a better reader, a
+	// row no reviewer has decided takes the new reading (an amount found, a
+	// distribution's parts); a decided one keeps what the reviewer said.
 	for (let i = 0; i < rows.length; i += 200) {
 		const chunk = rows.slice(i, i + 200);
 		const values = chunk.map((a) => [
@@ -177,19 +180,72 @@ async function storeAnnouncements(): Promise<number> {
 			a.amountPerShare,
 			a.rawText,
 			a.confidence,
+			a.parts,
 		]);
 		const result = await db.$query`
 			INSERT INTO corporate_actions
 				(id, instrument_id, action_type, ex_date, record_date, quantity_factor, amount_per_share,
-				 raw_text, confidence, source, state, confirmations)
+				 raw_text, confidence, amount_parts, source, state, confirmations)
 			SELECT v->>0, v->>1, v->>2, (v->>3)::date, (v->>4)::date, (v->>5)::numeric, (v->>6)::numeric,
-				v->>7, v->>8, 'nse', 'review', '[{"source":"nse_feed"}]'::json
+				v->>7, v->>8, v->9, 'nse', 'review', '[{"source":"nse_feed"}]'::json
 			FROM json_array_elements(${JSON.stringify(values)}::json) AS v
-			ON CONFLICT DO NOTHING`;
+			ON CONFLICT (instrument_id, ex_date, action_type, md5(raw_text)) WHERE source = 'nse'
+			DO UPDATE SET
+				quantity_factor = EXCLUDED.quantity_factor,
+				amount_per_share = EXCLUDED.amount_per_share,
+				confidence = EXCLUDED.confidence,
+				amount_parts = EXCLUDED.amount_parts
+			WHERE corporate_actions.reviewed_at IS NULL AND (
+				corporate_actions.quantity_factor IS DISTINCT FROM EXCLUDED.quantity_factor OR
+				corporate_actions.amount_per_share IS DISTINCT FROM EXCLUDED.amount_per_share OR
+				corporate_actions.confidence IS DISTINCT FROM EXCLUDED.confidence OR
+				corporate_actions.amount_parts::text IS DISTINCT FROM EXCLUDED.amount_parts::text)`;
 		stored += result.rowCount ?? 0;
 	}
+	await forgetUnread(rows);
 	readFor = key;
 	return stored;
+}
+
+/**
+ * A row the reader no longer makes — read now as another kind (a bonus in
+ * preference shares is not a bonus in shares), or gone from NSE's file — is
+ * removed while nobody has decided it, nothing applies from it and no
+ * dividend rests on it. It was only ever a reading of the stored file.
+ */
+async function forgetUnread(
+	rows: {
+		instrumentId: string;
+		exDate: string;
+		actionType: string;
+		rawText: string;
+	}[],
+): Promise<void> {
+	const instrumentIds = [...new Set(rows.map((r) => r.instrumentId))];
+	if (instrumentIds.length === 0) return;
+	const keyOf = (r: {
+		instrumentId: string;
+		exDate: string;
+		actionType: string;
+		rawText: string;
+	}) => `${r.instrumentId}|${r.exDate}|${r.actionType}|${r.rawText}`;
+	const read = new Set(rows.map(keyOf));
+	const standing = await db.corporateActions.where({
+		source: "nse",
+		reviewedAt: null,
+		state: { not: "applies" },
+		instrumentId: { in: instrumentIds },
+	})
+		.whereSql`NOT EXISTS (SELECT 1 FROM dividends d WHERE d.corporate_action_id = "corporate_actions"."id")`.select(
+		"id",
+		"instrumentId",
+		"exDate",
+		"actionType",
+		"rawText",
+	);
+	const unread = standing.filter((r) => !read.has(keyOf(r))).map((r) => r.id);
+	if (unread.length > 0)
+		await db.corporateActions.where({ id: { in: unread } }).delete();
 }
 
 /** Tests only: read the files again on the next run. */

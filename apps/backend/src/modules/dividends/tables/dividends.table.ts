@@ -11,6 +11,9 @@ import { getRequestContext } from "@backend/lib/request-context";
  * person's own record, kept beside it so a difference can be followed up.
  * `state`: `open` (nothing recorded), `received`, `missing` (not come yet).
  * Rows a person entered (`source: user`) are records only, never counted.
+ * `capitalAmount` is the part of a trust's distribution that returns the
+ * unitholder's capital: paid out like the rest, but it lowers what the units
+ * cost rather than counting as income.
  * Nothing is deleted: a row that stops applying is marked not live, and
  * comes back with its record if it applies again.
  */
@@ -38,8 +41,10 @@ export class DividendTable extends BaseTable {
 			exDate: t.date(),
 			receivedOn: t.date().nullable(),
 			quantity: t.quantity8(),
-			amountPerShare: t.decimal(20, 4),
+			amountPerShare: t.decimal(20, 6),
 			amount: t.decimal(20, 2),
+			/** The part of `amount` that is capital coming back (a REIT's or InvIT's repayment): not income. */
+			capitalAmount: t.decimal(20, 2).default(t.sql`0`),
 			receivedAmount: t.decimal(20, 2).nullable(),
 			bankReference: t.text().nullable(),
 			state: t.string(14),

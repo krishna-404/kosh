@@ -48,13 +48,61 @@ describe("reading NSE's feed", () => {
 		]);
 	});
 
-	it("takes a REIT's or InvIT's whole distribution per unit", () => {
+	it("takes a REIT's or InvIT's whole distribution per unit, with what it is made of", () => {
 		const [d] = readAnnouncement(
 			row(
-				"Distribution - Rs 3.55 Per Unit Consisting Interest - Rs 2.9510 Per Unit/ Capital Repayment - Re 0.5621 Per Unit",
+				"Distribution - Rs 3.55 Per Unit Consisting Interest - Rs 2.9510 Per Unit/ Capital Repayment - Re 0.5621 Per Unit/ Other Income - Re 0.0369 Per Unit",
 			),
 		);
 		expect(d).toMatchObject({ actionType: "dividend", amountPerShare: "3.55", confidence: "high" });
+		expect(d?.parts).toEqual([
+			{ kind: "interest", amountPerUnit: "2.9510" },
+			{ kind: "capital", amountPerUnit: "0.5621" },
+			{ kind: "other", amountPerUnit: "0.0369" },
+		]);
+	});
+
+	it("reads a dividend whose words NSE ran together", () => {
+		expect(
+			readAnnouncement(row("Annual General Meetingdividend - Rs 2.5 Per Share")).map((a) => [
+				a.actionType,
+				a.amountPerShare,
+				a.confidence,
+			]),
+		).toEqual([["dividend", "2.5", "high"]]);
+		expect(readAnnouncement(row("Interimdividend - Re 0.50 Per Share"))[0]).toMatchObject({
+			amountPerShare: "0.50",
+			confidence: "high",
+		});
+		expect(readAnnouncement(row("Intdividend - Rs 160 Per Share"))[0]).toMatchObject({
+			amountPerShare: "160",
+		});
+		expect(
+			readAnnouncement(row("Annual General Meeting/Dividend - Rs 7 Per Sh/"))[0],
+		).toMatchObject({ amountPerShare: "7", confidence: "high" });
+	});
+
+	it("reads a consolidation's face values as fewer shares", () => {
+		const [c] = readAnnouncement(
+			row("Consolidation Of Equity Shares From Re 1 Per Share To Rs 10 Per Share"),
+		);
+		expect(c).toMatchObject({
+			actionType: "consolidation",
+			quantityFactor: 0.1,
+			confidence: "high",
+		});
+	});
+
+	it("keeps a bonus paid in preference shares or debentures apart from the equity", () => {
+		for (const subject of [
+			"Scheme Of Arrangement - Bonus Ncrps 4:1",
+			"Bonus Debentures 1:1",
+			"Bonus Preference Shares 1:5",
+		]) {
+			const [b] = readAnnouncement(row(subject));
+			expect(b).toMatchObject({ actionType: "bonus_other", quantityFactor: null });
+		}
+		expect(readAnnouncement(row("Bonus 1:1"))[0]?.actionType).toBe("bonus");
 	});
 
 	it("names what needs a reviewer, and leaves out meetings", () => {

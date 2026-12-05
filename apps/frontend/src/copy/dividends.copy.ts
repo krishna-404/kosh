@@ -75,6 +75,8 @@ export const DIVIDENDS = {
 	exDate: (date: string): string => `Ex-date ${date}`,
 	shares: (quantity: string, perShare: string, one: boolean): string =>
 		`${quantity} ${one ? "share" : "shares"} × ${perShare}`,
+	/** A REIT's or InvIT's payment that is partly the unitholder's own capital coming back. */
+	capitalBack: (amount: string): string => `${amount} of it is capital paid back, not income`,
 	byHand: "Added by hand",
 	notCounted: "Not counted in returns",
 	announcement: (words: string): string => `The exchange’s words: “${words}”`,

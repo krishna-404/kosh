@@ -1,4 +1,5 @@
 import { BaseTable } from "@backend/db/base_table";
+import type { DistributionPart } from "@connected-repo/corporate-actions/distribution";
 import type { Confirmation } from "@connected-repo/zod-schemas/kosh/corporate_actions.zod";
 
 /**
@@ -35,7 +36,9 @@ export class CorporateActionTable extends BaseTable {
 			exDate: t.date(),
 			recordDate: t.date().nullable(),
 			quantityFactor: t.decimal(24, 12).nullable(),
-			amountPerShare: t.decimal(20, 4).nullable(),
+			amountPerShare: t.decimal(20, 6).nullable(),
+			/** A REIT's or InvIT's distribution: what each unit's payment is made of, when announced and adding up. */
+			amountParts: t.json<DistributionPart[]>().nullable(),
 			/** The exchange's own words. */
 			rawText: t.text(),
 			confidence: t.string(8),

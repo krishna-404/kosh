@@ -1,6 +1,6 @@
 # corporate-actions
 
-What a split, bonus, consolidation, merger or demerger did to a share, decided **once, centrally**,
+What a split, bonus, consolidation, merger, demerger or extinguishment did to a share, decided **once, centrally**,
 for every account that held it (ADR-025). Nobody holding the share applies, declines or undoes
 anything; only a superadmin (`SUPER_ADMIN_EMAILS`) decides, at `/superadmin/actions`.
 
@@ -16,6 +16,18 @@ own books: together they are still one voice. A row with `reviewedAt` set is nev
 `feed` (NSE's monthly file, stored verbatim) → `verify` (prices, ISIN changes, credits, holdings
 statements) → `credits` (a broker's share credit no announcement explains becomes a
 `share_credit` row with `source: evidence`, for review) → dividends settle.
+
+**Reading again.** `feed` rows are a reading of the stored files. After a reader change the next
+run updates every row no reviewer decided (amount, factor, confidence, `amountParts`) and deletes
+the ones it no longer makes (a kind read differently), unless one applies or a dividend rests on
+it. A reviewed row is never touched.
+
+**Kinds.** `rights`, `buyback` and `bonus_other` (a bonus paid in preference shares or
+debentures) are `info`: they change nothing everyone holds. `extinguishment` (shares cancelled
+for nothing under an insolvency plan) is entered only by a reviewer, with factor 0. A credit into
+an account that held none of the share, with no merger or demerger on anything it held, or one
+after a rights issue, is the holder's own (an IPO, a gift, rights shares): it is not sent for
+review. The holder sees it against their holdings statement.
 
 **Holdings** are derived, never stored: `holdings.corporate_actions.service.ts` turns `applies`
 rows into `HoldingEvent`s (`packages/corporate-actions/holdings.ts`) and registers them with the

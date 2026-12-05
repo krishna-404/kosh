@@ -8,12 +8,31 @@ describe("dividend purpose strings", () => {
 		["Final Dividend - Re 0.50 Per Share", "0.50"],
 		["Special Dividend - Rs 2 Per Share", "2"],
 		["Dividend - Rs.3/- Per Share", "3"],
+		// Wording NSE used between 2023 and 2026.
+		["Dividend - Rs 7 Per Sh", "7"],
+		["Interim Dividend - Re 1 Per Sh", "1"],
+		["Interim Dividend - Rs. 0.01 Per Sh", "0.01"],
+		["Dividend - Rs10 Per Sh", "10"],
+		["Special Dividend Rs -10 Per Share", "10"],
+		["Interim Dividend Rs - 26 Per Share", "26"],
+		["Dividend - 1 Rs Per Share", "1"],
+		["Special Dividend - 1.25 Per Share", "1.25"],
 	])("parses %j", (rawText, amount) => {
 		const result = parsePurpose(rawText);
 		expect(result.confidence).toBe("high");
 		expect(result.parsed?.type).toBe("dividend");
 		expect(result.parsed?.amountPerShare).toBe(amount);
 		expect(result.rawText).toBe(rawText);
+	});
+
+	it.each([
+		"Dividend - Rs Per Sh",
+		"Interim Dividend - Rs Per 0.50 Share",
+		"Dividend 2024-25",
+	])("leaves %j without an amount rather than guess", (rawText) => {
+		const result = parsePurpose(rawText);
+		expect(result.confidence).toBe("low");
+		expect(result.parsed?.amountPerShare).toBeUndefined();
 	});
 
 	it("dividend without a parseable amount is low confidence with null amount", () => {

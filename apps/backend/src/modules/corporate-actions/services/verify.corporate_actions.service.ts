@@ -43,10 +43,16 @@ const shown = (n: number): string => String(Math.round(n * 10_000) / 10_000);
 const rupees = (n: number): string =>
 	`₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 
-/** Kinds that change nothing anyone holds: kept for the record. */
+/**
+ * Kinds that change nothing everyone holds: kept for the record. A rights
+ * issue or a buyback tender touches only those who took part (their own
+ * subscription or sale); a bonus in preference shares or debentures leaves
+ * the equity as it was.
+ */
 const RECORD_ONLY = new Set([
 	"rights",
 	"buyback",
+	"bonus_other",
 	"interest",
 	"delisting",
 	"agm",

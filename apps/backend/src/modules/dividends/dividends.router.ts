@@ -1,10 +1,10 @@
+import { listDividends } from "@backend/modules/dividends/services/dividends.service";
 import {
-	listDividends,
 	markMissing,
 	markReceived,
 	recordReceipt,
 	reopenDividend,
-} from "@backend/modules/dividends/services/dividends.service";
+} from "@backend/modules/dividends/services/receipts.dividends.service";
 import { rpcPortfolioProcedure } from "@backend/procedures/protected.procedure";
 import {
 	dividendListZod,

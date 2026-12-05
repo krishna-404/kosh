@@ -32,7 +32,8 @@ async function loadHoldingEvents(
 			actionType: { in: [...HOLDING_ACTIONS] },
 			instrumentId: { in: frontier },
 			...(options.except ? { id: { not: options.except } } : {}),
-		}).whereSql`"quantity_factor" IS NOT NULL AND "quantity_factor" > 0`.select(
+		})
+			.whereSql`"quantity_factor" IS NOT NULL AND ("quantity_factor" > 0 OR "action_type" = 'extinguishment')`.select(
 			"id",
 			"instrumentId",
 			"actionType",

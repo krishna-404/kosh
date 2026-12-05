@@ -37,6 +37,7 @@ const dividend = (over: Partial<Dividend> = {}): Dividend => ({
 	quantity: "1284",
 	amountPerShare: "5",
 	amount: "6420.00",
+	capitalAmount: "0.00",
 	counted: true,
 	state: "open",
 	receivedOn: null,
@@ -285,6 +286,18 @@ describe("how a dividend reads", () => {
 
 	it("gives the ex-date and the working under a script's name", () => {
 		expect(dividendFacts(dividend())).toEqual(["Ex-date 4 Nov 2026", "1,284 shares × ₹5.00"]);
+	});
+
+	it("says how much of a trust's payment is capital paid back", () => {
+		expect(
+			dividendFacts(
+				dividend({ quantity: "200", amountPerShare: "3.55", amount: "710.00", capitalAmount: "112.42" }),
+			),
+		).toEqual([
+			"Ex-date 4 Nov 2026",
+			"200 shares × ₹3.55",
+			"₹112.42 of it is capital paid back, not income",
+		]);
 	});
 
 	it("keeps the same line whatever was recorded: returns count the announcement", () => {

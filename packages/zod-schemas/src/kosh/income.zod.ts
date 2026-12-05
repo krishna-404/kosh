@@ -35,6 +35,12 @@ export const dividendZod = z.object({
 	amountPerShare: z.string(),
 	/** What returns count: announcement × shares, before any tax deducted at source. */
 	amount: z.string(),
+	/**
+	 * The part of `amount` that is capital coming back — a REIT's or InvIT's
+	 * repayment of capital or of its loans. Paid out like the rest, but it
+	 * lowers what the units cost and is not income. "0.00" for a company's dividend.
+	 */
+	capitalAmount: z.string(),
 	/** False only for one a person entered that no announcement carries: a record, not counted. */
 	counted: z.boolean(),
 	state: dividendStateZod,

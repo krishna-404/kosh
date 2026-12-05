@@ -37,6 +37,8 @@ export interface DividendPoint {
 	instrumentId: string;
 	date: string;
 	amount: number;
+	/** The part of `amount` that is a REIT's or InvIT's capital coming back: not income. */
+	capital: number;
 	confirmed: boolean;
 }
 

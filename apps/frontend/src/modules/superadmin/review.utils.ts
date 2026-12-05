@@ -38,6 +38,9 @@ export const holdingKindOf = (actionType: string): HoldingAction | "" =>
 /** A merger or demerger names the other company. */
 export const needsCounterpart = (kind: string): boolean => kind === "merger" || kind === "demerger";
 
+/** Shares cancelled for nothing: no ratio to type, every share becomes none. */
+export const cancelsShares = (kind: string): boolean => kind === "extinguishment";
+
 /** The most shares one share can become that the server takes. */
 const MAX_FACTOR = 100_000;
 
@@ -71,6 +74,7 @@ export const factorWords = (
 	actionType: string,
 	counterpart: string | null = null,
 ): string => {
+	if (actionType === "extinguishment") return REVIEW.cancelled;
 	if (factor === null || !(factor > 0)) return REVIEW.ratioUnknown;
 	const after = formatQuantity(factor);
 	if (actionType === "merger")
@@ -165,7 +169,7 @@ export const termsFrom = (
 ): { ok: true; share: ShareRef; terms: Terms } | { ok: false; problems: TermsProblems } => {
 	const words = REVIEW.terms.problems;
 	const problems: TermsProblems = {};
-	const factor = parseFactor(form.factor);
+	const factor = cancelsShares(form.actionType) ? 0 : parseFactor(form.factor);
 	const withCounterpart = needsCounterpart(form.actionType);
 	const cost = form.actionType === "demerger" ? parseCostPercent(form.costPercent) : null;
 	const note = noteProblem(form.note);

@@ -487,10 +487,22 @@ export async function getReturns(
 		0,
 	);
 	// Dividends go straight to the holder's bank: earned by the account, and gone from it the same day.
-	const dividends = gross.flows.reduce(
+	const dividendsToBank = gross.flows.reduce(
 		(sum, f) => (f.what === "dividend" ? sum - f.amount : sum),
 		0,
 	);
+	// A REIT's or InvIT's capital paid back goes to the bank with them, but it
+	// is the holder's own money returning — part of what the price did, not income.
+	const capitalBack = selection.series.reduce(
+		(sum, s) =>
+			sum +
+			sumIn(
+				s.dividends.map((d) => ({ date: d.date, amount: d.capital })),
+				w,
+			),
+		0,
+	);
+	const dividends = dividendsToBank - capitalBack;
 	const putIn = gross.flows.reduce(
 		(sum, f) => (f.amount > 0 ? sum + f.amount : sum),
 		0,
@@ -566,7 +578,7 @@ export async function getReturns(
 			takenOut: money(takenOut),
 			priceGains: money(gains + fees - interest - dividends),
 			dividends: money(dividends),
-			dividendsToBank: money(dividends),
+			dividendsToBank: money(dividendsToBank),
 			deposits: gross.flows.filter(
 				(f) => f.amount > 0 && f.what !== "manager_fee",
 			).length,

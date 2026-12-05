@@ -5,6 +5,7 @@
 // so actions are matched to shares by ISIN, never by a symbol that can change.
 
 import { qtyRatio } from "./apply.js";
+import { type DistributionPart, isDistribution, readDistribution } from "./distribution.js";
 import { parsePurpose } from "./purpose-parser.js";
 
 export interface FeedRow {
@@ -26,6 +27,8 @@ export interface ReadAction {
 	/** Shares one share becomes (splits, bonuses); null when no ratio could be read. */
 	quantityFactor: number | null;
 	amountPerShare: string | null;
+	/** A REIT's or InvIT's distribution: what each unit's amount is made of, when announced. */
+	parts: DistributionPart[] | null;
 	rawText: string;
 	confidence: "high" | "low";
 }
@@ -54,6 +57,22 @@ export function feedDate(text: string | undefined): string | null {
 
 const QUANTITY_ACTIONS = new Set(["bonus", "split"]);
 
+/**
+ * A bonus paid in another security — preference shares, debentures ("Scheme Of
+ * Arrangement - Bonus Ncrps 4:1"). The equity held does not change.
+ */
+const BONUS_OTHER_RE =
+	/\bbonus\b.*?\b(?:ncrps?|ocrps?|preference|pref\.?|debentures?|ncds?|bonds?)\b/i;
+
+/**
+ * NSE sometimes runs words together: "Annual General Meetingdividend - Rs 2.5 Per
+ * Share", "Interimdividend", "Intdividend". Put the space (or the break) back.
+ */
+const unglue = (text: string): string =>
+	text.replace(/\b(\w+?)(dividend)\b/gi, (_, before: string, word: string) =>
+		/^(?:interim|int|final|special|spl)$/i.test(before) ? `${before} ${word}` : `${before}/${word}`,
+	);
+
 /** Kinds the purpose parser has no rule for but a reviewer must see. */
 const OTHER_KINDS: [RegExp, string][] = [
 	[/\bcapital\s+reduction\b/i, "capital_reduction"],
@@ -69,18 +88,17 @@ const OTHER_KINDS: [RegExp, string][] = [
  * dropped. Parts Kosh has no use for (an AGM, interest on a bond) are left out.
  */
 export function readAnnouncement(row: FeedRow): ReadAction[] {
-	const whole = (row.subject ?? "").replace(/\s+/g, " ").trim();
+	const whole = unglue((row.subject ?? "").replace(/\s+/g, " ").trim());
 	const exDate = feedDate(row.exDate);
 	if (!whole || !exDate) return [];
 	const isin = (row.isin ?? "").trim().toUpperCase() || null;
 	const symbol = (row.symbol ?? "").trim() || null;
 	const recordDate = feedDate(row.recDate);
 
-	// A REIT's or InvIT's distribution: one payment per unit, whatever it is
-	// made of ("Rs 3.55 Per Unit Consisting Interest - Rs 2.95 …/ Capital
-	// Repayment - Re 0.56 …"). The first amount is the whole of it.
-	if (/^distribution\b/i.test(whole)) {
-		const amount = /r[se]\.?\s*(\d+(?:\.\d+)?)\s*(?:\/\s*-)?\s*per\s+unit/i.exec(whole)?.[1];
+	// A REIT's or InvIT's distribution: one payment per unit, and what it is
+	// made of (interest, dividend, capital coming back) when it is announced.
+	if (isDistribution(whole)) {
+		const { amountPerUnit, parts } = readDistribution(whole);
 		return [
 			{
 				isin,
@@ -89,30 +107,41 @@ export function readAnnouncement(row: FeedRow): ReadAction[] {
 				exDate,
 				recordDate,
 				quantityFactor: null,
-				amountPerShare: amount ?? null,
+				amountPerShare: amountPerUnit,
+				parts,
 				rawText: whole,
-				confidence: amount ? "high" : "low",
+				confidence: amountPerUnit ? "high" : "low",
 			},
 		];
 	}
 
 	// " And " joins actions; so does "/", except in "Rs 10/-".
-	const parts = whole
+	const pieces = whole
 		.split(/\s+and\s+|\/(?!\s*-)/i)
-		.map((part) => part.trim())
+		.map((piece) => piece.trim())
 		.filter(Boolean);
 
 	const actions: ReadAction[] = [];
-	const perShare = /per\s+share/i.test(whole);
-	for (const rawText of parts) {
+	const perShare = /per\s+sh(?:are)?\b/i.test(whole);
+	for (const rawText of pieces) {
+		const base = { isin, symbol, exDate, recordDate, rawText, parts: null };
+		if (BONUS_OTHER_RE.test(rawText)) {
+			actions.push({
+				...base,
+				actionType: "bonus_other",
+				quantityFactor: null,
+				amountPerShare: null,
+				confidence: "high",
+			});
+			continue;
+		}
 		// "Dividend - Rs 19/ Special Dividend - Rs 3 Per Share": the first part
 		// lost its "Per Share" to the split, not its meaning.
 		const read =
-			perShare && /dividend/i.test(rawText) && !/per\s+(share|unit)/i.test(rawText)
+			perShare && /dividend/i.test(rawText) && !/per\s+(?:sh(?:are)?|unit)\b/i.test(rawText)
 				? `${rawText} Per Share`
 				: rawText;
 		const { parsed, confidence } = parsePurpose(read);
-		const base = { isin, symbol, exDate, recordDate, rawText };
 		if (!parsed) {
 			const other = OTHER_KINDS.find(([re]) => re.test(rawText));
 			if (other)

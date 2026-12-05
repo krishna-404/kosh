@@ -125,6 +125,8 @@ describe("normaliseDhanTrades on Dhan's real layout", () => {
 			fill({ exchangeTradeId: "0", orderId: "211261013325109", exchangeSegment: "BSE_EQ" }),
 			// A bonus/split/allotment: no order, price 0, midnight.
 			fill({ exchangeTradeId: "0", orderId: "0", exchangeOrderId: "0", tradedPrice: 0, tradedQuantity: 1248, exchangeTime: "2025-10-10T00:00:00" }),
+			// Shares that left without a trade (a merger's old shares): not a credit.
+			fill({ exchangeTradeId: "0", orderId: "0", exchangeOrderId: "0", transactionType: "SELL", tradedPrice: 0, tradedQuantity: 40, exchangeTime: "2025-10-10T00:00:00" }),
 		]);
 		expect(res.errors).toEqual([]);
 		expect(res.rows.map((r) => r.brokerTradeId)).toEqual([
@@ -132,7 +134,7 @@ describe("normaliseDhanTrades on Dhan's real layout", () => {
 			"BSE_EQ:order:211261013325109",
 		]);
 		expect(res.rows[0]).toMatchObject({ price: "152.3468", tradeDate: "2026-10-13", executedAt: "2026-10-13T12:37:39" });
-		expect(res.meta.skipped).toEqual({ SHARE_CREDIT: 1 });
+		expect(res.meta.skipped).toEqual({ SHARE_CREDIT: 1, SHARE_DEBIT: 1 });
 		// Kept as evidence of the action, never as a purchase.
 		expect(res.meta.credits).toEqual([
 			expect.objectContaining({ date: "2025-10-10", quantity: "1248", exchange: "NSE" }),

@@ -205,6 +205,12 @@ export function normaliseDhanTrades(
 		const orderId = text(t.orderId).replace(/^0+$/, "");
 		const price0 = dhanNumber(t.tradedPrice);
 		if (price0 !== null && dec6(price0) === 0n) {
+			// Shares that LEFT without a trade (a merger's old shares, shares cancelled) are
+			// not a credit: read as one, they would look like a bonus on the share.
+			if (text(t.transactionType).toUpperCase() === "SELL") {
+				skipped.SHARE_DEBIT = (skipped.SHARE_DEBIT ?? 0) + 1;
+				continue;
+			}
 			skipped.SHARE_CREDIT = (skipped.SHARE_CREDIT ?? 0) + 1;
 			const date = dhanDate(text(t.exchangeTime) || text(t.updateTime) || text(t.createTime));
 			const quantity = dhanNumber(t.tradedQuantity);

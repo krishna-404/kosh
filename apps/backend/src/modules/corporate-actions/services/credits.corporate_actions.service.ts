@@ -4,12 +4,22 @@ import {
 	creditConfirms,
 	creditFactor,
 } from "@connected-repo/corporate-actions/verify";
-import { heldGoingInto, loadBooks } from "./holdings.corporate_actions.service";
+import {
+	type Book,
+	heldGoingInto,
+	loadBooks,
+} from "./holdings.corporate_actions.service";
 
 // Shares a broker credited that no known action explains. Each becomes a
 // row for a superadmin — the only way to learn of a bonus on a share NSE's
 // feed does not carry (one listed only on BSE), or of a demerger's new
 // company. Never applied by itself: it is one broker's books.
+//
+// Not every credit is the company's doing. Shares arriving where none were
+// held — an IPO allotment, a gift, a transfer in, an ESOP — and shares
+// allotted after a rights issue are the holder's own: they are not sent to a
+// reviewer (who could not know their cost). The holder sees the difference
+// against their holdings statement as a question on the account.
 
 const DAY_MS = 86_400_000;
 const addDays = (date: string, days: number): string =>
@@ -17,6 +27,45 @@ const addDays = (date: string, days: number): string =>
 		.toISOString()
 		.slice(0, 10);
 const shown = (n: number): string => String(Math.round(n * 10_000) / 10_000);
+
+/** Company events after which an account can hold shares of a company it never held. */
+const RESTRUCTURINGS = [
+	"merger",
+	"demerger",
+	"arrangement",
+	"capital_reduction",
+];
+/** How long after a rights issue's record date its shares are allotted, at most. */
+const RIGHTS_ALLOTTED_WITHIN_DAYS = 120;
+
+/**
+ * A credit the holder made happen, not the company: shares where none were
+ * held and no merger or demerger on anything held explains them (an IPO, a
+ * gift, a transfer in), or shares allotted after a rights issue on that share.
+ */
+function isPersonal(
+	credit: { creditDate: string; instrumentId: string },
+	heldBefore: number,
+	book: Book | undefined,
+	restructurings: { instrumentId: string; exDate: string }[],
+	rights: { instrumentId: string; exDate: string }[],
+): boolean {
+	const afterRights = rights.some(
+		(r) =>
+			r.instrumentId === credit.instrumentId &&
+			r.exDate <= credit.creditDate &&
+			r.exDate >= addDays(credit.creditDate, -RIGHTS_ALLOTTED_WITHIN_DAYS),
+	);
+	if (afterRights) return true;
+	if (heldBefore > 1e-9) return false;
+	const restructured = restructurings.some(
+		(r) =>
+			r.exDate >= addDays(credit.creditDate, -45) &&
+			r.exDate <= addDays(credit.creditDate, 3) &&
+			(heldGoingInto(book, r.exDate).get(r.instrumentId) ?? 0) > 1e-9,
+	);
+	return !restructured;
+}
 
 /** Returns how many new rows were made for review. A system job, idempotent. */
 export async function explainCredits(): Promise<number> {
@@ -68,6 +117,19 @@ export async function explainCredits(): Promise<number> {
 		"counterpartInstrumentId",
 	);
 	const books = await loadBooks([...new Set(located.map((c) => c.accountId))]);
+	// Company events that can land shares of another company in an account, and rights issues.
+	const restructurings = await db.corporateActions
+		.where({
+			actionType: { in: RESTRUCTURINGS },
+			state: { not: "rejected" },
+		})
+		.select("instrumentId", "exDate");
+	const rights = await db.corporateActions
+		.where({
+			actionType: "rights",
+			instrumentId: { in: instrumentIds },
+		})
+		.select("instrumentId", "exDate");
 
 	let made = 0;
 	for (const c of located) {
@@ -75,6 +137,7 @@ export async function explainCredits(): Promise<number> {
 		const book = books.get(c.accountId);
 		const heldBefore =
 			heldGoingInto(book, c.creditDate).get(c.instrumentId) ?? 0;
+		if (isPersonal(c, heldBefore, book, restructurings, rights)) continue;
 		const explained = actions.some((a) => {
 			if (
 				a.instrumentId !== c.instrumentId ||

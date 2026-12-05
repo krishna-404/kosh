@@ -184,11 +184,13 @@ export const scriptName = (script: { name: string; symbol: string }): string =>
  * working and is not counted, and says so.
  */
 export const dividendFacts = (
-	dividend: Working & Pick<Dividend, "exDate" | "counted">,
+	dividend: Working & Pick<Dividend, "exDate" | "counted" | "capitalAmount">,
 ): string[] => {
 	if (!dividend.counted) return [D.notCounted];
 	const working = sharesTimesPrice(dividend);
-	return [D.exDate(formatDate(dividend.exDate)), ...(working ? [working] : [])];
+	// A trust's repayment of capital is paid out with the rest, but it is not income.
+	const capital = toPaise(dividend.capitalAmount) > 0 ? [D.capitalBack(rupees(dividend.capitalAmount))] : [];
+	return [D.exDate(formatDate(dividend.exDate)), ...(working ? [working] : []), ...capital];
 };
 
 // ─── What a person types ────────────────────────────────────────────────

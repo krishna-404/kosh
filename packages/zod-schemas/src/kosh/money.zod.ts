@@ -53,15 +53,17 @@ export const movedZod = z.object({
 	opening: z.string(),
 	putIn: z.string(),
 	takenOut: z.string(),
-	/** What prices did, before fees. */
+	/** What prices did, before fees. Includes a REIT's or InvIT's capital paid back. */
 	priceGains: z.string(),
+	/** Income paid out: dividends, and a trust's interest and other income — not its capital paid back. */
 	dividends: z.string(),
 	interest: z.string(),
 	/** Brokerage, taxes and charges, as a positive amount. */
 	fees: z.string(),
 	/**
 	 * Of `takenOut`: dividends, which are paid straight to the holder's bank —
-	 * money the account earned (`dividends`) and that left it the same day.
+	 * money the account earned (`dividends`, and any trust's capital paid back)
+	 * and that left it the same day.
 	 */
 	dividendsToBank: z.string().optional(),
 	/** How many separate times money was put in, and taken out (dividends not counted). */
@@ -163,8 +165,9 @@ export const holdingZod = z.object({
 	value: z.string(),
 	/** Share of the selection's holdings. */
 	weight: z.number(),
+	/** What was bought, less any capital a REIT or InvIT paid back. */
 	invested: z.string(),
-	/** Value now, plus what was sold, minus what was bought. */
+	/** Value now, plus what was sold and the income it paid, minus what was invested. */
 	gain: z.string(),
 	xirr: z.number().nullable(),
 	/** NIFTY on the same buys and sells. */

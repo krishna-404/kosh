@@ -12,15 +12,14 @@ import {
 } from "@backend/modules/metrics/services/series.metrics.service";
 import {
 	atLeast,
-	inList,
 	requireAccess,
 	requireAccountLevel,
 } from "@backend/modules/portfolio/services/access.portfolio.service";
+import { capitalPerUnit } from "@connected-repo/corporate-actions/distribution";
 import type {
 	Dividend,
 	DividendList,
 } from "@connected-repo/zod-schemas/kosh/income.zod";
-import { ORPCError } from "@orpc/server";
 
 // Dividends.
 //
@@ -32,10 +31,10 @@ import { ORPCError } from "@orpc/server";
 // earned and paid out. That figure is final for returns. What reached the
 // bank — when, how much, the bank's reference — is the person's own record,
 // kept beside it so a difference (tax deducted, a payment that never came)
-// can be followed up.
+// can be followed up. A REIT's or InvIT's distribution is counted the same
+// way; the part of it that returns capital (`capitalAmount`) is paid out like
+// the rest but lowers what the units cost instead of counting as income.
 
-const bad = (message: string) =>
-	new ORPCError("BAD_REQUEST", { status: 400, message });
 const money2 = (n: number): string => (Math.round(n * 100) / 100).toFixed(2);
 const trim = (n: number): string => String(Math.round(n * 1e6) / 1e6);
 
@@ -69,6 +68,7 @@ export async function settleDividends(accountId?: string): Promise<number> {
 			"corporateActionId",
 			"quantity",
 			"amount",
+			"capitalAmount",
 			"isLive",
 		);
 	// One row per action and account; a live one wins over a retired one.
@@ -94,7 +94,13 @@ export async function settleDividends(accountId?: string): Promise<number> {
 					exDate: { lte: today },
 				}).whereSql`"amount_per_share" IS NOT NULL AND "amount_per_share" > 0`
 					.order({ exDate: "ASC" })
-					.select("id", "instrumentId", "exDate", "amountPerShare");
+					.select(
+						"id",
+						"instrumentId",
+						"exDate",
+						"amountPerShare",
+						"amountParts",
+					);
 
 	for (const [account, book] of books) {
 		const shares = sharesOf(book);
@@ -106,6 +112,9 @@ export async function settleDividends(accountId?: string): Promise<number> {
 			const key = `${action.id}:${account}`;
 			seen.add(key);
 			const amount = money2(quantity * Number(action.amountPerShare));
+			const capitalAmount = money2(
+				quantity * capitalPerUnit(action.amountParts),
+			);
 			const have = byKey.get(key);
 			if (!have) {
 				await db.dividends.create({
@@ -117,18 +126,26 @@ export async function settleDividends(accountId?: string): Promise<number> {
 					quantity: trim(quantity),
 					amountPerShare: action.amountPerShare as string,
 					amount,
+					capitalAmount,
 					state: "open",
 					source: "feed",
 				});
 			} else if (
 				!have.isLive ||
 				Number(have.amount) !== Number(amount) ||
+				Number(have.capitalAmount) !== Number(capitalAmount) ||
 				Number(have.quantity) !== quantity
 			) {
 				await db.dividends
 					.unscope("default")
 					.where({ id: have.id })
-					.update({ quantity: trim(quantity), amount, isLive: true });
+					.update({
+						quantity: trim(quantity),
+						amountPerShare: action.amountPerShare as string,
+						amount,
+						capitalAmount,
+						isLive: true,
+					});
 			} else continue;
 			touched.add(account);
 			changes++;
@@ -160,12 +177,20 @@ setDividendSource(async (accountId) =>
 		await db.dividends
 			.where({ accountId, isLive: true, source: "feed" })
 			.order({ exDate: "ASC" })
-			.select("id", "instrumentId", "exDate", "amount", "state")
+			.select(
+				"id",
+				"instrumentId",
+				"exDate",
+				"amount",
+				"capitalAmount",
+				"state",
+			)
 	).map((d) => ({
 		id: d.id,
 		instrumentId: d.instrumentId,
 		date: d.exDate,
 		amount: Number(d.amount),
+		capital: Number(d.capitalAmount),
 		confirmed: d.state === "received",
 	})),
 );
@@ -191,6 +216,7 @@ export async function listDividends(accountId: string): Promise<DividendList> {
 			"quantity",
 			"amountPerShare",
 			"amount",
+			"capitalAmount",
 			"state",
 			"source",
 		);
@@ -229,6 +255,7 @@ export async function listDividends(accountId: string): Promise<DividendList> {
 			quantity: trim(Number(r.quantity)),
 			amountPerShare: trim(Number(r.amountPerShare)),
 			amount: r.amount,
+			capitalAmount: counted ? r.capitalAmount : "0.00",
 			counted,
 			state: (["open", "received", "missing"].includes(r.state)
 				? r.state
@@ -270,126 +297,4 @@ export async function listDividends(accountId: string): Promise<DividendList> {
 		),
 		dividends,
 	};
-}
-
-/** Record that someone answered, for the activity feed. Nothing about the dividend itself lives here. */
-async function note(
-	accountId: string,
-	userId: string,
-	payload: Record<string, unknown>,
-): Promise<void> {
-	await db.events.create({
-		accountId,
-		kind: "dividend_receipt_confirmed",
-		payload: { question: "dividends", ...payload },
-		actor: "user",
-		userId,
-		occurredAt: Date.now(),
-	});
-}
-
-async function findDividend(dividendId: string) {
-	const dividend = await db.dividends
-		.where({ id: dividendId, isLive: true })
-		.select("id", "accountId", "exDate", "amount", "state", "source")
-		.takeOptional();
-	// One the caller cannot see reads the same as one that is not there.
-	if (!dividend)
-		throw new ORPCError("NOT_FOUND", {
-			status: 404,
-			message: "Dividend not found",
-		});
-	requireAccountLevel(dividend.accountId, "edit");
-	return dividend;
-}
-
-/** "Arrived as announced" — the ones named, or every open one. Records the counted amount; the date stays to be filled in. */
-export async function markReceived(input: {
-	accountId: string;
-	dividendIds?: string[];
-}): Promise<{ marked: number }> {
-	const { userId } = requireAccess();
-	requireAccountLevel(input.accountId, "edit");
-	const open = await db.dividends
-		.where({
-			accountId: input.accountId,
-			isLive: true,
-			state: "open",
-			source: "feed",
-			...(input.dividendIds ? { id: { in: inList(input.dividendIds) } } : {}),
-		})
-		.select("id", "amount");
-	await db.$transaction(async () => {
-		for (const d of open)
-			await db.dividends.where({ id: d.id }).update({
-				state: "received",
-				receivedAmount: d.amount,
-				decidedByUserId: userId,
-			});
-	});
-	const marked = open.length;
-	if (marked > 0)
-		await note(input.accountId, userId, { answer: "received", count: marked });
-	return { marked };
-}
-
-/** What reached the bank, when, and the bank's reference. A record only: returns count the announcement. */
-export async function recordReceipt(input: {
-	dividendId: string;
-	receivedAmount: string;
-	receivedOn: string;
-	bankReference?: string;
-}): Promise<void> {
-	const { userId } = requireAccess();
-	const dividend = await findDividend(input.dividendId);
-	if (input.receivedOn > todayInIndia())
-		throw bad("That date hasn’t come yet.");
-	if (input.receivedOn < dividend.exDate)
-		throw bad("A dividend can’t arrive before the share goes ex-dividend.");
-	await db.dividends.where({ id: dividend.id }).update({
-		state: "received",
-		receivedAmount: money2(Number(input.receivedAmount)),
-		receivedOn: input.receivedOn,
-		bankReference: input.bankReference?.trim() || null,
-		decidedByUserId: userId,
-	});
-	await note(dividend.accountId, userId, {
-		answer: "received",
-		dividendId: dividend.id,
-		amount: input.receivedAmount,
-	});
-}
-
-/** "It hasn't come": flagged to follow up. Still counted — the company owes it. */
-export async function markMissing(dividendId: string): Promise<void> {
-	const { userId } = requireAccess();
-	const dividend = await findDividend(dividendId);
-	await db.dividends.where({ id: dividend.id }).update({
-		state: "missing",
-		receivedAmount: null,
-		receivedOn: null,
-		bankReference: null,
-		decidedByUserId: userId,
-	});
-	await note(dividend.accountId, userId, {
-		answer: "missing",
-		dividendId: dividend.id,
-	});
-}
-
-/** Clear what was recorded. */
-export async function reopenDividend(dividendId: string): Promise<void> {
-	const { userId } = requireAccess();
-	const dividend = await findDividend(dividendId);
-	await db.dividends.where({ id: dividend.id }).update({
-		state: "open",
-		receivedAmount: null,
-		receivedOn: null,
-		bankReference: null,
-		decidedByUserId: null,
-	});
-	await note(dividend.accountId, userId, {
-		answer: "reopened",
-		dividendId: dividend.id,
-	});
 }
