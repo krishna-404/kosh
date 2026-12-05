@@ -7,6 +7,7 @@ import {
 } from "@backend/modules/corporate-actions/services/corporate_actions.service";
 import { settleDividends } from "@backend/modules/dividends/services/dividends.service";
 import { adoptIsin, shareLineOf } from "@backend/modules/instruments/services/isin.instruments.service";
+import { captureBackendException } from "@backend/utils/backend-error-tracking.utils";
 import { logger } from "@backend/utils/logger.utils";
 import { bhavcopyUrls, companyName, parseBhavcopy } from "../lib/bhavcopy.market";
 import { AMFI_NAV_ALL_URL, mfapiUrl, parseAmfiNavAll, parseMfapi } from "../lib/funds.market";
@@ -492,7 +493,11 @@ export function kickMarketSync(): void {
 			if (report.daysRemaining === 0) return;
 		}
 	})()
-		.catch((error) => logger.error({ error }, "Market data sync failed"))
+		.catch((error) => {
+			// Logged and sent to Sentry: a failing sync only logged went unseen.
+			logger.error({ error }, "Market data sync failed");
+			captureBackendException(error, { captureAll: true, tags: { handler: "market_sync" } });
+		})
 		.finally(() => {
 			background = null;
 		});

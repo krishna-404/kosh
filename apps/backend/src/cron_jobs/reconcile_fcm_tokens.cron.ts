@@ -1,6 +1,6 @@
+import { underLock } from "@backend/cron_jobs/under_lock.cron";
 import { db } from "@backend/db/db";
 import { reconcileUserFcmDevices } from "@backend/modules/devices/services/reconcile.devices.service";
-import { logger } from "@backend/utils/logger.utils";
 import cron, { type ScheduledTask } from "node-cron";
 
 // Different bigint than reminder-dispatch's lock so they don't collide.
@@ -20,39 +20,24 @@ let scheduledTask: ScheduledTask | null = null;
  * cadence means even N=10k users at 200ms each finishes in under an hour.
  */
 export async function reconcileFcmTokensTick(): Promise<void> {
-	try {
-		await db.$transaction(async () => {
-			const lockResult = await db.$query<{ acquired: boolean }>`
-				SELECT pg_try_advisory_xact_lock(${RECONCILE_LOCK_KEY}::bigint) AS acquired
-			`;
-			if (!lockResult.rows[0]?.acquired) return;
-
-			const usersResult = await db.$query<{ user_id: string }>`
-				SELECT DISTINCT user_id FROM devices
-				WHERE fcm_token IS NOT NULL AND push_off_at IS NULL
-			`;
-			const userIds = usersResult.rows.map((r) => r.user_id);
-			if (userIds.length === 0) return;
-
-			let totalPruned = 0;
-			let failures = 0;
-			for (const userId of userIds) {
-				try {
-					const { pruned } = await reconcileUserFcmDevices(userId);
-					totalPruned += pruned;
-				} catch {
-					failures += 1;
-				}
+	await underLock(RECONCILE_LOCK_KEY, "FCM token reconciliation tick", async () => {
+		const usersResult = await db.$query<{ user_id: string }>`
+			SELECT DISTINCT user_id FROM devices
+			WHERE fcm_token IS NOT NULL AND push_off_at IS NULL
+		`;
+		const userIds = usersResult.rows.map((r) => r.user_id);
+		let totalPruned = 0;
+		let failures = 0;
+		for (const userId of userIds) {
+			try {
+				const { pruned } = await reconcileUserFcmDevices(userId);
+				totalPruned += pruned;
+			} catch {
+				failures += 1;
 			}
-
-			logger.info(
-				{ users: userIds.length, totalPruned, failures },
-				"FCM token reconciliation tick",
-			);
-		});
-	} catch (error) {
-		logger.error({ err: error }, "FCM token reconciliation tick failed");
-	}
+		}
+		return { users: userIds.length, totalPruned, failures };
+	});
 }
 
 export function startReconcileFcmTokensCron(): void {

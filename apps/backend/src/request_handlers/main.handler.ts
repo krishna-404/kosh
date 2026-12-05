@@ -25,6 +25,9 @@ import { mobileAppHandler } from "./mobile_app.handler";
 /**
  * Main request dispatcher that orchestrates all handlers and pre-checks.
  */
+/** The largest body any handler reads (ported from MyPropInfo): above a 16 MB statement upload. */
+const MAX_REQUEST_BODY_BYTES = 24 * 1024 * 1024;
+
 export async function mainRequestDispatcher(
 	req: NodeHttpRequest,
 	res: NodeHttpResponse,
@@ -61,6 +64,19 @@ export async function mainRequestDispatcher(
 				timestamp: health.timestamp,
 			}),
 		);
+		decrementActiveRequests();
+		return;
+	}
+
+	// 2a. Body cap. Every handler buffers the body; the largest legitimate one
+	// is a statement upload (16 MB of base64 at most). nginx caps the same way
+	// in production; this holds when the process is reached without it.
+	const declaredLength = Number(req.headers["content-length"]);
+	if (Number.isFinite(declaredLength) && declaredLength > MAX_REQUEST_BODY_BYTES) {
+		res.statusCode = 413;
+		res.setHeader("Content-Type", "application/json");
+		res.setHeader("Connection", "close");
+		res.end(JSON.stringify({ error: "Payload Too Large" }));
 		decrementActiveRequests();
 		return;
 	}
