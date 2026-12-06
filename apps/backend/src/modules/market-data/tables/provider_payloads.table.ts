@@ -6,8 +6,9 @@ import { BaseTable } from "@backend/db/base_table";
  * new instrument is backfilled from the files already held) and a bad pull
  * can be thrown away without guessing what it changed.
  *
- * One row per (source, key). A day's bhavcopy (`nse_bhavcopy`, key = the
- * date) never changes once fetched. Feeds that return their full history on
+ * One row per (source, key). A day's price file (`nse_bhavcopy`,
+ * `bse_bhavcopy`, key = the date) never changes once fetched; a plain-text
+ * one (BSE's) is kept gzipped, which loses nothing. Feeds that return their full history on
  * every call (`mfapi`, key = the scheme code; `amfi_nav_all`, key = "latest")
  * keep only the newest pull — each one contains everything the last did.
  *

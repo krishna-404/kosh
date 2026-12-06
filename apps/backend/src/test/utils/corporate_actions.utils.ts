@@ -5,6 +5,7 @@ import {
 	forgetFeedReads,
 	syncCorporateActionFeed,
 } from "@backend/modules/corporate-actions/services/feed.corporate_actions.service";
+import { fetchSwapFilings } from "@backend/modules/corporate-actions/services/filings.corporate_actions.service";
 import { proposeSwaps } from "@backend/modules/corporate-actions/services/swaps.corporate_actions.service";
 import { verifyActions } from "@backend/modules/corporate-actions/services/verify.corporate_actions.service";
 import { settleDividends } from "@backend/modules/dividends/services/dividends.service";
@@ -25,14 +26,35 @@ export interface Announcement {
 	recDate?: string;
 }
 
+/** One of a company's announcements to NSE, as its announcements API lists it. */
+export interface CompanyFiling {
+	an_dt: string;
+	desc: string;
+	attchmntText: string;
+	sm_isin: string;
+}
+
 /**
  * NSE's feed, made up: answers a month's request with the announcements
- * whose ex-date falls in that month — as the real feed does. Anything else
- * was "not published".
+ * whose ex-date falls in that month — as the real feed does — and a company's
+ * announcements with `filings()[symbol]`. Anything else was "not published".
  */
 export const fakeExchange =
-	(announcements: () => Announcement[]) =>
+	(
+		announcements: () => Announcement[],
+		filings: () => Record<string, CompanyFiling[]> = () => ({}),
+	) =>
 	async (url: string): Promise<FetchedFile> => {
+		const company = /corporate-announcements\?.*symbol=([^&]+)/.exec(url);
+		if (company)
+			return {
+				status: 200,
+				bytes: Buffer.from(
+					JSON.stringify(
+						filings()[decodeURIComponent(company[1] as string)] ?? [],
+					),
+				),
+			};
 		const asked =
 			/corporates-corporateActions.*from_date=\d{2}-(\d{2})-(\d{4})/.exec(url);
 		if (!asked) return { status: 404, bytes: Buffer.alloc(0) };
@@ -54,10 +76,13 @@ export async function syncCorporateActions(today = "2025-01-01") {
 	if (problems.length > 0) throw new Error(problems.join("; "));
 	const verified = await verifyActions();
 	await explainCredits();
-	await proposeSwaps();
+	const swaps = await proposeSwaps();
+	const filings = await fetchSwapFilings(today, problems);
+	if (problems.length > 0) throw new Error(problems.join("; "));
+	const again = swaps + filings > 0 ? await verifyActions() : null;
 	return {
 		found: feed.stored,
-		applied: verified.nowApplying,
+		applied: verified.nowApplying + (again?.nowApplying ?? 0),
 		dividends: await settleDividends(),
 	};
 }

@@ -6,7 +6,12 @@ import { defaultContext } from "@backend/test/setup";
 import { createRouterClient } from "@orpc/server";
 import { zipSync } from "fflate";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { companyName } from "./lib/bhavcopy.market";
+import {
+	companyName,
+	forKeeping,
+	isPriceFile,
+	parseBhavcopy,
+} from "./lib/bhavcopy.market";
 import { type FetchedFile, useMarketFetcher } from "./services/fetcher.market";
 import {
 	closeOn,
@@ -23,6 +28,7 @@ import { syncMarketData } from "./services/sync.market.service";
 const ALPHAX = "INE001A01011";
 const BETAX = "INE002B01010";
 const FUND = "INF000F01019"; // a mutual fund: not listed on NSE
+const GAMMAX = "INE003C01019"; // listed on BSE only
 
 const zip = (name: string, text: string) =>
 	Buffer.from(zipSync({ [name]: Buffer.from(text) }));
@@ -70,6 +76,23 @@ const DAYS: Record<string, Buffer> = {
 		["BETAX", BETAX, "201"],
 	]),
 };
+
+const bseUdiff = (rows: [string, string, string][]) =>
+	[
+		"TradDt,BizDt,Sgmt,Src,FinInstrmTp,FinInstrmId,ISIN,TckrSymb,SctySrs,XpryDt,FininstrmActlXpryDt,StrkPric,OptnTp,FinInstrmNm,OpnPric,HghPric,LwPric,ClsPric",
+		...rows.map(
+			([symbol, isin, close]) =>
+				`d,d,CM,BSE,STK,500001,${isin},${symbol},B,,,,,${symbol} LIMITED,1,1,1,${close}`,
+		),
+	].join("\n");
+/** What the made-up BSE publishes (a plain CSV a day since 2024). Absent = its home page, with a 200. */
+const BSE_DAYS: Record<string, string> = {
+	"2024-07-05": bseUdiff([["GAMMAX", GAMMAX, "40.10"]]),
+	"2024-07-08": bseUdiff([["GAMMAX", GAMMAX, "41"]]),
+	"2024-07-10": bseUdiff([["GAMMAX", GAMMAX, "39.75"]]),
+};
+const BSE_HOME_PAGE =
+	"<!DOCTYPE html><html><head><title>BSE</title></head></html>";
 
 const NAV_ALL = [
 	"Scheme Code;ISIN Div Payout/ ISIN Growth;ISIN Div Reinvestment;Scheme Name;Net Asset Value;Date",
@@ -121,12 +144,28 @@ describe("company names", () => {
 
 describe("Market data", () => {
 	let calls: string[];
+	let agents: Map<string, string | undefined>;
 	let restore: () => void;
 	let refuse = false;
+	let bseShowsOnlyItsHomePage = false;
 
-	const exchange = async (url: string): Promise<FetchedFile> => {
+	const exchange = async (
+		url: string,
+		agent?: string,
+	): Promise<FetchedFile> => {
 		calls.push(url);
+		agents.set(new URL(url).host, agent);
 		if (refuse) return { status: 403, bytes: Buffer.from("Access Denied") };
+		if (url.includes("bseindia.com")) {
+			const day = /_(\d{4})(\d{2})(\d{2})_F_0000\.CSV$/.exec(url);
+			const text = day ? BSE_DAYS[`${day[1]}-${day[2]}-${day[3]}`] : undefined;
+			return {
+				status: 200,
+				bytes: Buffer.from(
+					text && !bseShowsOnlyItsHomePage ? text : BSE_HOME_PAGE,
+				),
+			};
+		}
 		const day = /(\d{4})(\d{2})(\d{2})_F_0000/.exec(url);
 		const old = /cm(\d{2})([A-Z]{3})(\d{4})bhav/.exec(url);
 		if (day || old) {
@@ -163,7 +202,9 @@ describe("Market data", () => {
 	beforeEach(async () => {
 		if (!defaultContext) throw new Error("defaultContext not initialized");
 		calls = [];
+		agents = new Map();
 		refuse = false;
+		bseShowsOnlyItsHomePage = false;
 		restore = useMarketFetcher(exchange);
 		const portfolio = createRouterClient(portfolioRouter, {
 			context: defaultContext,
@@ -481,5 +522,100 @@ describe("Market data", () => {
 		expect((await syncMarketData({ today: "2024-07-10" })).daysFetched).toBe(3);
 		// …and a fetch that goes through clears the trouble.
 		expect(await db.marketState.where({ id: 1 }).get("lastSyncOk")).toBe(true);
+	});
+	it("prices a share NSE does not list from BSE's daily files, saying plainly who is asking", async () => {
+		await upload(
+			"tb-bse.csv",
+			tradebook([
+				`GAMMAX,${GAMMAX},2024-07-05,BSE,EQ,B,buy,false,50,40,T9,O9,2024-07-05T10:00:00`,
+			]),
+		);
+		const report = await syncMarketData({ today: "2024-07-10" });
+		expect(report.problems).toEqual([]);
+		expect(report.daysRemaining).toBe(0);
+
+		// NSE's files were read first and never carried it; BSE's do.
+		const gammax = await closes(GAMMAX);
+		expect(gammax.priceSource).toBe("bse");
+		expect(gammax.bars).toEqual([
+			["2024-07-05", 40.1],
+			["2024-07-08", 41],
+			["2024-07-10", 39.75],
+		]);
+		expect(await db.instruments.where({ isin: GAMMAX }).get("name")).toBe(
+			"Gammax Ltd",
+		);
+		// BSE is told who Kosh is; NSE's archive gets what it accepts.
+		expect(agents.get("www.bseindia.com")).toBe("kosh");
+		expect(agents.get("nsearchives.nseindia.com")).toBe("browser");
+
+		// Its home page in place of a file is a holiday; files are kept gzipped and read back.
+		const days = await db.providerPayloads
+			.where({ source: "bse_bhavcopy" })
+			.order({ key: "ASC" })
+			.select("key", "status", "content");
+		expect(days.map((d) => [d.key, d.status])).toEqual([
+			["2024-07-05", "ok"],
+			["2024-07-08", "ok"],
+			["2024-07-09", "missing"],
+			["2024-07-10", "ok"],
+		]);
+		expect(days[0]?.content?.subarray(0, 2)).toEqual(Buffer.from([0x1f, 0x8b]));
+
+		// Nothing is asked for twice.
+		calls = [];
+		await syncMarketData({ today: "2024-07-10" });
+		expect(calls.filter((u) => u.includes("bseindia.com"))).toEqual([]);
+	});
+
+	it("says so when BSE sends only its home page, rather than taking a week of holidays from it", async () => {
+		await upload(
+			"tb-bse.csv",
+			tradebook([
+				`GAMMAX,${GAMMAX},2024-07-01,BSE,EQ,B,buy,false,50,40,T9,O9,2024-07-01T10:00:00`,
+			]),
+		);
+		bseShowsOnlyItsHomePage = true;
+		const report = await syncMarketData({ today: "2024-07-10" });
+		expect(report.problems).toEqual([
+			"BSE sent no price file for any of 7 weekdays",
+		]);
+		expect(
+			await db.providerPayloads.where({ source: "bse_bhavcopy" }).count(),
+		).toBe(0);
+		bseShowsOnlyItsHomePage = false;
+		const again = await syncMarketData({ today: "2024-07-10" });
+		expect(again.problems).toEqual([]);
+		expect((await closes(GAMMAX)).bars).toHaveLength(3);
+	});
+});
+
+describe("Exchange price files", () => {
+	it("reads BSE's old layout, its UDiFF CSV and the gzipped copy Kosh keeps, and knows a web page is none", () => {
+		const old = Buffer.from(
+			zipSync({
+				"EQ_ISINCODE_050723.CSV": Buffer.from(
+					[
+						"SC_CODE,SC_NAME,SC_GROUP,SC_TYPE,OPEN,HIGH,LOW,CLOSE,LAST,PREVCLOSE,NO_TRADES,NO_OF_SHRS,NET_TURNOV,TDCLOINDI,ISIN_CODE,TRADING_DATE,FILLER2,FILLER3",
+						`500001,GAMMAX LTD  ,B ,Q,1,1,1,40.10,1,1,1,1,1,,${GAMMAX},05-Jul-23,,`,
+					].join("\n"),
+				),
+			}),
+		);
+		expect(parseBhavcopy(old)).toEqual([
+			{ isin: GAMMAX, symbol: "", series: "B", close: "40.10", name: null },
+		]);
+		const csv = Buffer.from(BSE_DAYS["2024-07-08"] as string);
+		const kept = forKeeping(csv);
+		expect(kept.length).toBeLessThan(csv.length + 40);
+		expect(parseBhavcopy(kept)).toEqual(parseBhavcopy(csv));
+		expect(parseBhavcopy(csv)[0]).toMatchObject({
+			isin: GAMMAX,
+			symbol: "GAMMAX",
+			close: "41",
+		});
+		expect(isPriceFile(csv)).toBe(true);
+		expect(isPriceFile(old)).toBe(true);
+		expect(isPriceFile(Buffer.from(BSE_HOME_PAGE))).toBe(false);
 	});
 });

@@ -18,7 +18,7 @@ import { db } from "@backend/db/db";
 import { requestContext } from "@backend/lib/request-context";
 import { applyStatement } from "@backend/modules/imports/services/apply.imports.service";
 import {
-	bhavcopyUrls,
+	NSE,
 	parseBhavcopy,
 } from "@backend/modules/market-data/lib/bhavcopy.market";
 import { fetchMarketFile } from "@backend/modules/market-data/services/fetcher.market";
@@ -125,8 +125,8 @@ const closesByDay = new Map<string, Map<string, number>>();
 async function closesOn(date: string): Promise<Map<string, number> | null> {
 	const cached = closesByDay.get(date);
 	if (cached) return cached;
-	for (const url of bhavcopyUrls(date)) {
-		const file = await fetchMarketFile(url);
+	for (const url of NSE.urls(date)) {
+		const file = await fetchMarketFile(url, NSE.agent);
 		if (file.status !== 200) continue;
 		const closes = new Map(
 			parseBhavcopy(file.bytes).map((row) => [row.isin, Number(row.close)]),

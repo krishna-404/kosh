@@ -11,11 +11,13 @@ import { questionsRouter } from "@backend/modules/questions/questions.router";
 import { defaultContext } from "@backend/test/setup";
 import {
 	type Announcement,
+	type CompanyFiling,
 	fakeExchange,
 	signUpSuperadmin,
 	syncCorporateActions,
 } from "@backend/test/utils/corporate_actions.utils";
 import { createRouterClient } from "@orpc/server";
+import { zipSync } from "fflate";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 // What NSE actually announced over three years, beyond splits and bonuses:
@@ -45,6 +47,7 @@ const announced = (subject: string, exDate: string): Announcement => ({
 });
 
 let announcements: Announcement[];
+let filings: Record<string, CompanyFiling[]>;
 
 describe("What NSE announced", () => {
 	const context = () => {
@@ -85,8 +88,14 @@ describe("What NSE announced", () => {
 	beforeEach(async () => {
 		unfix = useFixedToday("2025-01-01");
 		clearSeriesCache();
-		restoreFetcher = useMarketFetcher(fakeExchange(() => announcements));
+		restoreFetcher = useMarketFetcher(
+			fakeExchange(
+				() => announcements,
+				() => filings,
+			),
+		);
 		announcements = [];
+		filings = {};
 		await db.users
 			.where({ id: context().user.id })
 			.update({ emailVerified: true });
@@ -280,6 +289,34 @@ describe("What NSE announced", () => {
 			{ actionType: "share_credit", exDate: "2024-10-08" },
 		]);
 	});
+	const GAMMAX = "INE003C01013";
+	/** NSE's price file for 15 Nov, ALPHAX's last day: both shares' closes. */
+	const closedOn15Nov = async (gammaxClose: string) => {
+		const csv = [
+			"TradDt,BizDt,Sgmt,Src,FinInstrmTp,FinInstrmId,ISIN,TckrSymb,SctySrs,XpryDt,FininstrmActlXpryDt,StrkPric,OptnTp,FinInstrmNm,OpnPric,HghPric,LwPric,ClsPric",
+			`d,d,CM,NSE,STK,1,${ALPHAX},ALPHAX,EQ,,,,,ALPHAX LTD,1,1,1,290`,
+			`d,d,CM,NSE,STK,2,${GAMMAX},GAMMAX,EQ,,,,,GAMMA HEALTH CARE LTD,1,1,1,${gammaxClose}`,
+		].join("\n");
+		const content = Buffer.from(zipSync({ "BhavCopy.csv": Buffer.from(csv) }));
+		await db.providerPayloads.create({
+			source: "nse_bhavcopy",
+			key: "2024-11-15",
+			url: "test",
+			status: "ok",
+			sizeBytes: content.length,
+			content,
+			fetchedAt: Date.now(),
+		});
+	};
+	/** ALPHAX's record date for its scheme, as its notice to NSE reads. */
+	const recordDateNotice: CompanyFiling = {
+		an_dt: "12-Nov-2024 18:10:01",
+		desc: "Record Date",
+		attchmntText:
+			"Alphax Limited has informed the Exchange that Record date for the purpose of Amalgamation is 18-Nov-2024.",
+		sm_isin: ALPHAX,
+	};
+
 	/** ALPHAX stopped trading on 15 Nov; the holdings statement of 30 Dec shows none of it, and `gammax` GAMMAX — a company never bought. */
 	async function swappedFor(gammax: string): Promise<void> {
 		await db.priceBars
@@ -291,7 +328,6 @@ describe("What NSE announced", () => {
 			close: "290",
 			source: "nse",
 		});
-		const GAMMAX = "INE003C01013";
 		const scrips = Buffer.from(
 			JSON.stringify([
 				{
@@ -425,5 +461,99 @@ describe("What NSE announced", () => {
 			{ actionType: "merger", counterpart: { symbol: "GAMMAX" } },
 		]);
 		expect(waiting[0]?.rawText).not.toMatch(/\(\d+:\d+\)/);
+	});
+	it("counts a merger on its own when NSE's notice of the scheme falls when the old share stopped, and the prices fit", async () => {
+		filings = { ALPHAX: [recordDateNotice] };
+		// ₹290 for ALPHAX and ₹25.25 for GAMMAX: ×11.49, the 23 for 2 the counts imply.
+		await closedOn15Nov("25.25");
+		await swappedFor("1725");
+
+		const action = await db.corporateActions
+			.where({ instrumentId: alphax, actionType: "merger" })
+			.select("state", "stateReason", "confirmations")
+			.take();
+		expect(action.state).toBe("applies");
+		expect(action.confirmations.map((c) => c.source)).toEqual([
+			"holdings",
+			"nse_announcement",
+			"market_ratio",
+		]);
+		expect(action.confirmations[1]?.detail).toBe(
+			"ALPHAX's record date for the scheme: 2024-11-18",
+		);
+		// Nothing waits for Kosh's team, and the holder holds GAMMAX with what ALPHAX cost.
+		const boss = await signUpSuperadmin();
+		expect(
+			(await boss.actions.review.list({ state: "review" })).filter(
+				(r) => r.share.id === alphax,
+			),
+		).toEqual([]);
+		expect(
+			(
+				await anil().money.holdings({ ...scope(), includeSold: true })
+			).holdings.find((h) => h.symbol === "GAMMAX"),
+		).toMatchObject({ quantity: "1725", invested: "64500.00" });
+		// The announcement filed under another company's ISIN is never read as this one's.
+		expect(
+			await db.providerPayloads
+				.where({ source: "nse_announcements" })
+				.pluck("key"),
+		).toEqual(expect.arrayContaining(["ALPHAX@2024-11-15"]));
+	});
+
+	it("holds a merger for Kosh's team when the two shares' prices do not fit the ratio", async () => {
+		filings = { ALPHAX: [recordDateNotice] };
+		await closedOn15Nov("100");
+		await swappedFor("1725");
+		const action = await db.corporateActions
+			.where({ instrumentId: alphax, actionType: "merger" })
+			.select("state", "stateReason")
+			.take();
+		expect(action).toEqual({
+			state: "review",
+			stateReason:
+				"The two shares' prices do not fit ×11.5: ALPHAX closed at ₹290 and GAMMAX at ₹100 on 2024-11-15: ×2.9",
+		});
+	});
+
+	it("does not take another company's notice filed under the same symbol", async () => {
+		filings = {
+			ALPHAX: [{ ...recordDateNotice, sm_isin: "INE999Z01019" }],
+		};
+		await closedOn15Nov("25.25");
+		await swappedFor("1725");
+		const action = await db.corporateActions
+			.where({ instrumentId: alphax, actionType: "merger" })
+			.select("state", "confirmations")
+			.take();
+		expect(action.state).toBe("review");
+		expect(action.confirmations.map((c) => c.source)).toEqual([
+			"holdings",
+			"market_ratio",
+		]);
+	});
+	it("counts a merger on the new company's notice when it names the old one", async () => {
+		// The old company filed nothing NSE lists; the acquirer's record date names it.
+		filings = {
+			GAMMAX: [
+				{
+					an_dt: "12-Nov-2024 18:10:01",
+					desc: "Record Date",
+					attchmntText:
+						"Gamma Health Care Limited has informed the Exchange that Record date for the purpose of Scheme of Amalgamation with Alphax Limited is 18-Nov-2024.",
+					sm_isin: GAMMAX,
+				},
+			],
+		};
+		await swappedFor("1725");
+		const action = await db.corporateActions
+			.where({ instrumentId: alphax, actionType: "merger" })
+			.select("state", "confirmations")
+			.take();
+		expect(action.state).toBe("applies");
+		expect(action.confirmations[1]).toEqual({
+			source: "nse_announcement",
+			detail: "GAMMAX's record date for the scheme: 2024-11-18",
+		});
 	});
 });

@@ -70,3 +70,19 @@ export const sameShareLine = (a: string, b: string): boolean =>
 	/^INE[A-Z0-9]{4}01\d{3}$/.test(b) &&
 	a.slice(0, 9) === b.slice(0, 9) &&
 	a !== b;
+
+/**
+ * One company's shares swapped for another's: just before the swap, the old
+ * share trades at the ratio times the new one (anyone could buy one to get
+ * the other). The closes on its last trading day confirm the ratio when they
+ * stand within 10% of it, and contradict it beyond 20%.
+ */
+export function ratioVerdict(
+	factor: number,
+	closeOld: number,
+	closeNew: number,
+): "agrees" | "disagrees" | "unclear" {
+	if (!(factor > 0) || !(closeOld > 0) || !(closeNew > 0)) return "unclear";
+	if (near(closeOld / closeNew, factor, 0.1)) return "agrees";
+	return near(closeOld / closeNew, factor, 0.2) ? "unclear" : "disagrees";
+}

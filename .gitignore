@@ -43,3 +43,6 @@ diff.patch
 
 # Novu workflows as pulled from the dashboard (yarn novu:pull)
 .novu-pull/
+
+# Worktrees Claude sessions make for parallel work: never committed.
+.claude/worktrees/

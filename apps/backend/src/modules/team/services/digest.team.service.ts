@@ -100,6 +100,20 @@ export async function buildTeamDigest(
 		count++;
 		lines.push(`No new NSE prices since ${day(last)}.`);
 	}
+	// BSE's files are read only while some share is priced from them.
+	const bseInUse = await db.instruments
+		.where({ priceSource: "bse", trackedSince: { not: null } })
+		.exists();
+	const lastBse = bseInUse
+		? await db.providerPayloads
+				.where({ source: "bse_bhavcopy", status: "ok" })
+				.order({ key: "DESC" })
+				.getOptional("key")
+		: undefined;
+	if (lastBse && lastBse < addDays(today, -STALE_AFTER_DAYS)) {
+		count++;
+		lines.push(`No new BSE price file since ${day(lastBse)}.`);
+	}
 
 	// 4. Shares someone holds that Kosh has no price for at all (valued at their last trade).
 	const unpriced = await heldWithoutPrices();

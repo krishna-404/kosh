@@ -18,6 +18,13 @@ export const CONFIRMATION_SOURCES = [
 	"broker_credit",
 	/** A broker's holdings statement after the ex-date shows the changed count. */
 	"holdings",
+	/**
+	 * NSE's notice of a merger when the old share stopped trading: its record
+	 * date or suspension for the scheme, or the new company's allotment under it.
+	 */
+	"nse_announcement",
+	/** The two companies' closes on the old share's last trading day stand in the swap's ratio. */
+	"market_ratio",
 	/** A superadmin read the company's filing. */
 	"superadmin",
 ] as const;

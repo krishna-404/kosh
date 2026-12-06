@@ -55,6 +55,8 @@ export const SOURCE_IN_WORDS: Record<ConfirmationSource, string> = {
 	nse_isin_change: "the share’s new ISIN",
 	broker_credit: "a broker’s share credit",
 	holdings: "a broker’s holdings statement",
+	nse_announcement: "NSE’s notice of the merger",
+	market_ratio: "the two shares’ prices",
 	superadmin: "Kosh’s team",
 };
 /** NSE's prices, said after NSE's announcement. */
@@ -67,6 +69,8 @@ export const SOURCE_LABEL: Record<ConfirmationSource, string> = {
 	nse_isin_change: "A new ISIN on NSE",
 	broker_credit: "A broker’s share credit",
 	holdings: "A holdings statement",
+	nse_announcement: "NSE’s notice of the merger",
+	market_ratio: "The two shares’ prices",
 	superadmin: "A reviewer",
 };
 

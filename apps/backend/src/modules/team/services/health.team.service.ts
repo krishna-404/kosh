@@ -15,7 +15,9 @@ const FAILURES_BEFORE_ALERT = 2;
 /** What each source is called in the team's messages. */
 const SOURCE_NAMES: Record<string, string> = {
 	nse_prices: "NSE’s daily price files",
+	bse_prices: "BSE’s daily price files",
 	nse_corporate_actions: "NSE’s corporate-actions feed",
+	nse_announcements: "NSE’s company announcements",
 	fund_prices: "Fund prices (AMFI and mfapi)",
 	share_list: "Dhan’s public list of shares",
 };

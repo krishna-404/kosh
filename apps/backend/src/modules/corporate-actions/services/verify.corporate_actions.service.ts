@@ -20,6 +20,7 @@ import {
 	holdingsChanged,
 	loadBooks,
 } from "./holdings.corporate_actions.service";
+import { judgeSwap } from "./mergers.corporate_actions.service";
 
 // Before anything changes what someone holds, two sources must agree.
 //
@@ -29,9 +30,10 @@ import {
 // between them — the announcement and a broker's records of it being done in
 // an account are the double confirmation; brokers' records alone never are.
 // A settled holdings statement that shows the count without the action holds
-// it back, whatever else agrees. Everything else waits in `review` for a
-// superadmin, and is not counted. A row a superadmin has decided is never
-// touched here.
+// it back, whatever else agrees. A merger read from holdings counts once
+// NSE's notice of the scheme falls when the old share stopped trading
+// (`mergers`). Everything else waits in `review` for a superadmin, and is not
+// counted. A row a superadmin has decided is never touched here.
 
 const MARKET: readonly ConfirmationSource[] = [
 	"nse_feed",
@@ -81,6 +83,7 @@ const loadUndecided = () =>
 			"state",
 			"stateReason",
 			"confirmations",
+			"counterpartInstrumentId",
 		);
 
 interface VerifyReport {
@@ -158,11 +161,11 @@ async function judge(row: Row): Promise<Verdict> {
 
 	const factor =
 		row.quantityFactor === null ? null : Number(row.quantityFactor);
-	// One read from an account's own holdings keeps what it found: the reviewer checks it.
-	if (
-		(row.actionType === "merger" || row.actionType === "demerger") &&
-		row.source === "evidence"
-	)
+	// A merger read from an account's holdings: NSE's notice of the scheme counts it.
+	if (row.actionType === "merger" && row.source === "evidence")
+		return judgeSwap(row);
+	// A demerger read from one account keeps what it found: the reviewer checks it.
+	if (row.actionType === "demerger" && row.source === "evidence")
 		return {
 			state: "review",
 			reason: row.stateReason,
