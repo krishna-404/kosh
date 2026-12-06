@@ -10,7 +10,7 @@ import {
 	heldInLine,
 	isMixed,
 	largest,
-	movedChart,
+	moneyStory,
 	peopleIn,
 	pointsOf,
 	primaryBenchmark,
@@ -156,89 +156,41 @@ describe("which accounts a selection covers", () => {
 });
 
 describe("how the money moved", () => {
-	const keys = (m: Moved) => movedChart(m).rows.map((row) => row.key);
-
-	it("from the very start: put in, what moved it, value today — nothing that came to zero", () => {
-		expect(keys(moved())).toEqual(["putIn", "takenOut", "priceGains", "fees", "closing"]);
-		expect(keys(moved({ dividends: "12000.00", interest: "350.10" }))).toEqual([
-			"putIn",
-			"takenOut",
-			"priceGains",
-			"dividends",
-			"interest",
-			"fees",
-			"closing",
-		]);
-	});
-
-	it("keeps Put in and Value today even at zero, and adds the opening value for a later start", () => {
-		const oneYear = moved({
-			opening: "3349885.09",
-			putIn: "0.00",
-			takenOut: "0.00",
-			priceGains: "-43945.22",
-			fees: "265.50",
-		});
-		expect(keys(oneYear)).toEqual(["opening", "putIn", "priceGains", "fees", "closing"]);
-		expect(keys(moved({ putIn: "0.00", takenOut: "0.00", priceGains: "0.00", fees: "0.00", closing: "0.00" }))).toEqual([
-			"putIn",
-			"closing",
-		]);
-	});
-
-	it("leaves out a step that would show as ₹0", () => {
-		expect(keys(moved({ fees: "0.40" }))).not.toContain("fees");
-		expect(keys(moved({ fees: "0.50" }))).toContain("fees");
-	});
-
-	it("signs each step by what it did to the value", () => {
-		const { rows } = movedChart(moved({ opening: "100.00", putIn: "50.00", priceGains: "-20.00", closing: "0" }));
-		expect(Object.fromEntries(rows.map((row) => [row.key, row.amount]))).toMatchObject({
-			opening: 100,
-			putIn: 50,
-			takenOut: -325000,
-			priceGains: -20,
-			fees: -4079.72,
-		});
-	});
-
-	it("stands levels on the ground and floats each step from where the last one ended", () => {
-		const { rows, zero } = movedChart(
-			moved({ putIn: "100.00", takenOut: "20.00", priceGains: "40.00", fees: "20.00", closing: "100.00" }),
+	it("what was made is what came back and what it is worth, less what went in", () => {
+		const story = moneyStory(
+			moved({ putIn: "1794045.00", takenOut: "1035808.00", dividends: "14229.00", fees: "6798.00", closing: "1459820.00" }),
 		);
-		// The tallest point is 120 (after the gains): that is the full height.
-		const at = Object.fromEntries(rows.map((row) => [row.key, row]));
-		expect(zero).toBe(0);
-		expect(at.putIn).toMatchObject({ level: true, start: 0 });
-		expect(at.putIn?.size).toBeCloseTo(100 / 120);
-		expect(at.takenOut).toMatchObject({ level: false });
-		expect(at.takenOut?.start).toBeCloseTo(80 / 120);
-		expect(at.takenOut?.size).toBeCloseTo(20 / 120);
-		expect(at.priceGains?.start).toBeCloseTo(80 / 120);
-		expect(at.priceGains?.size).toBeCloseTo(40 / 120);
-		expect(at.fees?.start).toBeCloseTo(100 / 120);
-		expect(at.closing).toMatchObject({ level: true, start: 0 });
-		expect(at.closing?.size).toBeCloseTo(100 / 120);
+		expect(story.made).toBeCloseTo(1459820 + 1035808 - 1794045, 6);
+		expect(story.nothing).toBe(false);
 	});
 
-	it("after an opening value, Put in is a step on top of it", () => {
-		const { rows } = movedChart(moved({ opening: "100.00", putIn: "100.00", takenOut: "0", priceGains: "0", fees: "0", closing: "200.00" }));
-		expect(rows.map((row) => [row.key, row.level, row.start, row.size])).toEqual([
-			["opening", true, 0, 0.5],
-			["putIn", false, 0.5, 0.5],
-			["closing", true, 0, 1],
-		]);
-	});
-
-	it("makes room below zero when more was taken out than put in", () => {
-		const { rows, zero } = movedChart(
-			moved({ putIn: "100.00", takenOut: "150.00", priceGains: "150.00", fees: "0", closing: "100.00" }),
+	it("its sources add up to it exactly, price gains first", () => {
+		const story = moneyStory(
+			moved({ opening: "100.10", putIn: "50.25", takenOut: "30.00", dividends: "4.40", interest: "1.10", fees: "2.35", closing: "140.00" }),
 		);
-		expect(zero).toBeCloseTo(50 / 150);
-		const takenOut = rows.find((row) => row.key === "takenOut");
-		expect(takenOut?.start).toBe(0);
-		expect(takenOut?.size).toBeCloseTo(1);
-		for (const row of rows) expect(row.start + row.size).toBeLessThanOrEqual(1 + 1e-9);
+		expect(story.sources.map((s) => s.key)).toEqual(["priceGains", "dividends", "interest", "fees"]);
+		const sum = story.sources.reduce((total, s) => total + s.amount, 0);
+		expect(sum).toBeCloseTo(story.made, 9);
+		expect(story.sources.find((s) => s.key === "fees")?.amount).toBeCloseTo(-2.35);
+	});
+
+	it("leaves out a source that would show as ₹0, but always says what prices did", () => {
+		const keys = moneyStory(moved({ dividends: "0.00", interest: "0.30", fees: "0.40" })).sources.map((s) => s.key);
+		expect(keys).toEqual(["priceGains"]);
+	});
+
+	it("a loss: less came back than went in", () => {
+		const story = moneyStory(moved({ putIn: "100.00", takenOut: "0", dividends: "0", fees: "0", closing: "80.00" }));
+		expect(story.made).toBe(-20);
+		expect(story.sources).toEqual([{ key: "priceGains", amount: -20 }]);
+	});
+
+	it("nothing in, nothing out, nothing held: nothing to tell", () => {
+		const story = moneyStory(
+			moved({ opening: "0", putIn: "0.00", takenOut: "0.00", priceGains: "0", dividends: "0", fees: "0", closing: "0.00" }),
+		);
+		expect(story.nothing).toBe(true);
+		expect(story.made).toBe(0);
 	});
 });
 
@@ -284,22 +236,22 @@ describe("ahead of or behind the same money elsewhere", () => {
 	it("a benchmark whose prices start later gets its reason, not a figure", () => {
 		const lateGold = gold({ value: null, xirr: null, ahead: null, availableFrom: "2024-03-12" });
 		expect(say([benchmark({ ahead: "762000.00" }), lateGold])).toBe(
-			"₹7,62,000 ahead of NIFTY, on exactly the same deposits and withdrawals. No figure for gold: its prices only start on 12 Mar 2024, after this period begins.",
+			"₹7,62,000 ahead of NIFTY, on exactly the same deposits and withdrawals. Prices for gold start on 12 Mar 2024, after this period begins, so it isn’t compared.",
 		);
 		// Even if a figure came with it, a late start means it is not the same money.
 		expect(hasFigure(gold({ availableFrom: "2024-03-12" }))).toBe(false);
 		expect(say([gold({ availableFrom: "2024-03-12" })])).toBe(
-			"No figure for gold: its prices only start on 12 Mar 2024, after this period begins.",
+			"Prices for gold start on 12 Mar 2024, after this period begins, so it isn’t compared.",
 		);
 	});
 
 	it("a missing figure says prices are still coming in — or plainly that it cannot be worked out", () => {
 		const none = [benchmark({ value: null, xirr: null, ahead: null }), gold({ value: null, xirr: null, ahead: null })];
 		expect(say(none, true)).toBe(
-			"No figure for NIFTY yet: its prices are still coming in. No figure for gold yet: its prices are still coming in.",
+			"Prices for NIFTY are still coming in. Prices for gold are still coming in.",
 		);
 		expect(say(none)).toBe(
-			"No figure for NIFTY: it can’t be worked out from the prices Kosh has. No figure for gold: it can’t be worked out from the prices Kosh has.",
+			"No NIFTY prices yet, so it isn’t compared. No gold prices yet, so it isn’t compared.",
 		);
 		expect(tone(none)).toBe("warn");
 	});

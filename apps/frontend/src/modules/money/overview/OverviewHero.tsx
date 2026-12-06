@@ -7,8 +7,10 @@ import { HeroCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { Stat } from "@connected-repo/ui-mui/kosh/Stat";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import type { Returns } from "@connected-repo/zod-schemas/kosh/money.zod";
+import { INFO } from "@frontend/copy/info.copy";
 import { MONEY } from "@frontend/copy/money.copy";
 import { OVERVIEW } from "@frontend/copy/overview.copy";
+import { Explain } from "@frontend/modules/money/components/Explain";
 import { FeeEffectNote } from "@frontend/modules/money/components/FeeEffectNote";
 import { Fragment, type ReactNode } from "react";
 import {
@@ -139,7 +141,12 @@ export const OverviewHero = ({ returns, people, scopeLabel, phone, wide }: Overv
 		>
 			<Stat size="lg" label={OVERVIEW.valueToday} value={<Money value={returns.value} figure />} hint={line} />
 			<Stat
-				label={short ? OVERVIEW.growthSoFar : OVERVIEW.yourReturn}
+				label={
+					<>
+						{short ? OVERVIEW.growthSoFar : OVERVIEW.yourReturn}
+						<Explain {...(short ? INFO.growth : INFO.xirr)} />
+					</>
+				}
 				value={<Percent value={rate} tone={toneOf(rate)} />}
 				hint={
 					<>
@@ -150,7 +157,12 @@ export const OverviewHero = ({ returns, people, scopeLabel, phone, wide }: Overv
 			/>
 			{primary && (
 				<Stat
-					label={MONEY.sameMoneyIn(primary.name)}
+					label={
+						<>
+							{MONEY.sameMoneyIn(primary.name)}
+							<Explain {...INFO.sameMoney} />
+						</>
+					}
 					value={
 						short ? (
 							<Money value={primaryOk ? primary.value : null} />

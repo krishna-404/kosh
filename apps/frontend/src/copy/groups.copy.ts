@@ -25,7 +25,7 @@ export const GROUPS = {
 	/** The page's heading; the tab and the navigation keep the one word, "Groups". */
 	title: "Your groups, compared",
 	intro:
-		"A group is any set of accounts — a fund manager’s, a family’s, your own trading. Each is judged on its own deposits and withdrawals against NIFTY on the same dates.",
+		"A group is any set of accounts — a family’s, a fund manager’s, your own. Each is compared with the same money in NIFTY.",
 	/** The same, for a phone's width. */
 	introShort: "Compared on the same money. Only you see your groups.",
 
@@ -86,7 +86,7 @@ export const GROUPS = {
 	nothingUploaded: "Nothing uploaded in its accounts yet, so there is nothing to compare.",
 	noReturn: "A return can’t be worked out from this group’s money yet.",
 	/** Under the table. */
-	sinceStart: "Return is the yearly rate (XIRR) since each group’s first money went in.",
+	sinceStart: "Return is the yearly return since each group’s first money went in.",
 	overlapNote: (example: { account: string; groups: readonly string[] } | null) =>
 		`${
 			example

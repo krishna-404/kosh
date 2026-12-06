@@ -147,8 +147,12 @@ const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
 	</Box>
 );
 
-/** Who holds it, where, when a statement last came in, and how the reader came to see it. */
-export const AboutAccount = ({ info }: { info: AccountInfo }) => {
+/**
+ * Who holds it, where, when a statement last came in, and how the reader came
+ * to see it. `feeOnPage`: the fund manager's fee is further down this page, so
+ * the fee line can take the reader to it.
+ */
+export const AboutAccount = ({ info, feeOnPage }: { info: AccountInfo; feeOnPage: boolean }) => {
 	const { account, holder } = info;
 	return (
 		<SectionCard title={ACCOUNT.about}>
@@ -169,11 +173,9 @@ export const AboutAccount = ({ info }: { info: AccountInfo }) => {
 				)}
 				{account.sharedBy && <Fact label={ACCOUNT.sharedWithYouBy}>{firstNameOf(account.sharedBy.name)}</Fact>}
 				{/* Said only when one is set, or when the reader is the one who could set it. */}
-				{(account.fee || account.myLevel === "owner") && (
+				{feeOnPage && (account.fee || account.myLevel === "owner") && (
 					<Fact label={ACCOUNT.managerFee}>
-						<TextLink component={Link} to={{ search: "?tab=worked-out", hash: "#manager-fee" }}>
-							{account.fee ? ACCOUNT.managerFeeSee : ACCOUNT.managerFeeSet}
-						</TextLink>
+						<TextLink href="#manager-fee">{account.fee ? ACCOUNT.managerFeeSee : ACCOUNT.managerFeeSet}</TextLink>
 					</Fact>
 				)}
 			</Box>

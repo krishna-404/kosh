@@ -11,14 +11,14 @@ import type { AccessLevel, Broker, GroupKind } from "@connected-repo/zod-schemas
 
 /** One line under each level in a level picker. */
 export const LEVEL_SUMMARY: Record<AccessLevel, string> = {
-	view: "Holdings, cash flows, returns and how they were worked out",
+	view: "Holdings, cash flows and returns",
 	edit: "Also upload statements, undo uploads, answer questions",
 	owner: "Also invite people, change access, set fees, close accounts",
 };
 
 /** What a level lets someone see, for "Check before you send". */
 export const LEVEL_SEES = [
-	"Holdings, cash flows and returns, and how each number was worked out",
+	"Holdings, cash flows and returns",
 	"The same-money comparison with NIFTY and gold",
 ] as const;
 

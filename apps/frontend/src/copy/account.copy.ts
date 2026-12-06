@@ -3,10 +3,9 @@ import type { Holding } from "@connected-repo/zod-schemas/kosh/money.zod";
 
 /**
  * Words for one account's page — its header, its tabs, and the Returns,
- * Holdings, Cash flows and "How it’s worked out" tabs. From the design's
- * account boards and wording board; the square-bracket blanks on the board
- * are the function arguments here. (The "Statements and questions" tab has
- * its own file, `statements.copy.ts`.)
+ * Holdings and Cash flows tabs. (The "Statements and questions" tab has its
+ * own file, `statements.copy.ts`; what a figure means is said by its ⓘ, in
+ * `info.copy.ts`.)
  *
  * Never in the UI: role, tenant, grant, permission, ACL, user, revoke,
  * collaborator, entity. Say person, remove, "Can view", "Can edit", "Owner".
@@ -29,7 +28,7 @@ export const ACCOUNT = {
 	/** The one sentence under the name: what this level lets you do. `ask` is who to turn to. */
 	levelSentence: {
 		view: (ask: string | null): string =>
-			`You can see everything here and how it was worked out. To upload or change anything, ask ${ask ?? "an owner"}.`,
+			`You can see everything here. To upload or change anything, ask ${ask ?? "an owner"}.`,
 		edit: (ask: string | null): string =>
 			`You can upload statements, undo your own uploads and answer questions. Sharing is up to ${ask ?? "the owners"}.`,
 		owner: (): string =>
@@ -64,7 +63,6 @@ export const ACCOUNT = {
 		holdings: "Holdings",
 		cash: "Cash flows",
 		statements: "Statements and questions",
-		"worked-out": "How it’s worked out",
 	},
 	questionsTag: (n: number): string => count(n, "question waiting", "questions waiting"),
 
@@ -92,12 +90,12 @@ export const ACCOUNT = {
 				? `${count(withdrawals, "withdrawal", "withdrawals")} and dividends`
 				: "dividends, paid to the bank"
 			: count(withdrawals, "withdrawal", "withdrawals"),
-	returnXirr: "Return (XIRR)",
-	/** "a year, Apr 2019 – today" */
-	aYearFrom: (month: string): string => `a year, ${month} – today`,
+	returnXirr: "Yearly return",
+	/** "a year, since Apr 2019" */
+	aYearFrom: (month: string): string => `a year, since ${month}`,
 	growthSoFar: "Growth so far",
-	growthFrom: (month: string): string => `in total since ${month}, not a yearly rate`,
-	noRate: "Can’t be worked out yet",
+	growthFrom: (month: string): string => `in total since ${month}`,
+	noRate: "Too early to tell",
 
 	sameMoneyEyebrow: "Same money, other choices",
 	sameMoneyTitle: "If the same money had gone elsewhere",
@@ -108,26 +106,24 @@ export const ACCOUNT = {
 	chartSummary: (parts: readonly string[]): string =>
 		`Value over time on the same money. Today: ${parts.join(", ")}.`,
 	chartPart: (name: string, value: string): string => `${name} ${value}`,
-	pricesStart: (name: string, date: string): string =>
-		`${name} has prices only from ${date}, so it is compared from that day on.`,
-	noValueToday: (name: string): string =>
-		`${name} has no price for today yet, so it can’t be compared right now.`,
+	pricesStart: (name: string, date: string): string => `${name} is compared from ${date}, when its prices start.`,
+	noValueToday: (name: string): string => `No price for ${name} today yet, so it isn’t compared.`,
 	onTheSameMoney: "On the same money, this account is ",
-	seeHow: "See how these were worked out",
-	seeHowShort: "How these were worked out",
+	/** Inside the ⓘ by the heading: what each comparison is measured with. */
+	measuredWith: (name: string, proxy: string): string => `${name} is measured by ${proxy}.`,
 
 	// Aside
 	questions: {
 		/** For someone who can answer. */
 		needAnswer: (n: number): string =>
 			n === 1 ? "1 question needs an answer" : `${n} questions need an answer`,
-		bestGuess: "Returns use Kosh’s best guess until you answer.",
+		bestGuess: "Until then, Kosh uses its best guess.",
 		answerThem: "Answer them",
 		/** For someone who can only look. */
 		beingChecked: (n: number): string =>
 			n === 1 ? "1 line is still being checked" : `${n} lines are still being checked`,
 		willConfirm: (n: number): string =>
-			`An owner, or someone who can edit this account, will confirm ${n === 1 ? "it" : "them"}. Until then the figures use Kosh’s best guess, so the return may move slightly.`,
+			`An owner will confirm ${n === 1 ? "it" : "them"}. Until then the return uses Kosh’s best guess, so it may move slightly.`,
 	},
 	biggestHoldings: "Biggest holdings",
 	allHoldings: (n: number): string => (n === 1 ? "The 1 holding" : `All ${n} holdings`),
@@ -159,15 +155,15 @@ export const ACCOUNT = {
 		worth: "worth",
 		aheadBehind: (ahead: number, behind: number): string =>
 			`${ahead} ahead of NIFTY on the same money, ${behind} behind`,
-		includeSold: "Include scripts you’ve sold",
-		filterLabel: "Which scripts to list",
+		includeSold: "Include ones you’ve sold",
+		filterLabel: "Which investments to list",
 		columns: {
-			script: "Script",
+			script: "Investment",
 			quantity: "Quantity",
 			price: "Price",
 			value: "Value",
 			share: "Share of holdings",
-			returns: "Return (XIRR)",
+			returns: "Yearly return",
 			vsNifty: "vs NIFTY on the same money",
 		},
 		ofHoldings: "of holdings",
@@ -185,7 +181,7 @@ export const ACCOUNT = {
 		open: (name: string): string => `Open ${name}`,
 		noneNow: {
 			title: "Nothing held right now",
-			body: "Everything this account bought has been sold. Include scripts you’ve sold to see how each did.",
+			body: "Everything this account bought has been sold. Include ones you’ve sold to see how each did.",
 		},
 	},
 
@@ -198,15 +194,15 @@ export const ACCOUNT = {
 		showLabel: "Which ledger lines",
 		showExternal: "Deposits and withdrawals",
 		showAll: "Every line",
-		lede: "The ledger as Kosh understood it. Only money put in and taken out counts towards the return.",
+		lede: "Every line of the broker’s ledger. Only money put in and taken out counts towards the return.",
 		totals: "Over the account’s whole life:",
 		totalIn: "put in",
 		totalOut: "taken out",
 		caption: "Ledger lines, newest first",
 		columns: {
 			date: "Date",
-			said: "What the line said",
-			took: "What Kosh took it to be",
+			said: "What the broker wrote",
+			took: "What it was",
 			moneyIn: "Money in",
 			moneyOut: "Money out",
 		},
@@ -239,7 +235,7 @@ export const ACCOUNT = {
 		tradesNewest: ", newest first.",
 		tradeColumns: {
 			date: "Date",
-			script: "Script",
+			script: "Investment",
 			side: "Buy or sell",
 			quantity: "Quantity",
 			price: "Price",
@@ -254,87 +250,11 @@ export const ACCOUNT = {
 		},
 	},
 
-	// ─── How it’s worked out ─────────────────────────────────────────────
-	worked: {
-		lede: "The figures behind the return, so you can check them yourself.",
-		windowTitle: "The period",
-		window: (from: string, to: string, days: number): string =>
-			`From ${from} to ${to} — ${count(days, "day", "days")}.`,
-		pricesAsOf: (date: string): string => `Holdings are valued at prices as of ${date}.`,
-		oldPrices: (days: number): string =>
-			days === 1
-				? "On 1 day in this period a holding had no price yet, so an earlier price stood in."
-				: `On ${days.toLocaleString("en-IN")} days in this period a holding had no price yet, so an earlier price stood in.`,
-
-		flowsTitle: "Every amount counted",
-		flowsLede: "Each deposit and withdrawal on the day it happened, ending in what the account is worth today.",
-		flowsCaption: "The amounts the return is worked out from",
-		columns: { date: "Date", what: "What it is", putIn: "Put in", takenOut: "Taken out" },
-		showAll: (n: number): string => `Show all ${n}`,
-		showFewer: "Show fewer",
-		valueToday: "Value today",
-
-		xirrTitle: "The return (XIRR)",
-		xirrIs: (rate: string): string =>
-			`${rate} a year is the one yearly rate at which every amount above, from the day it went in, grows to the money taken out and today’s value.`,
-		xirrNone:
-			"There isn’t yet one yearly rate that can be worked out from these amounts.",
-		xirrWhy:
-			"Money that went in later has had less time to grow, and XIRR allows for that — so it is your actual outcome, timing included.",
-		growthInstead: (rate: string): string =>
-			`With under a year of history a yearly rate would mislead, so the page shows the growth so far instead: ${rate} in total.`,
-		sameMoney:
-			"For the comparison, the same amounts are put in on the same dates, and taken out on the same dates, somewhere else:",
-		benchmark: (name: string, proxy: string): string => `${name} — ${proxy}.`,
-		benchmarkResult: "Worth today",
-		benchmarkNone: "No price for today yet, so there is nothing to compare.",
-		benchmarkFrom: (date: string): string => `Its prices start on ${date}; it is compared from that day.`,
-
-		movedTitle: "How the money moved",
-		moved: {
-			opening: "Value at the start of the period",
-			putIn: "Money put in",
-			takenOut: "Money taken out",
-			priceGains: "What prices did, before fees",
-			dividends: "Dividends",
-			interest: "Interest",
-			fees: "Brokerage, taxes and charges",
-			closing: "Value today",
-		},
-
-		twrTitle: "Time-weighted return",
-		twrIs:
-			"How the holdings themselves did, with the timing and size of deposits and withdrawals taken out of it.",
-		twrDiffers:
-			"XIRR is what you actually earned; this is what the choices of what to hold earned. When the two differ, the gap comes from when money went in and out.",
-		twrTotal: (rate: string): string => `Over the whole period that is ${rate} in total.`,
+	// ─── More about the return ───────────────────────────────────────────
+	more: {
+		title: "More about the return",
 		aYear: "a year",
-
-		riskTitle: "How bumpy it was",
-		risk: {
-			volatility: {
-				label: "Volatility",
-				unit: "a year",
-				what: "How much the value swings from day to day, as a yearly figure. Higher means a bumpier ride.",
-			},
-			sharpe: {
-				label: "Sharpe ratio",
-				what: "Return above a safe savings rate, for each unit of swing. Above 1 is good; below 0 means safe savings did better.",
-			},
-			sortino: {
-				label: "Sortino ratio",
-				what: "The same idea as Sharpe, but counting only the swings downward — the ones that hurt.",
-			},
-			maxDrawdown: {
-				label: "Biggest fall",
-				what: (peak: string, trough: string): string =>
-					`The largest drop from a high to the low that followed: from ${peak} to ${trough}.`,
-				whatNone: "The largest drop from a high to the low that followed.",
-			},
-			notYet: "Not enough history yet to measure this.",
-		},
-
-		notesTitle: "Notes from the working",
+		notYet: "Not enough history yet",
 	},
 } as const;
 

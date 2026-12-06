@@ -9,7 +9,9 @@ import { Tag } from "@connected-repo/ui-mui/kosh/Tag";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import type { ShareEvent } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { SCRIPT } from "@frontend/copy/holdings.copy";
+import { INFO } from "@frontend/copy/info.copy";
 import { useState } from "react";
+import { Explain } from "../components/Explain";
 import { type HistoryFilter, historyFilters, historyLine, historyNote, inFilter } from "./history.utils";
 import { visibleCount } from "./holdings.utils";
 
@@ -97,6 +99,12 @@ export const HistoryCard = ({ history }: HistoryCardProps) => {
 const HistoryTrailing = ({ event }: { event: ShareEvent }) => {
 	if (event.kind === "trade") return <Money value={event.value} sx={{ fontSize: "0.8125rem", fontWeight: 700 }} />;
 	if (event.kind === "dividend") return <Money value={event.amount} sx={{ fontSize: "0.8125rem", fontWeight: 700 }} />;
-	if (event.kind === "action" && event.state === "review") return <Tag tone="pending">{SCRIPT.beingCheckedTag}</Tag>;
+	if (event.kind === "action" && event.state === "review")
+		return (
+			<Box component="span" sx={{ display: "inline-flex", alignItems: "center" }}>
+				<Tag tone="pending">{SCRIPT.beingCheckedTag}</Tag>
+				<Explain {...INFO.beingChecked} />
+			</Box>
+		);
 	return null;
 };

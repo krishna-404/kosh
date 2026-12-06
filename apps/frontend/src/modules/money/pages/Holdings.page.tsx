@@ -16,11 +16,13 @@ import type { Scope } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { Page } from "@frontend/components/layout/Page";
 import { EMPTY } from "@frontend/copy/empty.copy";
 import { HOLDINGS, KIND_LABEL } from "@frontend/copy/holdings.copy";
+import { INFO } from "@frontend/copy/info.copy";
 import { MONEY } from "@frontend/copy/money.copy";
 import { NAV, ROUTES } from "@frontend/copy/nav.copy";
 import { useDirectory } from "@frontend/modules/access/people.queries";
 import { errorWords, firstNameOf } from "@frontend/modules/access/people.utils";
 import { Caveats } from "@frontend/modules/money/components/Caveats";
+import { Explain } from "@frontend/modules/money/components/Explain";
 import { ScopePicker } from "@frontend/modules/money/components/ScopePicker";
 import { HoldingsList } from "@frontend/modules/money/holdings/HoldingsList";
 import { HoldingsTable } from "@frontend/modules/money/holdings/HoldingsTable";
@@ -291,9 +293,13 @@ export default function HoldingsPage() {
 					)}
 
 					<Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
-						<Typography variant="caption" sx={{ color: "text.secondary", maxWidth: 760 }}>
-							{phone ? `${HOLDINGS.judged} ${HOLDINGS.effectNote}` : HOLDINGS.effectNote}
-						</Typography>
+						{/* On a wide screen the column headings carry these ⓘ; a phone's list has no headings. */}
+						{phone && (
+							<Typography variant="caption" sx={{ color: "text.secondary" }}>
+								{HOLDINGS.judged}
+								<Explain {...INFO.effect} />
+							</Typography>
+						)}
 						<Caveats flags={{}} pricesAsOf={data.pricesAsOf} />
 					</Box>
 				</Box>

@@ -1,205 +1,210 @@
 import { Typography } from "@connected-repo/ui-mui/data-display/Typography";
 import { formatDate } from "@connected-repo/ui-mui/format/date";
+import { formatMoney } from "@connected-repo/ui-mui/format/money";
+import { BalanceBars, type BalancePart } from "@connected-repo/ui-mui/kosh/BalanceBars";
 import { Money } from "@connected-repo/ui-mui/kosh/Money";
 import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { Link } from "@connected-repo/ui-mui/navigation/Link";
 import type { Returns } from "@connected-repo/zod-schemas/kosh/money.zod";
+import { INFO } from "@frontend/copy/info.copy";
 import { OVERVIEW } from "@frontend/copy/overview.copy";
 import { Link as RouterLink } from "react-router";
-import { type MovedRow, movedChart, roundsToZero } from "./overview.utils";
+import { Explain } from "../components/Explain";
+import { type GainSource, moneyStory, roundsToZero } from "./overview.utils";
 
 interface MoneyMovedProps {
 	moved: Returns["moved"];
-	/** The day the period starts — named on the opening value. */
+	/** The day the period starts — named when there was already money in by then. */
 	from: string;
-	/** Where every cash flow is listed; null when the selection is not one account. */
+	/** Where every deposit and withdrawal is listed; null when the selection is not one account. */
 	cashFlowsPath: string | null;
-	/** Draw the waterfall (there is room for it); otherwise the plain list, as on a phone. */
-	chart: boolean;
 }
 
-const CHART_HEIGHT = 220;
-const BAR_WIDTH = 64;
-const MIN_BAR = 6;
-/** The gap between columns, in theme spacing units and in pixels (the zero line bridges it). */
-const GAP = 2.25;
-const GAP_PX = GAP * 8;
+const W = OVERVIEW.moved;
+const short = (amount: number) => formatMoney(amount, { notation: "compact" });
+const exact = (amount: number) => formatMoney(amount);
 
-const labelOf = (row: MovedRow, from: string, moved: Returns["moved"]): string => {
-	const detail = OVERVIEW.movedDetail;
-	if (row.key === "opening") return `${OVERVIEW.moved.opening} · ${formatDate(from)}`;
-	if (row.key === "priceGains") return row.amount < 0 ? OVERVIEW.moved.priceLosses : OVERVIEW.moved.priceGains;
-	if (row.key === "putIn" && moved.deposits) return `${OVERVIEW.moved.putIn} · ${detail.deposits(moved.deposits)}`;
-	if (row.key === "takenOut") {
-		// Dividends are paid straight to the bank: money the accounts earned, and part of what left them.
-		const dividends = Number(moved.dividendsToBank ?? 0) > 0;
-		const said = [
-			moved.withdrawals ? detail.withdrawals(moved.withdrawals) : null,
-			dividends ? (moved.withdrawals ? detail.andDividends : detail.dividendsOnly) : null,
-		].filter((part): part is string => part !== null);
-		return said.length > 0 ? `${OVERVIEW.moved.takenOut} · ${said.join(" ")}` : OVERVIEW.moved.takenOut;
-	}
-	if (row.key === "dividends" && Number(moved.dividendsToBank ?? 0) > 0)
-		return `${OVERVIEW.moved.dividends} · ${detail.toYourBank}`;
-	return OVERVIEW.moved[row.key];
-};
-
-/** In the list, what prices and payouts did is coloured by its sign; fees are a cost; the rest is plain. */
-const listTone = (row: MovedRow) => {
-	if (row.key === "fees") return "neg" as const;
-	if (row.key === "priceGains" || row.key === "dividends" || row.key === "interest") return "auto" as const;
-	return "plain" as const;
-};
-
-const Bar = ({ row }: { row: MovedRow }) => {
-	const nothing = roundsToZero(row.amount);
-	return (
-		<Box
-			sx={(theme) => {
-				const k = theme.vars.palette.kosh;
-				const fill = {
-					opening: k.line2,
-					putIn: k.sky,
-					// Hatched: money that left, as opposed to money that was lost.
-					takenOut: `repeating-linear-gradient(135deg, ${k.coral} 0 5px, ${k.surface} 5px 10px)`,
-					priceGains: row.amount < 0 ? k.danger : k.mint,
-					dividends: k.sun,
-					interest: k.lilac,
-					fees: k.coral,
-					closing: k.accent,
-				}[row.key];
-				const height = nothing ? "2px" : `max(${row.size * 100}%, ${MIN_BAR}px)`;
-				return {
-					position: "absolute",
-					left: "50%",
-					width: BAR_WIDTH,
-					maxWidth: "100%",
-					transform: "translateX(-50%)",
-					// A sliver at the very top is kept inside the chart.
-					bottom: `min(${row.start * 100}%, calc(100% - ${nothing ? 2 : MIN_BAR}px))`,
-					height,
-					background: nothing ? k.line2 : fill,
-					borderRadius: row.level ? "10px 10px 0 0" : "10px",
-					transition: theme.transitions.create(["height", "bottom"], { duration: 300 }),
-				};
-			}}
-		/>
-	);
+/** The ⓘ beside each source of the gain. */
+const SOURCE_INFO: Record<GainSource, { title: string; body: string }> = {
+	priceGains: INFO.priceGains,
+	dividends: INFO.dividends,
+	interest: INFO.interest,
+	fees: INFO.fees,
 };
 
 /**
- * "How the money moved": what went in, what came out, what prices, payouts
- * and fees did, and where that leaves the value today. On desktop a
- * waterfall — each step starts where the last one ended, to scale; on a
- * phone the same rows as a plain list.
+ * "How the money moved", answered first: what the money made. Then two bars
+ * on one scale — what went in, and what came of it (taken out, plus worth
+ * today) — so the gain is simply how much longer the second bar is. Then
+ * where the gain came from, in one line. Short forms on the card; the exact
+ * rupees are on hover and in the ⓘ beside the answer.
  */
-export const MoneyMoved = ({ moved, from, cashFlowsPath, chart }: MoneyMovedProps) => {
-	const { rows, zero } = movedChart(moved);
+export const MoneyMoved = ({ moved, from, cashFlowsPath }: MoneyMovedProps) => {
+	const story = moneyStory(moved);
 	const link = cashFlowsPath && (
 		<Link
 			component={RouterLink}
 			to={cashFlowsPath}
 			variant="body2"
-			// In the list (a phone, mostly) the link is a full touch target without making the title row taller.
-			sx={[{ flex: "none" }, !chart && { display: "inline-flex", alignItems: "center", minHeight: 44, my: -1.5 }]}
+			sx={{ flex: "none", display: "inline-flex", alignItems: "center", minHeight: 44, my: -1.5 }}
 		>
-			{OVERVIEW.moved.seeCashFlows}
+			{W.seeCashFlows}
 		</Link>
 	);
 
-	if (!chart) {
+	if (story.nothing)
 		return (
-			<SectionCard title={OVERVIEW.moved.title} action={link}>
+			<SectionCard title={W.title} action={link}>
+				<Typography color="text.secondary">{W.nothing}</Typography>
+			</SectionCard>
+		);
+
+	const level = roundsToZero(story.made);
+	const hasStart = !roundsToZero(story.start);
+	const headline = level ? W.level : story.made > 0 ? W.made(short(story.made)) : W.lost(short(-story.made));
+
+	const inParts: BalancePart[] = [
+		...(hasStart
+			? [
+					{
+						key: "start",
+						label: W.start(formatDate(from)),
+						value: story.start,
+						figure: <Money value={story.start} notation="compact" />,
+						tone: "start" as const,
+					},
+				]
+			: []),
+		{
+			key: "putIn",
+			label: W.putIn,
+			value: story.putIn,
+			figure: <Money value={story.putIn} notation="compact" />,
+			tone: "in",
+		},
+	];
+	const outParts: BalancePart[] = [
+		...(roundsToZero(story.takenOut)
+			? []
+			: [
+					{
+						key: "takenOut",
+						label: W.takenOut,
+						value: story.takenOut,
+						figure: <Money value={story.takenOut} notation="compact" />,
+						tone: "back" as const,
+						info: (
+							<Explain
+								title={INFO.takenOut.title}
+								body={
+									roundsToZero(story.dividendsToBank)
+										? INFO.takenOut.body
+										: INFO.takenOut.bodyDividends(exact(story.dividendsToBank))
+								}
+							/>
+						),
+					},
+				]),
+		{
+			key: "today",
+			label: W.today,
+			value: story.today,
+			figure: <Money value={story.today} notation="compact" />,
+			tone: "today",
+		},
+	];
+
+	return (
+		<SectionCard title={W.title} action={link}>
+			<Box sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
+				<Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 1, rowGap: 0.25 }}>
+					<Typography
+						variant="h2"
+						component="p"
+						sx={(theme) => ({
+							m: 0,
+							color: level
+								? theme.vars.palette.kosh.ink
+								: story.made > 0
+									? theme.vars.palette.kosh.pos
+									: theme.vars.palette.kosh.neg,
+						})}
+					>
+						{headline}
+						<Explain
+							title={INFO.made.title}
+							ask={INFO.made.ask}
+							body={INFO.made.body(
+								W.sum(
+									exact(story.today),
+									exact(story.takenOut),
+									exact(story.putIn),
+									hasStart ? exact(story.start) : null,
+									formatMoney(story.made),
+								),
+							)}
+						/>
+					</Typography>
+					{hasStart && (
+						<Typography variant="body2" component="span">
+							{W.since(formatDate(from))}
+						</Typography>
+					)}
+				</Box>
+
+				<BalanceBars
+					rows={[
+						{
+							label: hasStart ? W.startRow(formatDate(from)) : W.putInRow,
+							total: <Money value={story.start + story.putIn} notation="compact" />,
+							parts: inParts,
+						},
+						{
+							label: W.backRow,
+							total: <Money value={story.takenOut + story.today} notation="compact" />,
+							parts: outParts,
+						},
+					]}
+					difference={
+						level
+							? null
+							: story.made > 0
+								? { label: W.gained(`+${short(story.made)}`), tone: "pos" }
+								: { label: W.short(`−${short(-story.made)}`), tone: "neg" }
+					}
+				/>
+
 				<Box
-					component="ul"
-					sx={{ listStyle: "none", m: 0, p: 0, display: "flex", flexDirection: "column", gap: 1 }}
+					sx={(theme) => ({
+						display: "flex",
+						flexWrap: "wrap",
+						alignItems: "center",
+						columnGap: 2.5,
+						rowGap: 1,
+						pt: 1.5,
+						borderTop: `1px solid ${theme.vars.palette.kosh.line}`,
+					})}
 				>
-					{rows.map((row) => (
-						<Box
-							component="li"
-							key={row.key}
-							sx={[
-								{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 1.5 },
-								row.key === "closing" &&
-									((theme) => ({
-										mt: 0.5,
-										pt: 1.25,
-										borderTop: `1px solid ${theme.vars.palette.kosh.line}`,
-									})),
-							]}
-						>
-							<Typography variant="body2" component="span" sx={{ minWidth: 0 }}>
-								{labelOf(row, from, moved)}
+					<Typography variant="overline" component="h3" sx={{ m: 0, width: { xs: "100%", sm: "auto" } }}>
+						{W.madeOf}
+					</Typography>
+					{story.sources.map((source) => (
+						<Box key={source.key} sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
+							<Typography variant="body2" component="span">
+								{W.sources[source.key]}
 							</Typography>
+							<Explain title={W.sources[source.key]} body={SOURCE_INFO[source.key].body} />
 							<Money
-								value={row.amount}
-								sign={row.level ? "auto" : "always"}
-								spacedSign
-								tone={listTone(row)}
-								sx={{ fontWeight: 700, fontSize: "0.8125rem" }}
+								value={source.amount}
+								notation="compact"
+								sign="always"
+								tone={source.key === "fees" ? "neg" : "auto"}
+								sx={{ fontWeight: 700, fontSize: "0.875rem" }}
 							/>
 						</Box>
 					))}
 				</Box>
-			</SectionCard>
-		);
-	}
-
-	return (
-		<SectionCard
-			title={
-				<Typography variant="h2" component="span">
-					{OVERVIEW.moved.title}
-				</Typography>
-			}
-			action={link}
-		>
-			<Box
-				component="ol"
-				sx={{
-					listStyle: "none",
-					m: 0,
-					p: 0,
-					pt: 1,
-					display: "grid",
-					gridTemplateColumns: `repeat(${rows.length}, minmax(0, 1fr))`,
-					gap: GAP,
-					// From the top, so the bars share one baseline even when a label takes two lines.
-					alignItems: "start",
-				}}
-			>
-				{rows.map((row) => (
-					<Box
-						component="li"
-						key={row.key}
-						sx={{
-							display: "flex",
-							flexDirection: "column",
-							alignItems: "center",
-							gap: "2px",
-							minWidth: 0,
-							textAlign: "center",
-						}}
-					>
-						<Box aria-hidden sx={{ position: "relative", height: CHART_HEIGHT, width: "100%", mb: 0.75 }}>
-							{zero > 0 && (
-								<Box
-									sx={(theme) => ({
-										position: "absolute",
-										left: -GAP_PX / 2,
-										right: -GAP_PX / 2,
-										bottom: `${zero * 100}%`,
-										borderTop: `1px dashed ${theme.vars.palette.kosh.line2}`,
-									})}
-								/>
-							)}
-							<Bar row={row} />
-						</Box>
-						<Money value={row.amount} sign={row.level ? "auto" : "always"} spacedSign sx={{ fontWeight: 700 }} />
-						<Typography variant="caption">{labelOf(row, from, moved)}</Typography>
-					</Box>
-				))}
 			</Box>
 		</SectionCard>
 	);

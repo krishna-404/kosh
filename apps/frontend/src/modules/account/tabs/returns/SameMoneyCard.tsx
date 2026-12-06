@@ -1,10 +1,9 @@
 import { Typography } from "@connected-repo/ui-mui/data-display/Typography";
-import { Button } from "@connected-repo/ui-mui/form/Button";
 import { formatDate } from "@connected-repo/ui-mui/format/date";
 import { formatMoney, toNumber } from "@connected-repo/ui-mui/format/money";
 import { Banner } from "@connected-repo/ui-mui/kosh/Banner";
 import { CompareBar } from "@connected-repo/ui-mui/kosh/Bars";
-import { IconCalc, IconTrend } from "@connected-repo/ui-mui/kosh/icons";
+import { IconTrend } from "@connected-repo/ui-mui/kosh/icons";
 import { LineChart, type LineSeries } from "@connected-repo/ui-mui/kosh/LineChart";
 import { Money, Percent } from "@connected-repo/ui-mui/kosh/Money";
 import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
@@ -12,9 +11,10 @@ import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { useMediaQuery, useTheme } from "@connected-repo/ui-mui/theme/useTheme";
 import type { Returns } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { ACCOUNT } from "@frontend/copy/account.copy";
+import { INFO } from "@frontend/copy/info.copy";
 import { MONEY } from "@frontend/copy/money.copy";
+import { Explain } from "@frontend/modules/money/components/Explain";
 import { Fragment, type ReactNode } from "react";
-import { Link } from "react-router";
 import {
 	aheadParts,
 	aheadPhrase,
@@ -24,7 +24,6 @@ import {
 	countFlows,
 	sameMoneyLine,
 } from "../../account.utils";
-import { useTabLink } from "../../components/useTabLink";
 
 type Tone = LineSeries["tone"];
 
@@ -85,7 +84,6 @@ const Figures = ({ value, rate, withRate }: { value: ReactNode; rate: ReactNode;
 export const SameMoneyCard = ({ returns }: { returns: Returns }) => {
 	const theme = useTheme();
 	const phone = useMediaQuery(theme.breakpoints.down("md"));
-	const { linkTo } = useTabLink();
 
 	// Under a year, yearly rates would mislead: the rows show values only.
 	const withRate = !returns.flags.shortWindow;
@@ -136,6 +134,14 @@ export const SameMoneyCard = ({ returns }: { returns: Returns }) => {
 					</Typography>
 					<Typography variant="h2" sx={{ mt: 0.5 }}>
 						{ACCOUNT.sameMoneyTitle}
+						<Explain
+							title={INFO.sameMoney.title}
+							ask={INFO.sameMoney.ask}
+							body={[
+								INFO.sameMoney.body,
+								...returns.benchmarks.map((b) => ACCOUNT.measuredWith(b.name, b.proxy)),
+							].join(" ")}
+						/>
 					</Typography>
 					<Typography variant="body2" sx={{ mt: 0.5 }}>
 						{sameMoneyLine(countFlows(returns.trail.flows, returns.moved.opening))}
@@ -222,17 +228,6 @@ export const SameMoneyCard = ({ returns }: { returns: Returns }) => {
 					</Banner>
 				)}
 
-				<Box sx={{ display: "flex", justifyContent: { md: "flex-end" } }}>
-					<Button
-						variant="text"
-						startIcon={<IconCalc />}
-						component={Link}
-						to={linkTo("worked-out")}
-						fullWidth={phone}
-					>
-						{phone ? ACCOUNT.seeHowShort : ACCOUNT.seeHow}
-					</Button>
-				</Box>
 			</Box>
 		</SectionCard>
 	);

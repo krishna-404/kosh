@@ -1,7 +1,7 @@
 import type { AccountAction } from "@connected-repo/zod-schemas/kosh/corporate_actions.zod";
 import { kindWord } from "@frontend/copy/corporate_actions.copy";
 import { describe, expect, it } from "vitest";
-import { actionChange, actionLine, sourcesWords } from "./corporate_actions.utils";
+import { actionChange, actionHeading, sourcesWords } from "./corporate_actions.utils";
 
 const share = { id: "i1", symbol: "ALPHAX", name: "Alpha Industries", isin: "INE000A01011" };
 const other = { id: "i2", symbol: "BETAX", name: "Beta Holdings", isin: "INE000B01019" };
@@ -20,11 +20,12 @@ const BONUS: AccountAction = {
 };
 
 describe("a split, bonus or merger on an account", () => {
-	it("says the kind, the ex-date and what it did to the holding", () => {
-		expect(actionLine(BONUS)).toBe("Bonus · ex 3 Jun 2024 · 100 → 200 shares");
+	it("says the kind, the day it took effect and what it did to the holding", () => {
+		expect(actionHeading(BONUS)).toBe("Bonus · from 3 Jun 2024");
+		expect(actionChange(BONUS)).toEqual({ before: "100 shares", after: "200 shares" });
 		expect(
-			actionLine({ ...BONUS, actionType: "split", quantityBefore: "1200", quantityAfter: "12000" }),
-		).toBe("Split · ex 3 Jun 2024 · 1,200 → 12,000 shares");
+			actionChange({ ...BONUS, actionType: "split", quantityBefore: "1200", quantityAfter: "12000" }),
+		).toEqual({ before: "1,200 shares", after: "12,000 shares" });
 	});
 
 	it("names both companies for a merger or a demerger", () => {
@@ -35,14 +36,15 @@ describe("a split, bonus or merger on an account", () => {
 			quantityAfter: "75",
 			counterpart: other,
 		};
-		expect(actionChange(merger)).toBe("150 ALPHAX → 75 BETAX");
-		expect(actionChange({ ...merger, actionType: "demerger", quantityAfter: "30" })).toBe(
-			"150 ALPHAX, plus 30 BETAX",
-		);
+		expect(actionChange(merger)).toEqual({ before: "150 ALPHAX", after: "75 BETAX" });
+		expect(actionChange({ ...merger, actionType: "demerger", quantityAfter: "30" })).toEqual({
+			before: "150 ALPHAX",
+			after: "150 ALPHAX + 30 BETAX",
+		});
 	});
 
 	it("says only what was held when the ratio is not known yet", () => {
-		expect(actionChange({ ...BONUS, quantityAfter: null })).toBe("100 shares held going in");
+		expect(actionChange({ ...BONUS, quantityAfter: null })).toEqual({ held: "100 shares held going in" });
 	});
 
 	it("has a word for every kind, and makes one up readably for the rest", () => {

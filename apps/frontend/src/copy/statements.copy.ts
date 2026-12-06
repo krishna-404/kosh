@@ -119,7 +119,7 @@ export const QUESTIONS = {
 		label: "ISIN",
 		placeholder: "INE009A01021",
 		helper:
-			"12 letters and digits — on the contract note or in the broker’s holdings. Kosh uses it to tell exactly which share this is, for its price and for splits and bonuses.",
+			"12 letters and digits, on the contract note or the broker’s holdings page. It tells Kosh exactly which share this is.",
 		invalid: "That doesn’t look like an ISIN — 12 letters and digits, like INE009A01021.",
 		save: "Save ISIN",
 		done: (symbol: string): string => `ISIN saved — ${symbol} is now counted in holdings`,

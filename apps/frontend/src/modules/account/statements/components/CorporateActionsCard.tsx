@@ -1,14 +1,17 @@
 import { Skeleton } from "@connected-repo/ui-mui/feedback/Skeleton";
 import { Button } from "@connected-repo/ui-mui/form/Button";
 import { Banner } from "@connected-repo/ui-mui/kosh/Banner";
+import { BeforeAfter } from "@connected-repo/ui-mui/kosh/BeforeAfter";
 import { RowItem } from "@connected-repo/ui-mui/kosh/RowItem";
 import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { Tag } from "@connected-repo/ui-mui/kosh/Tag";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { ACCOUNT_ACTIONS } from "@frontend/copy/corporate_actions.copy";
+import { INFO } from "@frontend/copy/info.copy";
 import { STATEMENTS } from "@frontend/copy/statements.copy";
 import { errorWords } from "@frontend/modules/access/people.utils";
-import { actionLine, sourcesWords } from "../corporate_actions.utils";
+import { Explain } from "@frontend/modules/money/components/Explain";
+import { actionChange, actionHeading, sourcesWords } from "../corporate_actions.utils";
 import { useAccountActions } from "../statements.queries";
 import { ratioMark } from "../statements.utils";
 import { PlainList } from "./PlainList";
@@ -20,9 +23,9 @@ interface CorporateActionsCardProps {
 
 /**
  * The splits, bonuses and mergers that touched this account: when, what each
- * did to the quantity held, and where it was confirmed. Read-only — Kosh's
- * team decides them once, for everyone who held the share. One still being
- * checked says so, and is not counted yet.
+ * did to the quantity held (before → after), and where it was confirmed.
+ * Read-only — Kosh's team decides them once, for everyone who held the share.
+ * One still being checked says so, with an ⓘ, and is not counted yet.
  */
 export const CorporateActionsCard = ({ accountId }: CorporateActionsCardProps) => {
 	const actions = useAccountActions(accountId);
@@ -55,6 +58,7 @@ export const CorporateActionsCard = ({ accountId }: CorporateActionsCardProps) =
 			<PlainList>
 				{actions.data.map((action) => {
 					const confirmed = sourcesWords(action.sources);
+					const change = actionChange(action);
 					return (
 						<Box component="li" key={action.actionId}>
 							<RowItem
@@ -67,10 +71,18 @@ export const CorporateActionsCard = ({ accountId }: CorporateActionsCardProps) =
 								primary={`${action.share.symbol} · ${action.announcement}`}
 								secondary={
 									<>
-										{actionLine(action)}
+										{actionHeading(action)}
+										<Box component="span" sx={{ display: "block", my: 0.5 }}>
+											{"held" in change ? (
+												change.held
+											) : (
+												<BeforeAfter before={change.before} after={change.after} joiner={ACCOUNT_ACTIONS.became} />
+											)}
+										</Box>
 										{action.state === "review" ? (
-											<Box component="span" sx={{ display: "block", mt: 0.5 }}>
+											<Box component="span" sx={{ display: "inline-flex", alignItems: "center" }}>
 												<Tag tone="pending">{ACCOUNT_ACTIONS.beingChecked}</Tag>
+												<Explain {...INFO.beingChecked} />
 											</Box>
 										) : (
 											confirmed && (

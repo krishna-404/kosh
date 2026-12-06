@@ -110,7 +110,11 @@ Rules, enforced by `yarn lint:design` (blocking in CI):
 - Amounts and rates go through `<Money>` / `<Percent>`; never format by hand.
 - Say what happened with `useSnack()` (or `notify()` outside React).
 - Words come from `src/copy/*` — "Can view", "Can edit", "Owner", "person",
-  "remove"; never role, tenant, grant, revoke, user.
+  "remove"; never role, tenant, grant, revoke, user. Plain words over trade
+  terms ("Yearly return", not XIRR; "investment", not script).
+- What a figure or word means goes in an ⓘ beside it — `<Explain {...INFO.x} />`
+  (`modules/money/components/Explain.tsx`, notes in `copy/info.copy.ts`) — and
+  only where a person would ask. No "how it's worked out" pages or cards.
 
 ### UI Standards
 - **Motion**: 200–300ms transitions; honours reduced-motion (handled by the theme).

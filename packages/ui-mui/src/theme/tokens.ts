@@ -63,6 +63,9 @@ export interface KoshColors {
 	seriesGold: string;
 	seriesAlt: string;
 	onSeries: string;
+	// Money that came back out (withdrawals, dividends) beside the accent's
+	// "worth today": one hue, two steps, checked as a pair on each surface.
+	seriesBack: string;
 	// The money hero card (deep green, lime for growth)
 	heroBg: string;
 	heroInk: string;
@@ -119,6 +122,7 @@ export const lightColors: KoshColors = {
 	seriesGold: "#E0A100",
 	seriesAlt: "#8A5CF0",
 	onSeries: "#FFFFFF",
+	seriesBack: "#9BE7C4",
 	heroBg: "#0D3F35",
 	heroInk: "#F2FFF9",
 	heroInk2: "#C4E6D9",
@@ -172,6 +176,7 @@ export const darkColors: KoshColors = {
 	seriesGold: "#BC8A20",
 	seriesAlt: "#A277D4",
 	onSeries: "#0E1714",
+	seriesBack: "#2E6E5C",
 	heroBg: "#11493D",
 	heroInk: "#F2FFF9",
 	heroInk2: "#C4E6D9",

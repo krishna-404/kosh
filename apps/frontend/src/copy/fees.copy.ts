@@ -30,7 +30,7 @@ export const FEES = {
 		/** When one ran before and has stopped. */
 		titleNow: "No fund manager’s fee is set for this account now",
 		/** The one thing people get wrong, said plainly. */
-		body: "A fee the broker takes inside the account is already in the statements, and already counted. Set this only when the manager or adviser is paid from outside the account — by bank transfer, say.",
+		body: "Only for a fee paid from outside the account, by bank transfer say. Fees the broker takes are already counted.",
 		/** `charged`: it came to something, which stays counted. */
 		stopped: (date: string, charged: boolean): string =>
 			charged
@@ -64,12 +64,13 @@ export const FEES = {
 	/** A change already entered for a later day. */
 	next: (sentence: string): string => `Then: ${sentence}`,
 	/** Why Kosh needs telling. */
-	outside:
-		"This is paid from outside the account, so no statement shows it. Kosh works out what it comes to and shows every return after it.",
+	outside: "Paid from outside the account, so no statement shows it. Every return here is after it.",
 	ownerOnlyChange: "Only an owner can change this.",
 
 	// ─── How each kind is worked out (what the server really does) ───────
-	howTitle: "How it’s worked out",
+	howTitle: "How the fee is counted",
+	/** The ⓘ beside the arrangement, for a screen reader. */
+	howLabel: "How is the fee counted?",
 	/** `quarterEnds` is "31 Mar, 30 Jun, 30 Sept and 31 Dec"; `yearEnd` is "31 Mar" — as the kit writes dates. */
 	how: {
 		percent_of_assets: (quarterEnds: string): string =>

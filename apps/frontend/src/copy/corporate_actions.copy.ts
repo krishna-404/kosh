@@ -73,20 +73,21 @@ export const SOURCE_LABEL: Record<ConfirmationSource, string> = {
 /** On an account's Statements tab: read-only. */
 export const ACCOUNT_ACTIONS = {
 	title: "Splits, bonuses and mergers",
-	subtitle:
-		"Kosh’s team checks each one, once, for everyone who held the share. Each changes what this account holds from its ex-date.",
-	exDate: (date: string): string => `ex ${date}`,
-	/** "100 → 200 shares". */
-	shares: (before: string, after: string): string => `${before} → ${after} shares`,
+	subtitle: "They change how many shares you hold. Kosh’s team confirms each one.",
+	/** The day it took effect (the ex-date). */
+	exDate: (date: string): string => `from ${date}`,
+	/** One side of the change: "200 shares". */
+	shares: (quantity: string): string => `${quantity} shares`,
+	/** One side of a merger's change: "75 BETAX". */
+	holding: (quantity: string, symbol: string): string => `${quantity} ${symbol}`,
+	/** A demerger's after: the holding stays, the new company's shares are added. */
+	plus: (before: string, symbol: string, after: string, counterpart: string): string =>
+		`${before} ${symbol} + ${after} ${counterpart}`,
+	/** Said to a screen reader where the arrow is: "100 shares became 200 shares". */
+	became: "became",
 	/** When the ratio is not known yet. */
 	heldGoingIn: (before: string): string => `${before} shares held going in`,
-	/** A merger: "150 ALPHAX → 75 BETAX". */
-	becomes: (before: string, symbol: string, after: string, counterpart: string): string =>
-		`${before} ${symbol} → ${after} ${counterpart}`,
-	/** A demerger: the holding stays, the new company's shares are added. */
-	plus: (before: string, symbol: string, after: string, counterpart: string): string =>
-		`${before} ${symbol}, plus ${after} ${counterpart}`,
-	beingChecked: "Being checked — not counted yet",
+	beingChecked: "Being checked",
 	confirmedBy: (sources: string): string => `Confirmed by ${sources}`,
 	loadFailed: "Couldn’t load the splits, bonuses and mergers.",
 } as const;

@@ -26,7 +26,7 @@ export const MONEY = {
 	scopeGone: "That selection isn’t there any more, so this shows everything you can see.",
 
 	// Returns
-	xirr: "Return (XIRR)",
+	xirr: "Yearly return",
 	aYear: "a year",
 	sameMoneyIn: (name: string): string => `Same money in ${name}`,
 	wouldBe: "would be",
@@ -49,7 +49,7 @@ export const MONEY = {
 	unpriced: (count: number): string =>
 		count === 1 ? "1 holding has no market price yet and is counted at the price last paid." : `${count} holdings have no market price yet and are counted at the price last paid.`,
 	questionsWaiting: (count: number): string =>
-		count === 1 ? "1 question is waiting. Figures use the best guess until it’s answered." : `${count} questions are waiting. Figures use the best guess until they’re answered.`,
+		count === 1 ? "1 question needs an answer. Until then, figures use Kosh’s best guess." : `${count} questions need an answer. Until then, figures use Kosh’s best guess.`,
 
 	// A fund manager's fee paid from outside the account: every return is after it
 	fees: {

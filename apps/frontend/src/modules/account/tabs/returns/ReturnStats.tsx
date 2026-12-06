@@ -6,6 +6,8 @@ import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { useMediaQuery, useTheme } from "@connected-repo/ui-mui/theme/useTheme";
 import type { Returns } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { ACCOUNT } from "@frontend/copy/account.copy";
+import { INFO } from "@frontend/copy/info.copy";
+import { Explain } from "@frontend/modules/money/components/Explain";
 import { FeeEffectNote } from "@frontend/modules/money/components/FeeEffectNote";
 import { countFlows } from "../../account.utils";
 
@@ -13,6 +15,7 @@ import { countFlows } from "../../account.utils";
  * The four figures at the top of Returns: what it is worth, what went in,
  * what came out, and the yearly rate that connects them. With under a year
  * of history a yearly rate would mislead, so the growth so far stands in.
+ * An ⓘ says what a figure means where a person would ask.
  */
 export const ReturnStats = ({ returns }: { returns: Returns }) => {
 	const theme = useTheme();
@@ -21,6 +24,7 @@ export const ReturnStats = ({ returns }: { returns: Returns }) => {
 	const since = formatMonth(returns.window.from);
 	const short = returns.flags.shortWindow;
 	const rate = short ? returns.growth : returns.xirr;
+	const dividendsToBank = Number(returns.moved.dividendsToBank ?? 0) > 0;
 
 	return (
 		<SectionCard>
@@ -33,7 +37,12 @@ export const ReturnStats = ({ returns }: { returns: Returns }) => {
 			>
 				<Stat
 					size={phone ? "lg" : "md"}
-					label={ACCOUNT.valueToday}
+					label={
+						<>
+							{ACCOUNT.valueToday}
+							<Explain {...INFO.valueToday} />
+						</>
+					}
 					value={<Money value={returns.value} figure={phone} />}
 					sx={{ gridColumn: { xs: "1 / -1", md: "auto" } }}
 				/>
@@ -51,12 +60,20 @@ export const ReturnStats = ({ returns }: { returns: Returns }) => {
 					sx={{ order: { xs: 3, md: 0 } }}
 				/>
 				<Stat
-					label={ACCOUNT.takenOut}
+					label={
+						<>
+							{ACCOUNT.takenOut}
+							<Explain
+								title={INFO.takenOut.title}
+								body={dividendsToBank ? INFO.takenOut.body : INFO.takenOut.bodyNoDividends}
+							/>
+						</>
+					}
 					value={<Money value={returns.moved.takenOut} />}
 					hint={
 						// The server counts withdrawals proper; dividends (paid straight to the bank) are said apart.
 						returns.moved.withdrawals !== undefined
-							? ACCOUNT.takenOutHint(returns.moved.withdrawals, Number(returns.moved.dividendsToBank ?? 0) > 0)
+							? ACCOUNT.takenOutHint(returns.moved.withdrawals, dividendsToBank)
 							: flows.capped
 								? undefined
 								: ACCOUNT.withdrawals(flows.withdrawals)
@@ -64,7 +81,12 @@ export const ReturnStats = ({ returns }: { returns: Returns }) => {
 					sx={{ order: { xs: 4, md: 0 } }}
 				/>
 				<Stat
-					label={short ? ACCOUNT.growthSoFar : ACCOUNT.returnXirr}
+					label={
+						<>
+							{short ? ACCOUNT.growthSoFar : ACCOUNT.returnXirr}
+							<Explain {...(short ? INFO.growth : INFO.xirr)} />
+						</>
+					}
 					value={<Percent value={rate} tone="auto" />}
 					hint={
 						<>
