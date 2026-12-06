@@ -28,7 +28,7 @@ import { presentedToken, tokenMatches } from "./lib/guard.superadmin_mcp";
 
 const SECRET = "s".repeat(48);
 const SEALED = "SEALED-NEVER-SHOWN";
-const ALPHAX = "INE001A01011";
+const ALPHAX = "INETK1A01011";
 
 const csv = (rows: string[]) => rows.join("\n");
 const LEDGER = csv([

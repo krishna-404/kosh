@@ -89,7 +89,7 @@ export const apply = rpcPortfolioProcedure
 
 ### Testing
 - **Vitest**: Test all CRUD operations against the real test database. `defaultContext` (from `test/setup.ts`) is a signed-in user; `createUserAndLogin()` makes another. Drive routers with `createRouterClient(router, { context })`, or call services inside `requestContext.run(await loadAccess(user), ...)`. Any new endpoint that touches an account needs a test for each level (see `access.test.ts`).
-- **Shared rows stay untouched in tests**: test files run side by side, each in its own transaction, so a row they all reach (`market_state` id 1) written in one stays locked until that test ends and stalls the others. After adding price bars, call `clearSeriesCache()`; never bump `pricesVersion`.
+- **Shared rows stay untouched in tests**: test files run side by side, each in its own transaction, so a row they all reach (`market_state` id 1) written in one stays locked until that test ends and stalls the others. After adding price bars, call `clearSeriesCache()`; never bump `pricesVersion`. A share a test's statement adds is such a row too: each test file makes up ISINs with an issuer tag of its own (`INETA1A01011` in one file, `INETB…` in the next; take an unused tag), or two files adding the same share wait on each other.
 
 ## Quick Reference
 - **DB**: `yarn db g <name>`, `yarn db up`, `yarn db seed`

@@ -142,8 +142,8 @@ describe("Kosh's team", () => {
 		).id;
 		const tradebook = [
 			"symbol,isin,trade_date,exchange,segment,series,trade_type,auction,quantity,price,trade_id,order_id,order_execution_time",
-			"ALPHAX,INE001A01011,2024-12-02,NSE,EQ,EQ,buy,false,10,100,T1,O1,2024-12-02T10:00:00",
-			"BETAX,INE002B01012,2024-12-02,NSE,EQ,EQ,buy,false,5,50,T2,O2,2024-12-02T10:00:00",
+			"ALPHAX,INETC1A01011,2024-12-02,NSE,EQ,EQ,buy,false,10,100,T1,O1,2024-12-02T10:00:00",
+			"BETAX,INETC2B01012,2024-12-02,NSE,EQ,EQ,buy,false,5,50,T2,O2,2024-12-02T10:00:00",
 		].join("\n");
 		await createRouterClient(importsRouter, { context }).apply({
 			accountId: account,
@@ -151,7 +151,7 @@ describe("Kosh's team", () => {
 			contentBase64: Buffer.from(tradebook).toString("base64"),
 		});
 		const alphax = (
-			await db.instruments.where({ isin: "INE001A01011" }).select("id").take()
+			await db.instruments.where({ isin: "INETC1A01011" }).select("id").take()
 		).id;
 		await db.priceBars.create({
 			instrumentId: alphax,

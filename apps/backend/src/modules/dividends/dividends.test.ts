@@ -47,7 +47,7 @@ async function signUp(): Promise<Person> {
 	return as(session);
 }
 
-const ALPHAX = "INE001A01011";
+const ALPHAX = "INETL1A01011";
 const tradebook = (rows: string[]) =>
 	[
 		"symbol,isin,trade_date,exchange,segment,series,trade_type,auction,quantity,price,trade_id,order_id,order_execution_time",

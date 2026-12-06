@@ -25,10 +25,10 @@ import { syncMarketData } from "./services/sync.market.service";
 // it. The files have the real layouts (old bhavcopy, UDiFF bhavcopy, AMFI's
 // NAVAll, mfapi's JSON) with invented securities.
 
-const ALPHAX = "INE001A01011";
-const BETAX = "INE002B01010";
+const ALPHAX = "INETE1A01011";
+const BETAX = "INETE2B01010";
 const FUND = "INF000F01019"; // a mutual fund: not listed on NSE
-const GAMMAX = "INE003C01019"; // listed on BSE only
+const GAMMAX = "INETE3C01019"; // listed on BSE only
 
 const zip = (name: string, text: string) =>
 	Buffer.from(zipSync({ [name]: Buffer.from(text) }));
@@ -394,7 +394,7 @@ describe("Market data", () => {
 
 	it("follows a share through a change of ISIN, as a face-value split brings", async () => {
 		// From the 11th ALPHAX trades under a new number on the same share line.
-		const NEXT = "INE001A01029";
+		const NEXT = "INETE1A01029";
 		const saved = { ...DAYS };
 		DAYS["2024-07-11"] = udiffBhavcopy([
 			["ALPHAX", NEXT, "20.9"],
@@ -446,7 +446,7 @@ describe("Market data", () => {
 	});
 
 	it("takes a statement's newer ISIN as the same share — without letting the statement rename it", async () => {
-		const NEXT = "INE001A01029";
+		const NEXT = "INETE1A01029";
 		await upload(
 			"later.csv",
 			tradebook([

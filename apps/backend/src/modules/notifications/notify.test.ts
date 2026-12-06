@@ -63,7 +63,7 @@ const sentTo = (userId: string, kind: string) =>
 
 const TRADEBOOK = [
 	"symbol,isin,trade_date,exchange,segment,series,trade_type,auction,quantity,price,trade_id,order_id,order_execution_time",
-	"ALPHAX,INE001A01011,2025-09-04,NSE,EQ,EQ,buy,false,10.000000,100.000000,TB1,OB1,2025-09-04T10:00:00",
+	"ALPHAX,INETF1A01011,2025-09-04,NSE,EQ,EQ,buy,false,10.000000,100.000000,TB1,OB1,2025-09-04T10:00:00",
 	"NEWLIST,,2025-09-08,BSE,EQ,B,buy,false,50.000000,10.000000,TB3,OB3,2025-09-08T12:00:00",
 ].join("\n");
 

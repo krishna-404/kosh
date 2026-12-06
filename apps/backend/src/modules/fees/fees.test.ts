@@ -42,7 +42,7 @@ async function signUp(): Promise<Person> {
 	return as(session);
 }
 
-const ALPHAX = "INE001A01011";
+const ALPHAX = "INETA1A01011";
 const LEDGER_HEADER =
 	"particulars,posting_date,cost_center,voucher_type,debit,credit,net_balance";
 const ledger = (lines: string[], closing: string) =>

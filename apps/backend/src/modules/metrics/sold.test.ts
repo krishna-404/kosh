@@ -28,8 +28,10 @@ const as = (context: Session) => ({
 	money: createRouterClient(moneyRouter, { context }),
 });
 
-const ALPHAX = "INE001A01011";
-const BETAX = "INE002B01012";
+// Shares no other test file uses: test files run side by side, each inside its own
+// open transaction, and two of them adding the same new share would wait on each other.
+const ALPHAX = "INETM1A01011";
+const BETAX = "INETM2B01012";
 const TRADEBOOK = [
 	"symbol,isin,trade_date,exchange,segment,series,trade_type,auction,quantity,price,trade_id,order_id,order_execution_time",
 	`ALPHAX,${ALPHAX},2024-01-02,NSE,EQ,EQ,buy,false,100,500,T1,O1,2024-01-02T10:00:00`,

@@ -29,8 +29,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 //   1 Jul 2024  and 50 more at ₹290
 //   "today" is 1 Jan 2025; ALPHAX closed at ₹300.
 
-const ALPHAX = "INE001A01011";
-const BETAX = "INE002B01012";
+const ALPHAX = "INETG1A01011";
+const BETAX = "INETG2B01012";
 
 const tradebook = (rows: string[]) =>
 	[
@@ -291,7 +291,7 @@ describe("What NSE announced", () => {
 			{ actionType: "share_credit", exDate: "2024-10-08" },
 		]);
 	});
-	const GAMMAX = "INE003C01013";
+	const GAMMAX = "INETG3C01013";
 	/** NSE's price file for 15 Nov, ALPHAX's last day: both shares' closes. */
 	const closedOn15Nov = async (gammaxClose: string) => {
 		const csv = [
@@ -541,7 +541,7 @@ describe("What NSE announced", () => {
 
 	it("does not take another company's notice filed under the same symbol", async () => {
 		filings = {
-			ALPHAX: [{ ...recordDateNotice, sm_isin: "INE999Z01019" }],
+			ALPHAX: [{ ...recordDateNotice, sm_isin: "INETG9Z01019" }],
 		};
 		await closedOn15Nov("25.25");
 		await swappedFor("1725");

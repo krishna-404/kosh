@@ -41,8 +41,8 @@ const TRADEBOOK_HEADER =
 	"symbol,isin,trade_date,exchange,segment,series,trade_type,auction,quantity,price,trade_id,order_id,order_execution_time";
 const TRADEBOOK = [
 	TRADEBOOK_HEADER,
-	"ALPHAX,INE001A01011,2025-09-04,NSE,EQ,EQ,buy,false,10.000000,100.000000,TB1,OB1,2025-09-04T10:00:00",
-	"BETAX,INE002B01010,2025-09-04,BSE,EQ,A,buy,false,5.000000,200.000000,TB2,OB2,2025-09-04T11:00:00",
+	"ALPHAX,INETJ1A01011,2025-09-04,NSE,EQ,EQ,buy,false,10.000000,100.000000,TB1,OB1,2025-09-04T10:00:00",
+	"BETAX,INETJ2B01010,2025-09-04,BSE,EQ,A,buy,false,5.000000,200.000000,TB2,OB2,2025-09-04T11:00:00",
 	// The broker left the ISIN blank (a fresh listing): Kosh will ask.
 	"NEWLIST,,2025-09-08,BSE,EQ,B,buy,false,50.000000,10.000000,TB3,OB3,2025-09-08T12:00:00",
 ].join("\n");
@@ -81,8 +81,8 @@ const HOLDINGS = [
 	"Client ID,ZZ0000,,,",
 	"Equity Holdings Statement as on 2025-10-31,,,,",
 	"Symbol,ISIN,Sector,Quantity Available,Average Price",
-	"ALPHAX,INE001A01011,IT,10,100.00",
-	"BETAX,INE002B01010,FMCG,5,200.00",
+	"ALPHAX,INETJ1A01011,IT,10,100.00",
+	"BETAX,INETJ2B01010,FMCG,5,200.00",
 ].join("\n");
 
 const file = (accountId: string, fileName: string, text: string) => ({
@@ -125,9 +125,9 @@ describe("Statements", () => {
 			"My Groww account — trades",
 			"",
 			"Date,Type,Symbol,ISIN,Quantity,Price",
-			'02-04-2024,Buy,INFY,INE009A01021,10,"1,480.50"',
-			'02-04-2024,Buy,INFY,INE009A01021,10,"1,480.50"',
-			"17/09/2024,Sell,INFY,INE009A01021,4,1905",
+			'02-04-2024,Buy,INFY,INETJ9A01021,10,"1,480.50"',
+			'02-04-2024,Buy,INFY,INETJ9A01021,10,"1,480.50"',
+			"17/09/2024,Sell,INFY,INETJ9A01021,4,1905",
 			"5 Nov 2024,buy,SOMEFUND,,25.5,40",
 		].join("\n");
 		const CASH = [
@@ -260,7 +260,7 @@ describe("Statements", () => {
 		const trades = (date: string) =>
 			[
 				TRADEBOOK_HEADER,
-				`ALPHAX,INE001A01011,${date},NSE,EQ,EQ,buy,false,1,100,TX1,OX1,${date}T10:00:00`,
+				`ALPHAX,INETJ1A01011,${date},NSE,EQ,EQ,buy,false,1,100,TX1,OX1,${date}T10:00:00`,
 			].join("\n");
 
 		it("refuses a date centuries off, or one that has not come — nothing is worked out from then", async () => {
@@ -280,7 +280,7 @@ describe("Statements", () => {
 				file(zerodha, "future.csv", trades("2999-01-01")),
 			);
 			expect(future.problem?.message).toMatch(/hasn’t come yet/);
-			expect(await db.instruments.where({ isin: "INE001A01011" }).count()).toBe(
+			expect(await db.instruments.where({ isin: "INETJ1A01011" }).count()).toBe(
 				0,
 			);
 		});
@@ -358,7 +358,7 @@ describe("Statements", () => {
 				await problem(
 					zerodha,
 					"dividends.csv",
-					"Symbol,ISIN,Ex-Date,Quantity,Dividend Per Share,Net Dividend Amount\nALPHAX,INE001A01011,2025-08-01,10,2,20",
+					"Symbol,ISIN,Ex-Date,Quantity,Dividend Per Share,Net Dividend Amount\nALPHAX,INETJ1A01011,2025-08-01,10,2,20",
 				),
 			).toBe("unsupported");
 			// Nothing was written by looking.
@@ -502,8 +502,8 @@ describe("Statements", () => {
 					zerodha,
 					"holdings-fixed.csv",
 					HOLDINGS.replace(
-						"ALPHAX,INE001A01011,IT,10",
-						"ALPHAX,INE001A01011,IT,12",
+						"ALPHAX,INETJ1A01011,IT,10",
+						"ALPHAX,INETJ1A01011,IT,12",
 					),
 				),
 			);

@@ -45,7 +45,7 @@ async function signUp(): Promise<Person> {
 	return as(session);
 }
 
-const ALPHAX = "INE001A01011";
+const ALPHAX = "INETH1A01011";
 const tradebook = (rows: string[]) =>
 	[
 		"symbol,isin,trade_date,exchange,segment,series,trade_type,auction,quantity,price,trade_id,order_id,order_execution_time",
@@ -468,7 +468,7 @@ describe("Corporate actions", () => {
 				"holdings.csv",
 				holdingsFile([
 					`ALPHAX,${ALPHAX},IT,250,300.00`,
-					"GHOSTX,INE009Z01019,IT,10,50.00",
+					"GHOSTX,INETH9Z01019,IT,10,50.00",
 				]),
 			),
 		);
@@ -568,7 +568,7 @@ describe("Corporate actions", () => {
 			await db.instruments
 				.create({
 					kind: "equity",
-					isin: "INE002B01011",
+					isin: "INETH2B01011",
 					symbolCanonical: "BETAX",
 					name: "Beta Industries Ltd",
 					currency: "INR",

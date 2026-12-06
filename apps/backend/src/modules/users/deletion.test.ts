@@ -37,8 +37,8 @@ async function signUp() {
 
 const TRADEBOOK = [
 	"symbol,isin,trade_date,exchange,segment,series,trade_type,auction,quantity,price,trade_id,order_id,order_execution_time",
-	"ALPHAX,INE001A01011,2025-09-04,NSE,EQ,EQ,buy,false,10.000000,100.000000,TB1,OB1,2025-09-04T10:00:00",
-	"ALPHAX,INE001A01011,2025-09-05,NSE,EQ,EQ,sell,false,4.000000,110.000000,TB2,OB2,2025-09-05T10:00:00",
+	"ALPHAX,INETB1A01011,2025-09-04,NSE,EQ,EQ,buy,false,10.000000,100.000000,TB1,OB1,2025-09-04T10:00:00",
+	"ALPHAX,INETB1A01011,2025-09-05,NSE,EQ,EQ,sell,false,4.000000,110.000000,TB2,OB2,2025-09-05T10:00:00",
 ].join("\n");
 
 const sentTo = (userId: string, kind: string) =>
