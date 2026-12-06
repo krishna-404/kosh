@@ -93,7 +93,9 @@ describe("Money", () => {
 				source: "test",
 			})),
 		);
-		await db.marketState.where({ id: 1 }).increment("pricesVersion");
+		// The series cache, not the market's prices version: that row is shared by
+		// every test file running at once, and a write here holds it until the test ends.
+		clearSeriesCache();
 	};
 	const benchmark = async (slug: string) =>
 		(await db.instruments.where({ slug }).select("id").take()).id;
