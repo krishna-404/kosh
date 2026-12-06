@@ -70,7 +70,7 @@ Every change leaves the code at least as modular as it found it. Run the `hygien
 - **Check**: `yarn lint`, `yarn format`, `yarn check-types`, `yarn knip`, `yarn lint:sql`
 - **Gates**: `.githooks` (set by `yarn install`): pre-commit runs Biome and the raw-SQL guard on staged files; pre-push runs the raw-SQL guard, knip and check-types. CI blocks on lint, knip, the raw-SQL guard, high or critical advisories in production dependencies (`yarn audit --groups dependencies`), the design guard, tests, e2e and both Docker images. Something used only from an ignored place (a migration, a console not built yet) is exported with a `/** @public */` note, not left for knip to flag.
 - **DB**: `yarn db g <name>`, `yarn db up`, `yarn db seed`
-- **Production data**: the read-only `kosh-superadmin` MCP (`.mcp.json`; needs `KOSH_SUPERADMIN_URL`, the key arrives as a network secret). Quote only what the task needs; real data never enters the repo. See `apps/backend/src/modules/superadmin-mcp/AGENTS.md`.
+- **Production data**: the read-only `kosh-superadmin` MCP (`.mcp.json`; needs `KOSH_SUPERADMIN_URL`, the key arrives as a network secret). Quote only what the task needs; real data never enters the repo. No free SQL: when a task needs data no tool gives, add the tool (recipe in `apps/backend/src/modules/superadmin-mcp/AGENTS.md`).
 
 ## Module Deep Dives
 - [apps/backend/AGENTS.md](apps/backend/AGENTS.md)
