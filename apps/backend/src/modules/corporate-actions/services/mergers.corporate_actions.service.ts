@@ -23,7 +23,9 @@ import { filingsAt, lastTradeOf } from "./filings.corporate_actions.service";
 // record of it done: the two
 // voices ADR-025 asks for. The ratio comes from the account's counts; the two
 // shares' closes on the old one's last day check it, and hold it back for a
-// reviewer when they clearly disagree. Without NSE's notice it waits.
+// reviewer when they clearly disagree — above all when the old share was worth
+// more than its new shares, which means something else was paid on top.
+// Without NSE's notice it waits.
 
 interface Swap {
 	instrumentId: string;
@@ -91,10 +93,13 @@ export async function judgeSwap(row: Swap): Promise<SwapVerdict> {
 			factor: closes.old / closes.new,
 			detail: prices ?? undefined,
 		});
-	if (verdict === "disagrees")
+	if (closes && verdict === "disagrees")
 		return {
 			state: "review",
-			reason: `The two shares' prices do not fit ×${shown(factor)}: ${prices}`,
+			reason:
+				closes.old > closes.new * factor
+					? `${out} traded above what its ${into} shares were worth (×${shown(factor)}): cash or another security may have come on top. ${prices}`
+					: `The two shares' prices do not fit ×${shown(factor)}: ${prices}`,
 			confirmations: found,
 		};
 	if (notice) return { state: "applies", reason: null, confirmations: found };

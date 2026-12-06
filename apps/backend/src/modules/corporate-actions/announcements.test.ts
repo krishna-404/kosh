@@ -556,4 +556,18 @@ describe("What NSE announced", () => {
 			detail: "GAMMAX's record date for the scheme: 2024-11-18",
 		});
 	});
+	it("holds a merger whose old share was worth more than its new shares: something came on top", async () => {
+		filings = { ALPHAX: [recordDateNotice] };
+		// ₹290 against 11.5 × ₹23 = ₹264.50: 10% more than the shares it became.
+		await closedOn15Nov("23");
+		await swappedFor("1725");
+		const action = await db.corporateActions
+			.where({ instrumentId: alphax, actionType: "merger" })
+			.select("state", "stateReason")
+			.take();
+		expect(action.state).toBe("review");
+		expect(action.stateReason).toMatch(
+			/^ALPHAX traded above what its GAMMAX shares were worth \(×11\.5\): cash or another security may have come on top/,
+		);
+	});
 });

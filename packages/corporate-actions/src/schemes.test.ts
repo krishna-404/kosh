@@ -117,7 +117,11 @@ describe("NSE's notices of a scheme", () => {
 	it("checks the ratio against the two shares' closes on the old one's last day", () => {
 		// HDFC ₹2,722 and HDFC Bank ₹1,641 on 12 July 2023: 42 for 25 is ×1.68.
 		expect(ratioVerdict(42 / 25, 2722, 1641)).toBe("agrees");
-		expect(ratioVerdict(42 / 25, 2722, 1641 * 1.15)).toBe("unclear");
+		// The usual discount while holders wait for the new shares: 6% below.
+		expect(ratioVerdict(11.5, 5834, 539.95)).toBe("agrees");
+		expect(ratioVerdict(11.5, 5834 * 0.88, 539.95)).toBe("unclear");
+		// Worth more than its new shares: cash or another security came on top.
+		expect(ratioVerdict(11.5, 539.95 * 11.5 * 1.08, 539.95)).toBe("disagrees");
 		expect(ratioVerdict(3, 2722, 1641)).toBe("disagrees");
 		expect(ratioVerdict(42 / 25, 2722, 0)).toBe("unclear");
 	});

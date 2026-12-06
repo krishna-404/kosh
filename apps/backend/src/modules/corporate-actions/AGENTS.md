@@ -17,7 +17,8 @@ reductions and arrangements always wait for a reviewer (the other company and th
 not in the feed). A merger read from a holdings swap is judged by `mergers`: it counts once NSE's
 notice of the scheme (the old share's record date or trading suspension for it, or the new
 company's allotment under it; `packages/corporate-actions/schemes.ts`) falls when the old share
-stopped trading, unless the two shares' closes that day contradict the ratio by over 20%.
+stopped trading, unless the two shares' closes that day contradict the ratio (`ratioVerdict`: over 20%
+below it, or over 5% above — worth more than its new shares means cash or another security came on top).
 Announcements are read only under the share's own ISINs, never by symbol alone. Dividends: see
 `modules/dividends`.
 

@@ -73,9 +73,13 @@ export const sameShareLine = (a: string, b: string): boolean =>
 
 /**
  * One company's shares swapped for another's: just before the swap, the old
- * share trades at the ratio times the new one (anyone could buy one to get
- * the other). The closes on its last trading day confirm the ratio when they
- * stand within 10% of it, and contradict it beyond 20%.
+ * share trades a little below the ratio times the new one — whoever buys it
+ * waits for the new shares before they can sell (4–6% below is common in the
+ * last days). Up to 10% below, or 3% above, the
+ * closes confirm the ratio. More than 5% above, the old share was worth more
+ * than its new shares — cash or another security paid on top, which the ratio
+ * leaves out — and more than 20% below is another ratio: either way they
+ * disagree.
  */
 export function ratioVerdict(
 	factor: number,
@@ -83,6 +87,7 @@ export function ratioVerdict(
 	closeNew: number,
 ): "agrees" | "disagrees" | "unclear" {
 	if (!(factor > 0) || !(closeOld > 0) || !(closeNew > 0)) return "unclear";
-	if (near(closeOld / closeNew, factor, 0.1)) return "agrees";
-	return near(closeOld / closeNew, factor, 0.2) ? "unclear" : "disagrees";
+	const gap = closeOld / (closeNew * factor) - 1;
+	if (gap >= -0.1 && gap <= 0.03) return "agrees";
+	return gap > 0.05 || gap < -0.2 ? "disagrees" : "unclear";
 }
