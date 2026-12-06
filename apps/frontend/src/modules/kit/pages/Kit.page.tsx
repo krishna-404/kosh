@@ -3,12 +3,15 @@ import { Button } from "@connected-repo/ui-mui/form/Button";
 import { TextField } from "@connected-repo/ui-mui/form/TextField";
 import { formatDate } from "@connected-repo/ui-mui/format/date";
 import { formatMoney } from "@connected-repo/ui-mui/format/money";
+import { BalanceBars } from "@connected-repo/ui-mui/kosh/BalanceBars";
 import { Banner } from "@connected-repo/ui-mui/kosh/Banner";
 import { CompareBar, DivergingBar, ProgressTrack } from "@connected-repo/ui-mui/kosh/Bars";
+import { BeforeAfter } from "@connected-repo/ui-mui/kosh/BeforeAfter";
 import { BrokerMark } from "@connected-repo/ui-mui/kosh/BrokerMark";
 import { EmptyState, SpotIcon } from "@connected-repo/ui-mui/kosh/EmptyState";
 import { FilterChips } from "@connected-repo/ui-mui/kosh/FilterChips";
 import { AvatarStack, HolderAvatar } from "@connected-repo/ui-mui/kosh/HolderAvatar";
+import { InfoButton } from "@connected-repo/ui-mui/kosh/InfoButton";
 import {
 	IconAdd,
 	IconAddPerson,
@@ -343,7 +346,14 @@ export default function KitPage() {
 						hint="Everything you can see"
 					/>
 					<Stat
-						label="Your return"
+						label={
+							<>
+								Your return
+								<InfoButton label="What is Your return?" title="Your return">
+									How fast your money grew each year, counting when each rupee went in and came out.
+								</InfoButton>
+							</>
+						}
 						value={<Percent value={0.139} tone="pos" />}
 						hint="a year, timing included"
 					/>
@@ -378,7 +388,53 @@ export default function KitPage() {
 						<DivergingBar value={2.4} max={9} />
 						<DivergingBar value={-8.9} max={9} />
 						<ProgressTrack value={0.6} ariaLabel="History complete" sx={{ width: 200 }} />
+						<BeforeAfter before="100 shares" after="200 shares" joiner="became" />
 					</Box>
+				</Box>
+			</SectionCard>
+
+			<SectionCard title="What went in, what came of it">
+				<Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 4 }}>
+					<BalanceBars
+						rows={[
+							{
+								label: "You put in",
+								total: <Money value="2600000" notation="compact" />,
+								parts: [
+									{ key: "in", label: "Put in", value: 26, figure: <Money value="2600000" notation="compact" />, tone: "in" },
+								],
+							},
+							{
+								label: "You took out, plus what it’s worth today",
+								total: <Money value="3302000" notation="compact" />,
+								parts: [
+									{ key: "out", label: "Taken out", value: 4, figure: <Money value="400000" notation="compact" />, tone: "back" },
+									{ key: "today", label: "Worth today", value: 29.02, figure: <Money value="2902000" notation="compact" />, tone: "today" },
+								],
+							},
+						]}
+						difference={{ label: "+₹7.02 L made", tone: "pos" }}
+					/>
+					<BalanceBars
+						rows={[
+							{
+								label: "Worth on 1 Apr 2024, plus what you put in",
+								total: <Money value="1500000" notation="compact" />,
+								parts: [
+									{ key: "start", label: "Worth on 1 Apr 2024", value: 10, figure: <Money value="1000000" notation="compact" />, tone: "start" },
+									{ key: "in", label: "Put in", value: 5, figure: <Money value="500000" notation="compact" />, tone: "in" },
+								],
+							},
+							{
+								label: "You took out, plus what it’s worth today",
+								total: <Money value="1320000" notation="compact" />,
+								parts: [
+									{ key: "today", label: "Worth today", value: 13.2, figure: <Money value="1320000" notation="compact" />, tone: "today" },
+								],
+							},
+						]}
+						difference={{ label: "−₹1.8 L lost", tone: "neg" }}
+					/>
 				</Box>
 			</SectionCard>
 

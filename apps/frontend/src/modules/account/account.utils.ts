@@ -17,7 +17,7 @@ import { firstNameOf } from "@frontend/modules/access/people.utils";
 // ─── Tabs ────────────────────────────────────────────────────────────────
 
 /** Every tab, in the order the page shows them. The value is what `?tab=` carries. */
-export const ACCOUNT_TABS = ["returns", "holdings", "cash", "statements", "worked-out"] as const;
+export const ACCOUNT_TABS = ["returns", "holdings", "cash", "statements"] as const;
 export type AccountTab = (typeof ACCOUNT_TABS)[number];
 
 /** Uploading, undoing and answering need Can edit or Owner. */
@@ -27,7 +27,10 @@ export const canEditAccount = (level: AccessLevel): boolean => level !== "view";
 export const tabsFor = (level: AccessLevel): AccountTab[] =>
 	ACCOUNT_TABS.filter((tab) => tab !== "statements" || canEditAccount(level));
 
-/** The tab an address asks for; Returns when it names none, or one this level does not see. */
+/**
+ * The tab an address asks for; Returns when it names none, one this level does
+ * not see, or one that is gone (the old "worked-out" tab's figures are on Returns).
+ */
 export const tabFromParam = (raw: string | null, level: AccessLevel): AccountTab =>
 	tabsFor(level).find((tab) => tab === raw) ?? "returns";
 
@@ -148,35 +151,6 @@ export const sameMoneyLine = ({ deposits, withdrawals, hasOpening, capped }: Flo
 		: `Same ${what}, on the same dates. ${ACCOUNT.onlyWhere}`;
 };
 
-interface TrailRow {
-	key: string;
-	date: string;
-	what: string;
-	/** Unsigned amounts; exactly one of the two is set. */
-	putIn: string | null;
-	takenOut: string | null;
-}
-
-/**
- * The trail as a statement: every amount in a "put in" or a "taken out"
- * column, and today's value — the last line — kept apart as where it ends.
- */
-export const trailRows = (
-	flows: readonly TrailFlow[],
-): { rows: TrailRow[]; closing: TrailFlow | null } => {
-	const closing = flows[flows.length - 1] ?? null;
-	const rows = flows.slice(0, -1).map((flow, index) => {
-		const out = toNumber(flow.amount) > 0;
-		return {
-			key: `${index}-${flow.date}`,
-			date: flow.date,
-			what: flow.what,
-			putIn: out ? null : absAmount(flow.amount),
-			takenOut: out ? absAmount(flow.amount) : null,
-		};
-	});
-	return { rows, closing };
-};
 
 // ─── Ahead or behind ─────────────────────────────────────────────────────
 

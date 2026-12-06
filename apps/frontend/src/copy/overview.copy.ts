@@ -1,6 +1,6 @@
 /**
  * Words for the Overview — the greeting, the hero, "how the money moved",
- * the scripts ahead of and behind NIFTY, the groups card and the states
+ * the investments ahead of and behind NIFTY, the groups card and the states
  * before there is anything to show. From the design's Overview and wording
  * boards; words every money page shares are in `money.copy.ts`.
  */
@@ -32,13 +32,13 @@ export const OVERVIEW = {
 	valueToday: "Value today",
 	people: (count: number): string => plural(count, "1 person", `${count} people`),
 	sinceMonth: (month: string): string => `${month} – today`,
-	yourReturn: "Your return (XIRR)",
+	yourReturn: "Yearly return",
 	growthSoFar: "Growth so far",
 	growthLower: "growth so far",
 	notYearly: "not a yearly rate",
 	today: "today",
 	/** Under a figure the API could not give. */
-	notWorkedOut: "can’t be worked out yet",
+	notWorkedOut: "not known yet",
 	/** The phone's one line: "NIFTY on same money 12.8%". */
 	onSameMoney: (name: string): string => `${name} on same money`,
 
@@ -52,10 +52,9 @@ export const OVERVIEW = {
 	sameDeposits: ", on exactly the same deposits and withdrawals.",
 	/** Why a benchmark has no figure here. */
 	noFigureStartsLater: (name: string, date: string): string =>
-		`No figure for ${name}: its prices only start on ${date}, after this period begins.`,
-	noFigureLoading: (name: string): string => `No figure for ${name} yet: its prices are still coming in.`,
-	noFigure: (name: string): string =>
-		`No figure for ${name}: it can’t be worked out from the prices Kosh has.`,
+		`Prices for ${name} start on ${date}, after this period begins, so it isn’t compared.`,
+	noFigureLoading: (name: string): string => `Prices for ${name} are still coming in.`,
+	noFigure: (name: string): string => `No ${name} prices yet, so it isn’t compared.`,
 	pricesStart: (date: string): string => `its prices start ${date}`,
 	/** How a benchmark is called mid-sentence; anything else keeps the name the server gives. */
 	benchmarkShort: { nifty50: "NIFTY", gold: "gold" } as Record<string, string>,
@@ -63,50 +62,63 @@ export const OVERVIEW = {
 	// ─── How the money moved ──────────────────────────────────────────────
 	moved: {
 		title: "How the money moved",
-		seeCashFlows: "See every cash flow",
-		opening: "Opening value",
+		seeCashFlows: "Deposits and withdrawals",
+		/** The answer, first: "You’ve made ₹7.02 L". */
+		made: (amount: string): string => `You’ve made ${amount}`,
+		lost: (amount: string): string => `You’re down ${amount}`,
+		level: "No gain or loss so far",
+		/** After the answer, when the period starts later than the beginning. */
+		since: (date: string): string => `since ${date}`,
+		nothing: "Nothing has gone in or come out yet.",
+		/** The first bar: what went in. */
+		putInRow: "You put in",
+		/** …with a value already there when the period starts. */
+		startRow: (date: string): string => `Worth on ${date}, plus what you put in`,
+		start: (date: string): string => `Worth on ${date}`,
 		putIn: "Put in",
+		/** The second bar: what came of it. */
+		backRow: "You took out, plus what it’s worth today",
 		takenOut: "Taken out",
-		priceGains: "Price gains",
-		priceLosses: "Price losses",
-		dividends: "Dividends",
-		interest: "Interest",
-		fees: "Fees and charges",
-		closing: "Value today",
-	},
-
-	/** What is said after a row's name, where there is something to add. */
-	movedDetail: {
-		deposits: (count: number): string => (count === 1 ? "1 deposit" : `${count} deposits`),
-		withdrawals: (count: number): string => (count === 1 ? "1 withdrawal" : `${count} withdrawals`),
-		/** Dividends go straight to the holder's bank, so they are part of what was taken out. */
-		andDividends: "and dividends",
-		dividendsOnly: "dividends",
-		toYourBank: "paid to the bank",
+		today: "Worth today",
+		/** The difference between the two bars, under them. */
+		gained: (amount: string): string => `${amount} made`,
+		short: (amount: string): string => `${amount} lost`,
+		/** The parts of the gain, in one line. */
+		madeOf: "Made up of",
+		sources: {
+			priceGains: "Price gains",
+			dividends: "Dividends",
+			interest: "Interest",
+			fees: "Fees and charges",
+		},
+		/** The sum behind the answer, in the ⓘ. */
+		sum: (today: string, takenOut: string, putIn: string, start: string | null, made: string): string =>
+			start
+				? `${today} + ${takenOut} − ${start} − ${putIn} = ${made}`
+				: `${today} + ${takenOut} − ${putIn} = ${made}`,
 	},
 
 	// ─── What trading cost ────────────────────────────────────────────────
 	charges: {
 		title: "What trading cost",
-		/** "₹1,240 on ₹8,40,000 bought and sold — 0.15%" */
+		/** "₹1,240 on ₹8.4 L of buying and selling · 0.15%" */
 		onTraded: (total: string, traded: string, share: string): string =>
-			`${total} on ${traded} bought and sold — ${share}`,
+			`${total} on ${traded} of buying and selling · ${share}`,
 		total: (total: string): string => `${total} in all`,
+		// Short enough for a phone's bar label; the bill's own short name in brackets where people meet it.
 		kinds: {
 			brokerage: "Brokerage",
-			stt: "STT",
+			stt: "Securities tax (STT)",
 			stamp_duty: "Stamp duty",
 			exchange_txn: "Exchange fees",
-			sebi_fee: "SEBI fee",
+			sebi_fee: "Regulator fee (SEBI)",
 			gst: "GST",
-			// Short enough for a phone's bar label; the terms brokers' own bills use.
-			dp_charge: "DP charges",
-			amc: "Demat AMC",
+			dp_charge: "Fee on selling (DP)",
+			amc: "Demat yearly fee",
 			other: "Other charges",
 		},
-		/** Said once under the list when a part was worked out. */
-		worked:
-			"≈ Worked out: a broker that sends one bill for a day’s trades doesn’t say what each part was. Kosh splits it by the tax and fee rates in force that day; what is left is brokerage and its GST. The total is the bill, exactly.",
+		/** Said once under the list when a part was estimated; its ⓘ says how. */
+		worked: "≈ estimated",
 		yearsTitle: "By financial year",
 		year: (year: string): string => `FY ${year}`,
 		sharesTitle: "On which shares",
@@ -115,26 +127,26 @@ export const OVERVIEW = {
 		loadFailed: "Couldn’t load what trading cost.",
 	},
 
-	// ─── Scripts ahead of and behind NIFTY ────────────────────────────────
+	// ─── Investments ahead of and behind NIFTY ────────────────────────────
 	scripts: {
 		aheadTitle: "Ahead of NIFTY",
 		behindTitle: "Behind NIFTY",
 		needsALook: "Needs a look",
 		sameMoney: "same money, same dates",
-		all: (count: number): string => plural(count, "The 1 script", `All ${count} scripts`),
+		all: (count: number): string => plural(count, "The 1 investment", `All ${count} investments`),
 		accounts: (count: number): string => plural(count, "1 account", `${count} accounts`),
 		nothingBehind: "Nothing is behind NIFTY right now",
-		nothingBehindAll: "Every script here has done better than the same money in NIFTY.",
+		nothingBehindAll: "Everything here has done better than the same money in NIFTY.",
 		nothingAhead: "Nothing is ahead of NIFTY right now",
-		nothingAheadAll: "Every script here has done worse than the same money in NIFTY.",
+		nothingAheadAll: "Everything here has done worse than the same money in NIFTY.",
 		notCompared: (count: number): string =>
 			plural(
 				count,
-				"1 script can’t be compared with NIFTY yet.",
-				`${count} scripts can’t be compared with NIFTY yet.`,
+				"1 investment can’t be compared with NIFTY yet.",
+				`${count} investments can’t be compared with NIFTY yet.`,
 			),
-		noneCompared: "No script here can be compared with NIFTY yet.",
-		loadFailed: "Couldn’t load the scripts.",
+		noneCompared: "Nothing here can be compared with NIFTY yet.",
+		loadFailed: "Couldn’t load your investments.",
 	},
 
 	// ─── Your groups, compared ────────────────────────────────────────────
@@ -161,10 +173,10 @@ export const OVERVIEW = {
 			`None of these accounts has a statement yet. Upload a tradebook, ledger or holdings file to see holdings and returns — start with ${first}.`,
 		/** A group saved with no accounts in it (or whose accounts are no longer shared). */
 		noAccountsTitle: "No accounts here yet",
-		noAccounts: "This group has no accounts in it, so there is nothing to add up. Add accounts to it on Groups to see its figures.",
+		noAccounts: "Add accounts to this group on Groups to see its figures.",
 		goToGroups: "Go to Groups",
 		/** Nothing here the person may upload to. */
-		viewOnly: "Nothing has been uploaded here yet. Figures appear once someone who can edit uploads a statement.",
+		viewOnly: "Nothing uploaded yet. Figures appear once a statement is in.",
 		upload: "Upload statement",
 		uploadTo: (label: string): string => `Upload to ${label}`,
 		goToAccounts: "Go to Accounts and people",

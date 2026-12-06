@@ -21,7 +21,6 @@ import {
 	tabSearch,
 	tabsFor,
 	toggleMember,
-	trailRows,
 } from "./account.utils";
 
 type Flow = Returns["trail"]["flows"][number];
@@ -48,17 +47,18 @@ const sharer = { userId: "u1", name: "Anil Mehta", email: "anil@example.com" };
 
 describe("which tabs a level sees", () => {
 	it("hides Statements and questions from someone who can only view", () => {
-		expect(tabsFor("view")).toEqual(["returns", "holdings", "cash", "worked-out"]);
+		expect(tabsFor("view")).toEqual(["returns", "holdings", "cash"]);
 	});
 
 	it("shows every tab to someone who can edit, and to an owner", () => {
-		expect(tabsFor("edit")).toEqual(["returns", "holdings", "cash", "statements", "worked-out"]);
+		expect(tabsFor("edit")).toEqual(["returns", "holdings", "cash", "statements"]);
 		expect(tabsFor("owner")).toEqual(tabsFor("edit"));
 	});
 
 	it("reads the tab from the address, falling back to Returns", () => {
 		expect(tabFromParam("holdings", "view")).toBe("holdings");
-		expect(tabFromParam("worked-out", "owner")).toBe("worked-out");
+		// The old "How it’s worked out" tab is gone: its figures are on Returns, with ⓘ notes.
+		expect(tabFromParam("worked-out", "owner")).toBe("returns");
 		expect(tabFromParam(null, "owner")).toBe("returns");
 		expect(tabFromParam("nonsense", "edit")).toBe("returns");
 	});
@@ -72,7 +72,7 @@ describe("which tabs a level sees", () => {
 		const at = (search: string) => new URLSearchParams(search);
 		expect(tabSearch(at(""), "holdings")).toBe("?tab=holdings");
 		expect(tabSearch(at("?tab=holdings"), "returns")).toBe("");
-		expect(tabSearch(at("?over=1y&tab=cash&view=trades"), "worked-out")).toBe("?over=1y&tab=worked-out");
+		expect(tabSearch(at("?over=1y&tab=cash&view=trades"), "holdings")).toBe("?over=1y&tab=holdings");
 		expect(tabSearch(at("?over=3y"), "statements", { upload: "1" })).toBe("?over=3y&tab=statements&upload=1");
 		expect(tabSearch(at("?tab=statements&upload=1"), "statements")).toBe("?tab=statements");
 	});
@@ -87,7 +87,7 @@ describe("which tabs a level sees", () => {
 describe("the level sentence", () => {
 	it("tells a viewer what they can see and who to ask", () => {
 		expect(levelSentence("view", "Anil")).toBe(
-			"You can see everything here and how it was worked out. To upload or change anything, ask Anil.",
+			"You can see everything here. To upload or change anything, ask Anil.",
 		);
 		expect(levelSentence("view", null)).toMatch(/ask an owner\.$/);
 	});
@@ -245,13 +245,7 @@ describe("counting deposits and withdrawals", () => {
 		);
 	});
 
-	it("lays the trail out as put in and taken out, with today's value apart", () => {
-		const { rows, closing } = trailRows(sinceTheStart);
-		expect(rows).toHaveLength(6);
-		expect(rows[0]).toMatchObject({ date: "2023-04-03", what: "Put in", putIn: "700000.00", takenOut: null });
-		expect(rows[2]).toMatchObject({ what: "Taken out", putIn: null, takenOut: "200000.00" });
-		expect(closing).toMatchObject({ what: "Value today", amount: "1237075.15" });
-		expect(trailRows([])).toEqual({ rows: [], closing: null });
+	it("writes an amount without its sign", () => {
 		expect(absAmount("-88.50")).toBe("88.50");
 		expect(absAmount("88.50")).toBe("88.50");
 	});

@@ -6,7 +6,7 @@ import { MONEY } from "@frontend/copy/money.copy";
 import { OVERVIEW } from "@frontend/copy/overview.copy";
 
 /**
- * The Overview's reading of the figures: which rows the waterfall shows,
+ * The Overview's reading of the figures: what the money did,
  * how "ahead" and "behind" are worded, which scripts and groups make the
  * short lists. Everything here is pure — no figure is made up, only chosen,
  * ordered and worded.
@@ -65,81 +65,55 @@ export const firstToUpload = (accounts: readonly DirectoryAccount[] | null): Dir
 
 // ─── How the money moved ────────────────────────────────────────────────
 
-export type MovedKey =
-	| "opening"
-	| "putIn"
-	| "takenOut"
-	| "priceGains"
-	| "dividends"
-	| "interest"
-	| "fees"
-	| "closing";
+/** What made the gain, as the card names it. */
+export type GainSource = "priceGains" | "dividends" | "interest" | "fees";
 
-export interface MovedRow {
-	key: MovedKey;
-	/** What it did to the value, in rupees: negative for money taken out, fees and losses. */
-	amount: number;
-	/** A level standing on the ground (opening value, value today) rather than a step up or down. */
-	level: boolean;
-	/** Where its bar begins and how long it is, as shares (0 to 1) of the chart's height. */
+interface MoneyStory {
+	/** Worth when the period starts; 0 when it starts at the beginning. */
 	start: number;
-	size: number;
-}
-
-interface MovedChart {
-	rows: MovedRow[];
-	/** Where zero sits, as a share of the chart's height — above the floor only if the running total dips below zero. */
-	zero: number;
+	putIn: number;
+	takenOut: number;
+	/** Of `takenOut`: dividends, paid straight to the holder's bank. */
+	dividendsToBank: number;
+	today: number;
+	/** What the money made: what came back and what it is worth, less what it started as and what went in. */
+	made: number;
+	/** Where `made` came from; the parts add up to it exactly. Price gains first, then what is not nothing. */
+	sources: { key: GainSource; amount: number }[];
+	/** Nothing went in, nothing came out and nothing is held: there is no story to tell. */
+	nothing: boolean;
 }
 
 /**
- * The waterfall: the value at the start (when the period does not begin at
- * the beginning), each thing that moved it, and the value today. A step that
- * comes to nothing is left out — except "Put in", which is always said.
+ * The card's reading of the figures: what went in, what came of it, and the
+ * difference. Price gains are taken as what is left once dividends, interest
+ * and fees are counted — the server works them out the same way — so the
+ * sources add up to what was made to the paisa.
  */
-export const movedChart = (moved: Returns["moved"]): MovedChart => {
-	const opening = num(moved.opening);
-	const hasOpening = !roundsToZero(opening);
-	const steps: { key: MovedKey; amount: number; always?: boolean }[] = [
-		{ key: "putIn", amount: num(moved.putIn), always: true },
-		{ key: "takenOut", amount: -num(moved.takenOut) },
-		{ key: "priceGains", amount: num(moved.priceGains) },
-		{ key: "dividends", amount: num(moved.dividends) },
-		{ key: "interest", amount: num(moved.interest) },
-		{ key: "fees", amount: -num(moved.fees) },
+export const moneyStory = (moved: Returns["moved"]): MoneyStory => {
+	const start = num(moved.opening);
+	const putIn = num(moved.putIn);
+	const takenOut = num(moved.takenOut);
+	const today = num(moved.closing);
+	const made = today + takenOut - start - putIn;
+	const dividends = num(moved.dividends);
+	const interest = num(moved.interest);
+	const fees = num(moved.fees);
+	const sources: MoneyStory["sources"] = [
+		{ key: "priceGains", amount: made - dividends - interest + fees },
+		{ key: "dividends", amount: dividends },
+		{ key: "interest", amount: interest },
+		{ key: "fees", amount: -fees },
 	];
-
-	const spans: { key: MovedKey; amount: number; level: boolean; from: number; to: number }[] = [];
-	let running = 0;
-	if (hasOpening) {
-		spans.push({ key: "opening", amount: opening, level: true, from: 0, to: opening });
-		running = opening;
-	}
-	for (const step of steps) {
-		const from = running;
-		running += step.amount;
-		if (step.always || !roundsToZero(step.amount)) {
-			// With nothing before it, the money put in is itself the first level.
-			const level = step.key === "putIn" && !hasOpening;
-			spans.push({ key: step.key, amount: step.amount, level, from, to: running });
-		}
-	}
-	const closing = num(moved.closing);
-	spans.push({ key: "closing", amount: closing, level: true, from: 0, to: closing });
-
-	const marks = spans.flatMap((s) => [s.from, s.to]);
-	const lo = Math.min(0, ...marks);
-	const hi = Math.max(0, ...marks);
-	const span = hi - lo || 1;
 	return {
-		rows: spans.map(({ key, amount, level, from, to }) => ({
-			key,
-			amount,
-			level,
-			start: (Math.min(from, to) - lo) / span,
-			size: Math.abs(to - from) / span,
-		})),
-		zero: (0 - lo) / span,
+		start,
+		putIn,
+		takenOut,
+		dividendsToBank: num(moved.dividendsToBank ?? null),
+		today,
+		made,
+		sources: sources.filter((s) => s.key === "priceGains" || !roundsToZero(s.amount)),
+		nothing: [start, putIn, takenOut, today].every(roundsToZero),
 	};
 };
 

@@ -10,10 +10,12 @@ import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import type { KoshTheme } from "@connected-repo/ui-mui/theme/ThemeProvider";
 import type { Charges } from "@connected-repo/zod-schemas/kosh/money.zod";
+import { INFO } from "@frontend/copy/info.copy";
 import { MONEY } from "@frontend/copy/money.copy";
 import { scriptPath } from "@frontend/copy/nav.copy";
 import { OVERVIEW } from "@frontend/copy/overview.copy";
 import type { ReactNode } from "react";
+import { Explain } from "../components/Explain";
 import { linkedRow, RowLink } from "../holdings/RowLink";
 import { staleSx } from "./overview.utils";
 
@@ -59,8 +61,9 @@ const lineSx = (theme: KoshTheme) => ({
 /**
  * "What trading cost": the brokers' bills over the period, split by kind —
  * brokerage, the taxes and exchange fees on each trade, demat charges — then
- * by financial year and by share. A part worked out from the rates, rather
- * than listed by the broker, is marked ≈ and said once.
+ * by financial year and by share. A part estimated from the rates, rather
+ * than listed by the broker, is marked ≈; one ⓘ under the list says how.
+ * Whole rupees: paise are noise at this size.
  */
 export const ChargesCard = ({ charges, isPending, failed, onRetry, stale, search, wide }: ChargesCardProps) => {
 	if (failed)
@@ -89,11 +92,11 @@ export const ChargesCard = ({ charges, isPending, failed, onRetry, stale, search
 	const subtitle =
 		traded > 0
 			? WORDS.onTraded(
-					formatMoney(charges.total, { decimals: 2 }),
-					formatMoney(charges.traded),
+					formatMoney(charges.total),
+					formatMoney(charges.traded, { notation: "compact" }),
 					formatPercent(Number(charges.total) / traded, { decimals: 2 }),
 				)
-			: WORDS.total(formatMoney(charges.total, { decimals: 2 }));
+			: WORDS.total(formatMoney(charges.total));
 	const largest = Math.max(...charges.kinds.map((k) => Number(k.amount)), 0);
 	const anyWorked = charges.kinds.some((k) => k.worked);
 	const shares = charges.shares.slice(0, TOP_SHARES);
@@ -125,7 +128,7 @@ export const ChargesCard = ({ charges, isPending, failed, onRetry, stale, search
 							figure={
 								<>
 									{k.worked && "≈ "}
-									<Money value={k.amount} decimals={2} />
+									<Money value={k.amount} />
 								</>
 							}
 						/>
@@ -133,6 +136,7 @@ export const ChargesCard = ({ charges, isPending, failed, onRetry, stale, search
 					{anyWorked && (
 						<Typography variant="caption" sx={{ mt: 0.5 }}>
 							{WORDS.worked}
+							<Explain {...INFO.estimated} />
 						</Typography>
 					)}
 				</Box>

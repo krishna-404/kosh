@@ -5,12 +5,16 @@ import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { MONEY } from "@frontend/copy/money.copy";
 import { Caveats } from "@frontend/modules/money/components/Caveats";
 import { useReturns } from "@frontend/modules/money/money.queries";
+import { MoneyMoved } from "@frontend/modules/money/overview/MoneyMoved";
 import { useScope } from "@frontend/modules/money/scope";
 import { useMemo } from "react";
 import type { AccountInfo } from "../account.types";
 import { PeriodRow } from "../components/PeriodRow";
 import { LoadFailed, NothingYet, Refreshing } from "../components/TabStates";
+import { useTabLink } from "../components/useTabLink";
+import { FeePanel } from "../fees/FeePanel";
 import { AboutAccount, BiggestHoldings, QuestionsCard } from "./returns/AsideCards";
+import { MoreAboutReturn } from "./returns/MoreAboutReturn";
 import { ReturnStats } from "./returns/ReturnStats";
 import { SameMoneyCard } from "./returns/SameMoneyCard";
 
@@ -19,14 +23,18 @@ const card = { borderRadius: 2.5 } as const;
 /**
  * Returns: what the account is worth, what went in and came out, the yearly
  * rate that connects them — and what the very same money would be worth in
- * NIFTY 50 and in gold. Beside it: questions still open, the biggest
- * holdings, and how the reader came to see this account.
+ * NIFTY 50 and in gold. Then how the money moved, the figures behind the
+ * return, and the fund manager's fee (at `#manager-fee`: it changes what the
+ * return means). Beside it: questions still open, the biggest holdings, and
+ * how the reader came to see this account. A figure that needs explaining
+ * carries its own ⓘ; there is no separate page of workings.
  */
 export const ReturnsTab = ({ info }: { info: AccountInfo }) => {
 	const { period } = useScope();
 	const scope = useMemo(() => ({ kind: "account" as const, id: info.account.id }), [info.account.id]);
 	const returns = useReturns(scope, period);
 	const data = returns.data;
+	const { linkTo } = useTabLink();
 
 	// The aside is true of the account whatever the figures are doing, so it
 	// stays put while they load, fail, or have nothing to show yet.
@@ -48,7 +56,7 @@ export const ReturnsTab = ({ info }: { info: AccountInfo }) => {
 				</Box>
 			)}
 			{data && !data.flags.empty && <BiggestHoldings accountId={info.account.id} />}
-			<AboutAccount info={info} />
+			<AboutAccount info={info} feeOnPage={!!data && !data.flags.empty} />
 		</Box>
 	);
 
@@ -94,6 +102,11 @@ export const ReturnsTab = ({ info }: { info: AccountInfo }) => {
 							{/* Questions are said in their own card, beside. */}
 							<Caveats flags={data.flags} hideQuestions />
 							<SameMoneyCard returns={data} />
+							<MoneyMoved moved={data.moved} from={data.window.from} cashFlowsPath={linkTo("cash").search} />
+							<MoreAboutReturn returns={data} />
+							<Box id="manager-fee" sx={{ scrollMarginTop: 96 }}>
+								<FeePanel accountId={info.account.id} />
+							</Box>
 						</Refreshing>
 					)}
 				</Box>

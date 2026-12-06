@@ -43,7 +43,7 @@ describe("one script's history in words", () => {
 		);
 		expect(historyLine(dividend({}))).toBe("Dividend of ₹5 a share on 250");
 		expect(historyLine({ ...at, kind: "credit", quantity: "100" })).toBe(
-			"100 shares put in by the broker, without a trade",
+			"100 shares added by the broker",
 		);
 	});
 
@@ -65,7 +65,7 @@ describe("one script's history in words", () => {
 	});
 
 	it("notes a trade's charges, what is not counted yet, and what became of a dividend", () => {
-		expect(historyNote(action({ state: "review" }))).toBe("Being checked by Kosh’s team — not counted yet");
+		expect(historyNote(action({ state: "review" }))).toBe("Not counted until Kosh’s team confirms it");
 		expect(historyNote(action({}))).toBeNull();
 		expect(historyNote(trade)).toBeNull();
 		expect(historyNote({ ...trade, charges: "64.52" })).toBe("₹64.52 in charges");

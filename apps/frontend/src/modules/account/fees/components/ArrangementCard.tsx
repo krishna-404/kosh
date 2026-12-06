@@ -1,6 +1,7 @@
 import { Typography } from "@connected-repo/ui-mui/data-display/Typography";
 import { Button } from "@connected-repo/ui-mui/form/Button";
-import { IconCalc, IconClock, IconEdit, IconLock } from "@connected-repo/ui-mui/kosh/icons";
+import { InfoButton } from "@connected-repo/ui-mui/kosh/InfoButton";
+import { IconClock, IconEdit, IconLock } from "@connected-repo/ui-mui/kosh/icons";
 import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { Tag } from "@connected-repo/ui-mui/kosh/Tag";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
@@ -20,9 +21,10 @@ interface ArrangementCardProps {
 }
 
 /**
- * What the manager is paid, as a sentence a person would say, and how Kosh
- * works it out. An owner can change it or stop it; for everyone else those
- * are not there at all — only a line saying whose decision it is.
+ * What the manager is paid, as a sentence a person would say; how Kosh
+ * counts it is in the ⓘ beside it. An owner can change it or stop it; for
+ * everyone else those are not there at all — only a line saying whose
+ * decision it is.
  */
 export const ArrangementCard = ({
 	arrangement,
@@ -42,6 +44,11 @@ export const ArrangementCard = ({
 					</Typography>
 					<Typography variant="h2" component="p" sx={{ textWrap: "balance" }}>
 						{arrangementSentence(arrangement, today)}
+						<InfoButton label={FEES.howLabel} title={FEES.howTitle}>
+							{howWorkedOut(arrangement).map((sentence) => (
+								<p key={sentence}>{sentence}</p>
+							))}
+						</InfoButton>
 					</Typography>
 					{notStarted && (
 						<Tag tone="pending" icon={<IconClock />}>
@@ -59,30 +66,6 @@ export const ArrangementCard = ({
 				<Typography variant="body2" sx={{ maxWidth: 680 }}>
 					{FEES.outside}
 				</Typography>
-
-				<Box
-					sx={(theme) => ({
-						display: "flex",
-						gap: 1.25,
-						width: "100%",
-						p: 1.75,
-						borderRadius: "14px",
-						bgcolor: theme.vars.palette.kosh.surface2,
-					})}
-				>
-					<IconCalc
-						aria-hidden
-						sx={(theme) => ({ fontSize: 20, flex: "none", color: theme.vars.palette.kosh.ink2 })}
-					/>
-					<Box sx={{ minWidth: 0 }}>
-						<Typography variant="subtitle2" component="h3">
-							{FEES.howTitle}
-						</Typography>
-						<Typography variant="body2" sx={{ mt: 0.25, maxWidth: 680 }}>
-							{howWorkedOut(arrangement).join(" ")}
-						</Typography>
-					</Box>
-				</Box>
 
 				{canChange ? (
 					<Box

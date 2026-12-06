@@ -27,7 +27,9 @@ src/<mui group>/   Thin MUI re-exports, one component per file
   `tokens.ts` directly and never as literals. Fixed measures (`radii`, `sizes`,
   `avatarColors`) may be imported from `tokens.ts` inside this package.
 - **One look per concept**: a level is always a `LevelBadge`, a person a
-  `HolderAvatar`, an amount a `Money`. If a second look appears, fix the kit.
+  `HolderAvatar`, an amount a `Money`, an explanation an `InfoButton` (ⓘ:
+  popover, bottom sheet on a phone), what went in against what came of it
+  `BalanceBars`, a change `BeforeAfter`. If a second look appears, fix the kit.
 - **The hero card re-points tokens** (`Paper variant="hero"`): children use the
   same components as anywhere else and come out lime/pale-green on deep green.
 - **Kit components take content, not data models**: props are names, amounts

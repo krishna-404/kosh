@@ -6,17 +6,17 @@
 export const EMPTY = {
 	overview: {
 		title: "Your money, in one place",
-		body: "Add the people whose investments you want to see together, then their broker accounts. Once statements are in, this page shows what it is all worth and how it has done against the same money in NIFTY 50 and gold.",
+		body: "Add the people in your family, then their broker accounts. Once statements are in, you’ll see what it’s all worth and how it’s doing.",
 		action: "Go to Accounts and people",
 	},
 	holdings: {
 		title: "Nothing held yet",
-		body: "Shares and funds appear here once an account has statements — each with its value, its return, and how it compares with the same money in NIFTY 50.",
+		body: "Shares and funds appear here once an account has statements.",
 		action: "Go to Accounts and people",
 	},
 	groups: {
 		title: "No groups yet",
-		body: "A group is a set of accounts to add up and compare — the family, a fund manager's accounts, your own trading. Only you see your groups; making one shares nothing.",
+		body: "Put accounts together — the family, a fund manager’s, your own — and compare them. Only you see your groups.",
 	},
 	accounts: {
 		title: "Start with one person",
@@ -32,6 +32,6 @@ export const EMPTY = {
 	},
 	activity: {
 		title: "Nothing has happened yet",
-		body: "Uploads, undos, answers and access changes on accounts you can see are listed here — who did it and when. Nothing here can be edited or deleted.",
+		body: "Uploads, answers and sharing changes appear here, with who did each and when.",
 	},
 } as const;

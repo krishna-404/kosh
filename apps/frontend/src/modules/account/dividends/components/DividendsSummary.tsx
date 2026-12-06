@@ -1,5 +1,6 @@
 import { Typography } from "@connected-repo/ui-mui/data-display/Typography";
 import { Button } from "@connected-repo/ui-mui/form/Button";
+import { ProgressTrack } from "@connected-repo/ui-mui/kosh/Bars";
 import { IconCheck } from "@connected-repo/ui-mui/kosh/icons";
 import { Money } from "@connected-repo/ui-mui/kosh/Money";
 import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
@@ -65,7 +66,16 @@ export const DividendsSummary = ({ data, busy, onMarkAll }: DividendsSummaryProp
 						<Stat
 							label={D.summary.received}
 							value={<Money value={received.total} decimals={paiseShown(received.total)} />}
-							hint={D.summary.receivedHint(received.count, counted.count)}
+							hint={
+								<>
+									{D.summary.receivedHint(received.count, counted.count)}
+									<ProgressTrack
+										value={counted.count > 0 ? received.count / counted.count : 0}
+										ariaLabel={D.summary.recordedBar}
+										sx={{ mt: 0.75, maxWidth: 200 }}
+									/>
+								</>
+							}
 						/>
 						<Stat
 							label={D.summary.open}

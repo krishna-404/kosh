@@ -133,7 +133,6 @@ export default function OverviewPage() {
 					moved={data.moved}
 					from={data.window.from}
 					cashFlowsPath={scope.kind === "account" ? accountTabPath(scope.id, "cash") : null}
-					chart={wide}
 				/>
 				<ChargesCard
 					charges={charges.data}

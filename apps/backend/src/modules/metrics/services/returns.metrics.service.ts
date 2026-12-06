@@ -53,8 +53,8 @@ const CHART_POINTS = 140;
 
 const PROXY: Record<string, string> = {
 	nifty50:
-		"the NAV of a NIFTY 50 index fund — what an investor could really have earned, dividends included",
-	gold: "the NAV of a gold fund",
+		"a NIFTY 50 index fund’s price — what you could really have earned, dividends included",
+	gold: "a gold fund’s price",
 };
 
 // ─── Which accounts ─────────────────────────────────────────────────────

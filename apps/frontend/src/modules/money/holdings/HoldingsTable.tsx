@@ -7,8 +7,10 @@ import { Tag } from "@connected-repo/ui-mui/kosh/Tag";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import type { Holding } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { HOLDINGS, KIND_OF_ONE } from "@frontend/copy/holdings.copy";
+import { INFO } from "@frontend/copy/info.copy";
 import { scriptPath } from "@frontend/copy/nav.copy";
 import type { ReactNode } from "react";
+import { Explain } from "../components/Explain";
 import { heldInWords, pointsOf, pointsWords, type Sort, type SortKey, standingOf } from "./holdings.utils";
 import { linkedRow, RowLink } from "./RowLink";
 
@@ -76,8 +78,15 @@ export const HoldingsTable = ({ rows, largestGap, sort, onSort, search, footer }
 					<SortHeader column="return" label={HOLDINGS.columns.returns} sort={sort} onSort={onSort} />
 					<Box role="columnheader" sx={{ textAlign: { md: "right", lg: "left" } }}>
 						{HOLDINGS.columns.vs}
+						<Explain {...INFO.vsNifty} />
 					</Box>
-					<SortHeader column="effect" label={HOLDINGS.columns.effect} sort={sort} onSort={onSort} />
+					<SortHeader
+						column="effect"
+						label={HOLDINGS.columns.effect}
+						sort={sort}
+						onSort={onSort}
+						info={<Explain {...INFO.effect} />}
+					/>
 				</Box>
 			</Box>
 			<Box role="rowgroup">
@@ -95,17 +104,19 @@ interface SortHeaderProps {
 	label: string;
 	sort: Sort;
 	onSort: (key: SortKey) => void;
+	/** An ⓘ after the name, outside the sort button. */
+	info?: ReactNode;
 }
 
 /** A column that can be sorted: its name is the button, the arrow says which way it runs. */
-const SortHeader = ({ column, label, sort, onSort }: SortHeaderProps) => {
+const SortHeader = ({ column, label, sort, onSort, info }: SortHeaderProps) => {
 	const active = sort.key === column;
 	return (
 		<Box
 			role="columnheader"
 			aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
 			// The name ends where the figures under it end; the arrow sits before it, in the gap.
-			sx={{ display: "flex", justifyContent: "flex-end" }}
+			sx={{ display: "flex", justifyContent: "flex-end", alignItems: "center" }}
 		>
 			<ButtonBase
 				onClick={() => onSort(column)}
@@ -132,6 +143,7 @@ const SortHeader = ({ column, label, sort, onSort }: SortHeaderProps) => {
 				/>
 				{label}
 			</ButtonBase>
+			{info}
 		</Box>
 	);
 };

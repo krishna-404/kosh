@@ -16,8 +16,10 @@ import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { useMediaQuery, useTheme } from "@connected-repo/ui-mui/theme/useTheme";
 import type { Dividend } from "@connected-repo/zod-schemas/kosh/income.zod";
 import { DIVIDENDS as D } from "@frontend/copy/dividends.copy";
+import { INFO } from "@frontend/copy/info.copy";
 import { ActionMenu, type MenuAction } from "@frontend/modules/access/components/ActionMenu";
 import { errorWords } from "@frontend/modules/access/people.utils";
+import { Explain } from "@frontend/modules/money/components/Explain";
 import { orpc } from "@frontend/utils/orpc.tanstack.client";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useMemo, useState } from "react";
@@ -40,19 +42,19 @@ interface DividendsPanelProps {
 }
 
 /**
- * What this is, before any figure: why Kosh works dividends out, and the
- * rule — returns count the announcement on the ex-date; what reached the
- * bank is a record, kept to follow up a difference. Said once, here.
+ * What this is, before any figure, in one line — and the rule (returns
+ * count the announcement; what reached the bank is a record, kept to follow
+ * up a difference) in its ⓘ.
  */
-const Lead = ({ canAnswer }: { canAnswer: boolean }) => (
-	<Box sx={{ display: "flex", alignItems: "flex-start", gap: 1.75, maxWidth: 820 }}>
+const Lead = () => (
+	<Box sx={{ display: "flex", alignItems: "center", gap: 1.75, maxWidth: 820 }}>
 		<SpotIcon size="sm" sx={{ display: { xs: "none", sm: "grid" } }}>
 			<IconBank />
 		</SpotIcon>
-		<Box sx={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 0.75 }}>
-			<Typography color="text.secondary">{D.lead.why}</Typography>
-			<Typography color="text.primary">{D.lead.rule(canAnswer)}</Typography>
-		</Box>
+		<Typography color="text.secondary" sx={{ minWidth: 0 }}>
+			{D.lead}
+			<Explain {...INFO.dividendsCounted} />
+		</Typography>
 	</Box>
 );
 
@@ -182,7 +184,7 @@ const AccountDividends = ({ accountId }: DividendsPanelProps) => {
 
 	return (
 		<Column>
-			<Lead canAnswer={canAnswer} />
+			<Lead />
 
 			{dividends.length === 0 ? (
 				<SectionCard>

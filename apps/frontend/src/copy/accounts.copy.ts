@@ -31,7 +31,7 @@ export const ACCOUNTS = {
 	columns: {
 		account: "Account",
 		value: "Value",
-		returns: "Return (XIRR)",
+		returns: "Yearly return",
 		you: "You",
 		access: "Who has access",
 	},

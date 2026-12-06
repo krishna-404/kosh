@@ -1,17 +1,17 @@
 import type { Holding } from "@connected-repo/zod-schemas/kosh/money.zod";
 
 /**
- * Words for Holdings and for the page of one script ("script" is Kosh's word
- * for one share, fund or ETF). Words every money page shares are in
- * `money.copy.ts`.
+ * Words for Holdings and for the page of one investment (a share, fund or
+ * ETF; the code calls it a "script", a word the screens never use). Words
+ * every money page shares are in `money.copy.ts`.
  */
 
 type AssetClass = Holding["assetClass"];
 
-/** What every script is judged against. The holdings figures have only this one. */
+/** What every investment is judged against. The holdings figures have only this one. */
 const NIFTY = "NIFTY";
 
-const scripts = (count: number): string => (count === 1 ? "1 script" : `${count} scripts`);
+const investments = (count: number): string => (count === 1 ? "1 investment" : `${count} investments`);
 const accounts = (count: number): string => (count === 1 ? "1 account" : `${count} accounts`);
 
 /** The kinds of asset, as a heading ("Stocks · 64%"). "Funds" covers mutual funds and ETFs. */
@@ -23,7 +23,7 @@ export const KIND_LABEL: Record<AssetClass, string> = {
 	other: "Other",
 };
 
-/** The kind of one script, under its name. */
+/** The kind of one investment, under its name. */
 export const KIND_OF_ONE: Record<AssetClass, string> = {
 	stocks: "Stock",
 	funds: "Fund",
@@ -43,10 +43,10 @@ const KIND_IN_SENTENCE: Record<AssetClass, string> = {
 
 export const HOLDINGS = {
 	fallbackSubtitle: "Every share and fund in the accounts you’re looking at.",
-	/** "41 scripts in 6 accounts." — and, when sold ones are listed too, "…, and 3 more you’ve sold." */
+	/** "41 investments in 6 accounts." — and, when sold ones are listed too, "…, and 3 more you’ve sold." */
 	count: (held: number, accountCount: number, sold = 0): string =>
-		`${scripts(held)} in ${accounts(accountCount)}${sold > 0 ? `, and ${sold} more you’ve sold` : ""}.`,
-	judged: `Each is judged on its own buys and sells, against the same money put in ${NIFTY} on the same dates.`,
+		`${investments(held)} in ${accounts(accountCount)}${sold > 0 ? `, and ${sold} more you’ve sold` : ""}.`,
+	judged: `Each is compared with the same money in ${NIFTY}, on the same dates.`,
 
 	// The make-up card
 	makeUpTitle: "What it’s made of",
@@ -63,9 +63,9 @@ export const HOLDINGS = {
 	allKinds: "All types",
 
 	// The table
-	tableLabel: "Scripts, each against the same money in NIFTY",
+	tableLabel: "Investments, each against the same money in NIFTY",
 	columns: {
-		script: "Script",
+		script: "Investment",
 		heldIn: "Held in",
 		value: "Value",
 		returns: "Return",
@@ -88,7 +88,7 @@ export const HOLDINGS = {
 	/** In place of the comparison when there is none to show. */
 	notComparedYet: `Not compared yet: ${NIFTY}’s prices aren’t in.`,
 	notComparedShort: "Not compared yet",
-	noYearlyRate: "No yearly return could be worked out.",
+	noYearlyRate: "Too early for a yearly return.",
 
 	// Under the table
 	showing: (shown: number, total: number): string => `Showing ${shown} of ${total}`,
@@ -97,10 +97,8 @@ export const HOLDINGS = {
 		value: "sorted by value",
 		return: "sorted by return",
 	},
-	includeSold: "Include scripts you’ve sold",
+	includeSold: "Include ones you’ve sold",
 	showAll: (count: number): string => `Show all ${count}`,
-
-	effectNote: `“Effect” is how many rupees more (or less) you have than if the same money had gone into ${NIFTY} on the same days. “vs ${NIFTY}” is the gap between the two yearly returns, in percentage points.`,
 
 	// Nothing to show
 	emptyScoped: {
@@ -110,7 +108,7 @@ export const HOLDINGS = {
 	},
 	nothingHeldNow: {
 		title: "Nothing is held right now",
-		body: "Everything bought in these accounts has been sold. Include the scripts you’ve sold to see how each one did.",
+		body: "Everything bought in these accounts has been sold. Include ones you’ve sold to see how each did.",
 	},
 	noTrades: {
 		title: "No shares or funds yet",
@@ -118,32 +116,32 @@ export const HOLDINGS = {
 	},
 	noneBehind: {
 		title: `Nothing is behind ${NIFTY} right now`,
-		body: `Every script here has done better than the same money in ${NIFTY}.`,
+		body: `Everything here has done better than the same money in ${NIFTY}.`,
 	},
 	noneAhead: {
 		title: `Nothing is ahead of ${NIFTY} right now`,
-		body: `Every script here has done worse than the same money in ${NIFTY}.`,
+		body: `Everything here has done worse than the same money in ${NIFTY}.`,
 	},
 	noneCompared: {
 		title: `Nothing can be compared with ${NIFTY} yet`,
-		body: `${NIFTY}’s prices aren’t in yet, so no script can be judged. They are all listed under All.`,
+		body: `${NIFTY}’s prices aren’t in yet. Everything is listed under All.`,
 	},
 	noneOfKind: {
 		title: "Nothing matches",
 		ahead: (kind: AssetClass): string => `No ${KIND_IN_SENTENCE[kind]} here is ahead of ${NIFTY} right now.`,
 		behind: (kind: AssetClass): string => `No ${KIND_IN_SENTENCE[kind]} here is behind ${NIFTY} right now.`,
 	},
-	showAllScripts: "Show all scripts",
+	showAllScripts: "Show all investments",
 } as const;
 
 export const SCRIPT = {
-	/** The page's name until the script's own name has loaded. */
-	title: "Script",
+	/** The page's name until the investment's own name has loaded. */
+	title: "Investment",
 	crumbLabel: "Where this page sits",
 
 	notHere: {
-		title: "This script isn’t here",
-		body: "Nothing in the accounts you’re looking at has bought or sold it. It may be in other accounts, or in one that is no longer shared with you.",
+		title: "This investment isn’t here",
+		body: "None of the accounts you’re looking at has bought or sold it.",
 		back: "Back to Holdings",
 		lookEverywhere: "Look in everything you can see",
 	},
@@ -163,14 +161,14 @@ export const SCRIPT = {
 	},
 	gain: "Gain",
 	gainHint: "Today’s value plus sales and dividends, minus buys",
-	returns: "Return (XIRR)",
-	noReturn: "A yearly return couldn’t be worked out from these buys and sells.",
+	returns: "Yearly return",
+	noReturn: "Too early for a yearly return.",
 
 	// The same money in NIFTY
 	sameMoneyEyebrow: "Same money, another choice",
 	sameMoneyTitle: `If the same money had gone into ${NIFTY}`,
 	sameMoneyBody: "The same buys and sells, on the same dates. Only where the money went changes.",
-	thisScript: "This script",
+	thisScript: "This investment",
 	nifty: NIFTY,
 	aYear: "a year",
 	stillWouldBe: {
@@ -198,7 +196,7 @@ export const SCRIPT = {
 	priceSeries: "Closing price",
 	priceSummary: (name: string, from: string, to: string, first: string, last: string): string =>
 		`${name}’s closing price from ${from} to ${to}: from ${first} to ${last}.`,
-	noPrices: "There are no market prices for this script yet.",
+	noPrices: "No market prices for it yet.",
 
 	// Where it's held
 	heldTitle: "Where it’s held",
@@ -207,7 +205,7 @@ export const SCRIPT = {
 	notHeld: "It isn’t held in any of these accounts now.",
 
 	// About
-	aboutTitle: "About this script",
+	aboutTitle: "About it",
 	symbol: "Symbol",
 	kind: "Kind",
 	isin: "ISIN",
@@ -216,7 +214,7 @@ export const SCRIPT = {
 
 	// Everything that happened to it
 	historyTitle: "What happened",
-	historySubtitle: "Every buy and sell, split, bonus, merger and dividend in the accounts in view, newest first.",
+	historySubtitle: "Buys, sells, splits, bonuses, mergers and dividends, newest first.",
 	historyFilterLabel: "Show",
 	historyFilters: {
 		all: "All",
@@ -231,7 +229,7 @@ export const SCRIPT = {
 	/** A trade in a company that became this one: "Bought 150 ALPHAX at ₹430" */
 	tradeOfLine: (side: string, quantity: string, symbol: string, price: string): string =>
 		`${side} ${quantity} ${symbol} at ${price}`,
-	creditLine: (quantity: string): string => `${quantity} shares put in by the broker, without a trade`,
+	creditLine: (quantity: string): string => `${quantity} shares added by the broker`,
 	/** "Dividend of ₹5 a share on 250" */
 	dividendLine: (perShare: string, quantity: string): string => `Dividend of ${perShare} a share on ${quantity}`,
 	dividendCapital: (amount: string): string => `${amount} of it capital paid back`,
@@ -259,9 +257,9 @@ export const SCRIPT = {
 	/** Demerged from another: "Demerged from Alpha Ltd: 50 shares for its 100" */
 	demergedFrom: (other: string, before: string, after: string | null): string =>
 		after === null ? `Demerged from ${other}` : `Demerged from ${other}: ${after} shares for its ${before}`,
-	beingChecked: "Being checked by Kosh’s team — not counted yet",
+	beingChecked: "Not counted until Kosh’s team confirms it",
 	beingCheckedTag: "Being checked",
 	showingHistory: (shown: number, total: number): string => `Showing the latest ${shown} of ${total}`,
 	showAll: (count: number): string => `Show all ${count}`,
-	noHistory: "Nothing about it is in these accounts’ statements.",
+	noHistory: "Nothing has happened to it yet.",
 } as const;

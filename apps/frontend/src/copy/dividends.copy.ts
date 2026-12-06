@@ -16,15 +16,8 @@ export const DIVIDENDS = {
 	/** Names the panel for assistive technology; the page it sits on gives the visible title. */
 	label: "Dividends",
 
-	// What this is, before anything else — the one place the rule is said.
-	lead: {
-		why: "A dividend is paid straight to the bank, not to the broker, so no statement shows it. Kosh works each one out from the company’s announcement and the shares held going into the ex-date (the day the share stopped carrying the dividend).",
-		/** For someone who can record, and for someone who can only look. */
-		rule: (canAnswer: boolean): string =>
-			canAnswer
-				? "Returns count what the company announced, on the ex-date. What reached the bank is your own record, kept to follow up any difference — tax deducted at source, or a payment that never came."
-				: "Returns count what the company announced, on the ex-date. What reached the bank is a record kept by whoever can edit this account, to follow up any difference — tax deducted at source, or a payment that never came.",
-	},
+	// What this is, before anything else, in one line; the rule itself is in its ⓘ.
+	lead: "Dividends go straight to your bank, so Kosh counts what each company announced.",
 
 	// The summary
 	summary: {
@@ -32,6 +25,8 @@ export const DIVIDENDS = {
 		countedHint: (count: number): string => `${dividends(count)}, as announced`,
 		received: "Reached the bank",
 		receivedHint: (count: number, of: number): string => `${many(count)} of ${many(of)} recorded`,
+		/** The bar under it, for a screen reader. */
+		recordedBar: "How many are recorded",
 		open: "Not recorded yet",
 		openCount: many,
 		openHint: (total: string): string => `${total} announced`,
@@ -57,7 +52,7 @@ export const DIVIDENDS = {
 	// The list
 	list: {
 		title: "Every dividend",
-		subtitle: "Newest first, by financial year (April to March) of the ex-date",
+		subtitle: "Newest first, by financial year (April to March)",
 		year: (label: string): string => `FY ${label}`,
 		count: dividends,
 		open: (count: number): string => `${many(count)} not recorded`,
@@ -72,7 +67,7 @@ export const DIVIDENDS = {
 		received: "Reached the bank",
 		missing: "Hasn’t come",
 	} satisfies Record<Dividend["state"], string>,
-	exDate: (date: string): string => `Ex-date ${date}`,
+	exDate: (date: string): string => `Counted ${date}`,
 	shares: (quantity: string, perShare: string, one: boolean): string =>
 		`${quantity} ${one ? "share" : "shares"} × ${perShare}`,
 	/** A REIT's or InvIT's payment that is partly the unitholder's own capital coming back. */
@@ -93,13 +88,13 @@ export const DIVIDENDS = {
 
 	// What can be done about one
 	act: {
-		menu: (name: string, date: string): string => `Options for ${name}, ex-date ${date}`,
+		menu: (name: string, date: string): string => `Options for ${name}, ${date}`,
 		record: "Record",
 		recordLabel: (name: string, date: string): string =>
-			`Record what reached the bank from ${name}, ex-date ${date}`,
+			`Record what reached the bank from ${name}, ${date}`,
 		change: "Change",
 		changeLabel: (name: string, date: string): string =>
-			`Change what was recorded for ${name}, ex-date ${date}`,
+			`Change what was recorded for ${name}, ${date}`,
 		recordFull: "Record what reached the bank",
 		changeFull: "Change what was recorded",
 		recordHint: "The amount, the day, and the bank’s reference.",
@@ -116,12 +111,11 @@ export const DIVIDENDS = {
 	// "What reached the bank"
 	dialog: {
 		title: "What reached the bank",
-		subtitle: (name: string, date: string): string => `${name} · ex-date ${date}`,
+		subtitle: (name: string, date: string): string => `${name} · counted ${date}`,
 		subtitleAdded: (name: string): string => `${name} · added by hand`,
 		countedTitle: "What returns count",
 		working: (sentence: string, amount: string): string => `${sentence} = ${amount}`,
-		countedOn: (date: string): string =>
-			`On the ex-date, ${date}. This stays as it is, whatever you record.`,
+		countedOn: (date: string): string => `Counted on ${date}. This stays as it is, whatever you record.`,
 		amountLabel: "Amount that reached the bank",
 		amountHelper: "As the bank shows it, after any tax deducted at source.",
 		/** After the size of the difference, while typing. */
@@ -130,7 +124,7 @@ export const DIVIDENDS = {
 		amountInvalid: "Enter an amount in rupees, like 6420 or 6420.50.",
 		amountZero: "If nothing arrived, choose “It hasn’t come” instead.",
 		dateLabel: "The day it reached the bank",
-		dateHelper: (exDate: string): string => `On or after the ex-date, ${exDate}.`,
+		dateHelper: (exDate: string): string => `On or after ${exDate}, the day it was counted.`,
 		dateMissing: "Choose the day it reached the bank.",
 		referenceLabel: "Bank’s transaction id (optional)",
 		referenceHelper: "From the bank statement or message, to trace it later.",

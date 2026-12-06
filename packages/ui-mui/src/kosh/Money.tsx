@@ -1,4 +1,5 @@
 import type { SxProps, Theme } from "@mui/material/styles";
+import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { type Amount, formatMoney, type MoneyOptions, toNumber } from "../format/money";
 import { formatPercent, type PercentOptions } from "../format/percent";
@@ -28,7 +29,7 @@ interface MoneyProps extends FigureBaseProps, MoneyOptions {
 	value: Amount | null | undefined;
 }
 
-/** An amount in rupees — always tabular, always grouped the Indian way. */
+/** An amount in rupees — always tabular, always grouped the Indian way. A short form (₹7.02 L) shows the exact rupees on hover. */
 export const Money = ({
 	value,
 	tone = "plain",
@@ -39,7 +40,9 @@ export const Money = ({
 }: MoneyProps) => {
 	const missing = value === null || value === undefined;
 	const n = missing ? 0 : toNumber(value);
-	return (
+	const text = missing ? placeholder : formatMoney(value, format);
+	const exact = !missing && format.notation === "compact" ? formatMoney(value, { ...format, notation: "full" }) : null;
+	const shown = (
 		<Typography
 			component="span"
 			variant={figure ? "figure" : "numeric"}
@@ -48,8 +51,15 @@ export const Money = ({
 				...(Array.isArray(sx) ? sx : [sx]),
 			]}
 		>
-			{missing ? placeholder : formatMoney(value, format)}
+			{text}
 		</Typography>
+	);
+	return exact && exact !== text ? (
+		<Tooltip title={exact} describeChild>
+			{shown}
+		</Tooltip>
+	) : (
+		shown
 	);
 };
 

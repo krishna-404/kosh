@@ -37,7 +37,6 @@ import { useTabLink } from "../components/useTabLink";
 import { CashFlowsTab } from "../tabs/CashFlowsTab";
 import { HoldingsTab } from "../tabs/HoldingsTab";
 import { ReturnsTab } from "../tabs/ReturnsTab";
-import { WorkedOutTab } from "../tabs/WorkedOutTab";
 
 /**
  * One account: what it is and what the reader may do with it, then its
@@ -135,7 +134,6 @@ const AccountView = ({ account, holder }: { account: DirectoryAccount; holder: D
 		holdings: () => <HoldingsTab info={info} />,
 		cash: () => <CashFlowsTab info={info} />,
 		statements: () => <StatementsTab accountId={account.id} canEdit={info.canEdit} />,
-		"worked-out": () => <WorkedOutTab info={info} phone={phone} />,
 	};
 
 	return (
