@@ -1,4 +1,6 @@
-import { formatMonth } from "@connected-repo/ui-mui/format/date";
+import { formatDate, formatMonth } from "@connected-repo/ui-mui/format/date";
+import { formatMoney } from "@connected-repo/ui-mui/format/money";
+import { formatPercent } from "@connected-repo/ui-mui/format/percent";
 import { Money, Percent } from "@connected-repo/ui-mui/kosh/Money";
 import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { Stat } from "@connected-repo/ui-mui/kosh/Stat";
@@ -40,7 +42,13 @@ export const ReturnStats = ({ returns }: { returns: Returns }) => {
 					label={
 						<>
 							{ACCOUNT.valueToday}
-							<Explain {...INFO.valueToday} />
+							<Explain
+								{...INFO.valueToday}
+								how={INFO.valueToday.howFor(
+									returns.pricesAsOf && formatDate(returns.pricesAsOf),
+									returns.flags.daysOnOldPrices,
+								)}
+							/>
 						</>
 					}
 					value={<Money value={returns.value} figure={phone} />}
@@ -84,7 +92,24 @@ export const ReturnStats = ({ returns }: { returns: Returns }) => {
 					label={
 						<>
 							{short ? ACCOUNT.growthSoFar : ACCOUNT.returnXirr}
-							<Explain {...(short ? INFO.growth : INFO.xirr)} />
+							{short ? (
+								<Explain {...INFO.growth} />
+							) : (
+								<Explain
+									{...INFO.xirr}
+									here={
+										rate === null
+											? undefined
+											: INFO.xirr.hereFor(
+													formatMoney(returns.moved.putIn),
+													formatMoney(returns.moved.takenOut),
+													formatMoney(returns.value),
+													since,
+													formatPercent(rate),
+												)
+									}
+								/>
+							)}
 						</>
 					}
 					value={<Percent value={rate} tone="auto" />}

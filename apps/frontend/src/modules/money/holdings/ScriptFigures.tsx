@@ -5,6 +5,8 @@ import { Stat } from "@connected-repo/ui-mui/kosh/Stat";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import type { Holding } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { SCRIPT } from "@frontend/copy/holdings.copy";
+import { INFO } from "@frontend/copy/info.copy";
+import { Explain } from "@frontend/modules/money/components/Explain";
 import { priceWords, quantityWords, standingOf } from "./holdings.utils";
 
 interface ScriptFiguresProps {
@@ -68,7 +70,12 @@ export const ScriptFigures = ({ holding, buys, sells }: ScriptFiguresProps) => {
 					hint={SCRIPT.gainHint}
 				/>
 				<Stat
-					label={SCRIPT.returns}
+					label={
+						<>
+							{SCRIPT.returns}
+							<Explain {...INFO.xirr} />
+						</>
+					}
 					value={
 						<Percent
 							value={holding.xirr}

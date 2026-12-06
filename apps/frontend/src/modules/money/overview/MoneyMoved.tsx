@@ -7,7 +7,7 @@ import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { Link } from "@connected-repo/ui-mui/navigation/Link";
 import type { Returns } from "@connected-repo/zod-schemas/kosh/money.zod";
-import { INFO } from "@frontend/copy/info.copy";
+import { INFO, type Note } from "@frontend/copy/info.copy";
 import { OVERVIEW } from "@frontend/copy/overview.copy";
 import { Link as RouterLink } from "react-router";
 import { Explain } from "../components/Explain";
@@ -26,7 +26,7 @@ const short = (amount: number) => formatMoney(amount, { notation: "compact" });
 const exact = (amount: number) => formatMoney(amount);
 
 /** The ⓘ beside each source of the gain. */
-const SOURCE_INFO: Record<GainSource, { title: string; body: string }> = {
+const SOURCE_INFO: Record<GainSource, Note> = {
 	priceGains: INFO.priceGains,
 	dividends: INFO.dividends,
 	interest: INFO.interest,
@@ -108,7 +108,7 @@ export const MoneyMoved = ({ moved, from, cashFlowsPath }: MoneyMovedProps) => {
 								title={INFO.takenOut.title}
 								body={
 									roundsToZero(story.dividendsToBank)
-										? INFO.takenOut.body
+										? INFO.takenOut.bodyNoDividends
 										: INFO.takenOut.bodyDividends(exact(story.dividendsToBank))
 								}
 							/>
@@ -142,16 +142,13 @@ export const MoneyMoved = ({ moved, from, cashFlowsPath }: MoneyMovedProps) => {
 					>
 						{headline}
 						<Explain
-							title={INFO.made.title}
-							ask={INFO.made.ask}
-							body={INFO.made.body(
-								W.sum(
-									exact(story.today),
-									exact(story.takenOut),
-									exact(story.putIn),
-									hasStart ? exact(story.start) : null,
-									formatMoney(story.made),
-								),
+							{...INFO.made}
+							here={W.sum(
+								exact(story.today),
+								exact(story.takenOut),
+								exact(story.putIn),
+								hasStart ? exact(story.start) : null,
+								formatMoney(story.made),
 							)}
 						/>
 					</Typography>
@@ -203,7 +200,7 @@ export const MoneyMoved = ({ moved, from, cashFlowsPath }: MoneyMovedProps) => {
 							<Typography variant="body2" component="span">
 								{W.sources[source.key]}
 							</Typography>
-							<Explain title={W.sources[source.key]} body={SOURCE_INFO[source.key].body} />
+							<Explain {...SOURCE_INFO[source.key]} title={W.sources[source.key]} />
 							<Money
 								value={source.amount}
 								notation="compact"

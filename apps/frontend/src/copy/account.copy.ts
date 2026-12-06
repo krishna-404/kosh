@@ -90,7 +90,7 @@ export const ACCOUNT = {
 				? `${count(withdrawals, "withdrawal", "withdrawals")} and dividends`
 				: "dividends, paid to the bank"
 			: count(withdrawals, "withdrawal", "withdrawals"),
-	returnXirr: "Yearly return",
+	returnXirr: "Return (XIRR)",
 	/** "a year, since Apr 2019" */
 	aYearFrom: (month: string): string => `a year, since ${month}`,
 	growthSoFar: "Growth so far",
@@ -109,8 +109,6 @@ export const ACCOUNT = {
 	pricesStart: (name: string, date: string): string => `${name} is compared from ${date}, when its prices start.`,
 	noValueToday: (name: string): string => `No price for ${name} today yet, so it isn’t compared.`,
 	onTheSameMoney: "On the same money, this account is ",
-	/** Inside the ⓘ by the heading: what each comparison is measured with. */
-	measuredWith: (name: string, proxy: string): string => `${name} is measured by ${proxy}.`,
 
 	// Aside
 	questions: {
@@ -155,15 +153,15 @@ export const ACCOUNT = {
 		worth: "worth",
 		aheadBehind: (ahead: number, behind: number): string =>
 			`${ahead} ahead of NIFTY on the same money, ${behind} behind`,
-		includeSold: "Include ones you’ve sold",
-		filterLabel: "Which investments to list",
+		includeSold: "Include scripts you’ve sold",
+		filterLabel: "Which scripts to list",
 		columns: {
-			script: "Investment",
+			script: "Script",
 			quantity: "Quantity",
 			price: "Price",
 			value: "Value",
 			share: "Share of holdings",
-			returns: "Yearly return",
+			returns: "Return (XIRR)",
 			vsNifty: "vs NIFTY on the same money",
 		},
 		ofHoldings: "of holdings",
@@ -181,7 +179,7 @@ export const ACCOUNT = {
 		open: (name: string): string => `Open ${name}`,
 		noneNow: {
 			title: "Nothing held right now",
-			body: "Everything this account bought has been sold. Include ones you’ve sold to see how each did.",
+			body: "Everything this account bought has been sold. Include scripts you’ve sold to see how each did.",
 		},
 	},
 
@@ -235,7 +233,7 @@ export const ACCOUNT = {
 		tradesNewest: ", newest first.",
 		tradeColumns: {
 			date: "Date",
-			script: "Investment",
+			script: "Script",
 			side: "Buy or sell",
 			quantity: "Quantity",
 			price: "Price",

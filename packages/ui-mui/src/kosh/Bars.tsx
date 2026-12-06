@@ -69,6 +69,8 @@ interface CompareBarProps {
 	color?: BarColor;
 	/** The row the comparison is about is set in bold. */
 	emphasis?: boolean;
+	/** An ⓘ after the label, saying what it is. */
+	info?: ReactNode;
 }
 
 /** One row of "same money, different places": label · bar · figure. */
@@ -78,6 +80,7 @@ export const CompareBar = ({
 	figure,
 	color = "accent",
 	emphasis = false,
+	info,
 }: CompareBarProps) => (
 	<Box
 		sx={{
@@ -87,9 +90,12 @@ export const CompareBar = ({
 			gap: 1.5,
 		}}
 	>
-		<Typography variant="body2" noWrap sx={emphasis ? { fontWeight: 700, color: "text.primary" } : undefined}>
-			{label}
-		</Typography>
+		<Box sx={{ display: "flex", alignItems: "center", minWidth: 0 }}>
+			<Typography variant="body2" noWrap sx={emphasis ? { fontWeight: 700, color: "text.primary" } : undefined}>
+				{label}
+			</Typography>
+			{info}
+		</Box>
 		<ProgressTrack value={value} color={color} ariaLabel={typeof label === "string" ? label : "value"} />
 		<Typography
 			variant="body2"

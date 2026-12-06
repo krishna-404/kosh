@@ -17,8 +17,10 @@ import { Link as TextLink } from "@connected-repo/ui-mui/navigation/Link";
 import { useMediaQuery, useTheme } from "@connected-repo/ui-mui/theme/useTheme";
 import type { Holding } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { ACCOUNT, ASSET_CLASS_LABEL } from "@frontend/copy/account.copy";
+import { INFO } from "@frontend/copy/info.copy";
 import { scriptPath } from "@frontend/copy/nav.copy";
 import { Caveats } from "@frontend/modules/money/components/Caveats";
+import { Explain } from "@frontend/modules/money/components/Explain";
 import { useHoldings } from "@frontend/modules/money/money.queries";
 import { scopeSearch, useScope } from "@frontend/modules/money/scope";
 import { useMemo, useState } from "react";
@@ -195,12 +197,18 @@ export const HoldingsTab = ({ info }: { info: AccountInfo }) => {
 					<DataTable caption={H.caption} minWidth={700}>
 						<TableHead>
 							<TableRow>
-								<TableCell>{H.columns.script}</TableCell>
+								<TableCell>
+									{H.columns.script}
+									<Explain {...INFO.script} />
+								</TableCell>
 								<TableCell align="right">{H.columns.quantity}</TableCell>
 								<TableCell align="right">{H.columns.price}</TableCell>
 								<TableCell align="right">{H.columns.value}</TableCell>
 								<TableCell align="right">{H.columns.share}</TableCell>
-								<TableCell align="right">{H.columns.returns}</TableCell>
+								<TableCell align="right">
+									{H.columns.returns}
+									<Explain {...INFO.xirr} />
+								</TableCell>
 								<TableCell>{H.columns.vsNifty}</TableCell>
 							</TableRow>
 						</TableHead>

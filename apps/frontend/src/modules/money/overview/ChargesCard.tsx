@@ -123,6 +123,7 @@ export const ChargesCard = ({ charges, isPending, failed, onRetry, stale, search
 						<CompareBar
 							key={k.kind}
 							label={WORDS.kinds[k.kind]}
+							info={<Explain {...INFO.charges[k.kind]} />}
 							value={largest > 0 ? Number(k.amount) / largest : 0}
 							color={k.kind === "brokerage" ? "accent" : "alt"}
 							figure={

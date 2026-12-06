@@ -24,11 +24,13 @@ import { GROUP_KIND_ENUM, type GroupKind } from "@connected-repo/zod-schemas/enu
 import type { Group } from "@connected-repo/zod-schemas/kosh/people.zod";
 import { Page } from "@frontend/components/layout/Page";
 import { GROUPS } from "@frontend/copy/groups.copy";
+import { INFO } from "@frontend/copy/info.copy";
 import { GROUP_KIND_LABEL } from "@frontend/copy/levels.copy";
 import { MONEY } from "@frontend/copy/money.copy";
 import { NAV, ROUTES } from "@frontend/copy/nav.copy";
 import { useDirectory } from "@frontend/modules/access/people.queries";
 import { errorWords } from "@frontend/modules/access/people.utils";
+import { Explain } from "@frontend/modules/money/components/Explain";
 import { useGroupsCompared, useMarketStatus } from "@frontend/modules/money/money.queries";
 import { scopeSearch } from "@frontend/modules/money/scope";
 import { orpc } from "@frontend/utils/orpc.tanstack.client";
@@ -283,6 +285,7 @@ export default function GroupsPage() {
 				)}
 				<Typography variant="caption">
 					{GROUPS.sinceStart}
+					<Explain {...INFO.xirr} />
 					{pricesAsOf && ` ${MONEY.pricesAsOf(formatDate(pricesAsOf))}.`}
 				</Typography>
 			</Box>

@@ -6,7 +6,7 @@ import { Stat } from "@connected-repo/ui-mui/kosh/Stat";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import type { Returns } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { ACCOUNT } from "@frontend/copy/account.copy";
-import { INFO } from "@frontend/copy/info.copy";
+import { INFO, type Note } from "@frontend/copy/info.copy";
 import { Explain } from "@frontend/modules/money/components/Explain";
 import type { ReactNode } from "react";
 import { formatRatio } from "../../account.utils";
@@ -14,7 +14,7 @@ import { formatRatio } from "../../account.utils";
 const W = ACCOUNT.more;
 
 /** One figure: its name and ⓘ, the figure, and "a year" or why there is none yet. */
-const Tile = ({ note, value, unit }: { note: { title: string; body: string }; value: ReactNode | null; unit?: string }) => (
+const Tile = ({ note, value, unit }: { note: Note; value: ReactNode | null; unit?: string }) => (
 	<Stat
 		label={
 			<>
@@ -62,11 +62,11 @@ export const MoreAboutReturn = ({ returns }: { returns: Returns }) => {
 				<Tile note={INFO.sortino} value={ratio(sortino)} />
 				<Tile
 					note={{
-						title: INFO.maxDrawdown.title,
-						body:
+						...INFO.maxDrawdown,
+						here:
 							maxDrawdown === null
-								? INFO.maxDrawdown.body
-								: INFO.maxDrawdown.bodyDates(formatDate(maxDrawdown.peak), formatDate(maxDrawdown.trough)),
+								? undefined
+								: INFO.maxDrawdown.hereFor(formatDate(maxDrawdown.peak), formatDate(maxDrawdown.trough)),
 					}}
 					// A fall, said as one: "−18.8%", in the colour of a loss.
 					value={maxDrawdown === null ? null : <Percent value={-Math.abs(maxDrawdown.fall)} tone="auto" />}

@@ -1,13 +1,31 @@
-import { InfoButton } from "@connected-repo/ui-mui/kosh/InfoButton";
-import { whatIs } from "@frontend/copy/info.copy";
+import { InfoButton, InfoPart } from "@connected-repo/ui-mui/kosh/InfoButton";
+import { NOTE_PARTS, type Note, whatIs } from "@frontend/copy/info.copy";
 
 /**
  * The ⓘ beside a figure or word, with its note from `copy/info.copy.ts`:
- * `<Explain {...INFO.xirr} />`, or `body` filled in where the note takes a
- * figure. Its name is the note's `ask`, else "What is <title>?".
+ * `<Explain {...INFO.xirr} here={…} />`. The note reads: what it is, an
+ * example, this page's own figures, then how Kosh works it out. Its name is
+ * the note's `ask`, else "What is <title>?".
  */
-export const Explain = ({ title, body, ask }: { title: string; body: string; ask?: string }) => (
+export const Explain = ({ title, ask, body, example, here, how }: Note) => (
 	<InfoButton label={ask ?? whatIs(title)} title={title}>
-		{body}
+		<p>{body}</p>
+		{example && example.length > 0 && (
+			<InfoPart heading={NOTE_PARTS.example} tone="example">
+				{example.map((line) => (
+					<p key={line}>{line}</p>
+				))}
+			</InfoPart>
+		)}
+		{here && (
+			<InfoPart heading={NOTE_PARTS.here}>
+				<p>{here}</p>
+			</InfoPart>
+		)}
+		{how && (
+			<InfoPart heading={NOTE_PARTS.how}>
+				<p>{how}</p>
+			</InfoPart>
+		)}
 	</InfoButton>
 );

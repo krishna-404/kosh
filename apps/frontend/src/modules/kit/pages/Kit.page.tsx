@@ -11,7 +11,7 @@ import { BrokerMark } from "@connected-repo/ui-mui/kosh/BrokerMark";
 import { EmptyState, SpotIcon } from "@connected-repo/ui-mui/kosh/EmptyState";
 import { FilterChips } from "@connected-repo/ui-mui/kosh/FilterChips";
 import { AvatarStack, HolderAvatar } from "@connected-repo/ui-mui/kosh/HolderAvatar";
-import { InfoButton } from "@connected-repo/ui-mui/kosh/InfoButton";
+import { InfoButton, InfoPart } from "@connected-repo/ui-mui/kosh/InfoButton";
 import {
 	IconAdd,
 	IconAddPerson,
@@ -348,9 +348,16 @@ export default function KitPage() {
 					<Stat
 						label={
 							<>
-								Your return
-								<InfoButton label="What is Your return?" title="Your return">
-									How fast your money grew each year, counting when each rupee went in and came out.
+								Return (XIRR)
+								<InfoButton label="What is XIRR?" title="XIRR">
+									<p>Your return as a yearly rate, like the interest rate on a fixed deposit.</p>
+									<InfoPart heading="For example" tone="example">
+										<p>₹1,00,000 in on 1 Jan 2023, ₹1,00,000 more on 1 Jan 2024; worth ₹2,40,000 on 1 Jan 2025.</p>
+										<p>XIRR: 12.8% a year.</p>
+									</InfoPart>
+									<InfoPart heading="How Kosh works it out">
+										<p>One yearly rate links every deposit, on its own date, to today’s value.</p>
+									</InfoPart>
 								</InfoButton>
 							</>
 						}

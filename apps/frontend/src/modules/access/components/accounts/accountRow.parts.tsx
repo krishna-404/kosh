@@ -3,7 +3,9 @@ import { Money, Percent } from "@connected-repo/ui-mui/kosh/Money";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import type { DirectoryAccount } from "@connected-repo/zod-schemas/kosh/people.zod";
 import { ACCOUNTS } from "@frontend/copy/accounts.copy";
+import { INFO } from "@frontend/copy/info.copy";
 import { accountPath } from "@frontend/copy/nav.copy";
+import { Explain } from "@frontend/modules/money/components/Explain";
 import type { ReactNode } from "react";
 import { Link as RouterLink } from "react-router";
 
@@ -56,7 +58,10 @@ export const ColumnCaptions = ({ withMoney }: { withMoney: boolean }) => (
 		{withMoney && (
 			<>
 				<Box sx={{ textAlign: "right" }}>{ACCOUNTS.columns.value}</Box>
-				<Box sx={{ textAlign: "right" }}>{ACCOUNTS.columns.returns}</Box>
+				<Box sx={{ textAlign: "right" }}>
+					{ACCOUNTS.columns.returns}
+					<Explain {...INFO.xirr} />
+				</Box>
 			</>
 		)}
 		<div>{ACCOUNTS.columns.you}</div>

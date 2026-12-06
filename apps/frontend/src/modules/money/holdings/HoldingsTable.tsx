@@ -70,12 +70,21 @@ export const HoldingsTable = ({ rows, largestGap, sort, onSort, search, footer }
 						}),
 					]}
 				>
-					<Box role="columnheader">{HOLDINGS.columns.script}</Box>
+					<Box role="columnheader">
+						{HOLDINGS.columns.script}
+						<Explain {...INFO.script} />
+					</Box>
 					<Box role="columnheader" sx={wideOnly}>
 						{HOLDINGS.columns.heldIn}
 					</Box>
 					<SortHeader column="value" label={HOLDINGS.columns.value} sort={sort} onSort={onSort} />
-					<SortHeader column="return" label={HOLDINGS.columns.returns} sort={sort} onSort={onSort} />
+					<SortHeader
+						column="return"
+						label={HOLDINGS.columns.returns}
+						sort={sort}
+						onSort={onSort}
+						info={<Explain {...INFO.xirr} />}
+					/>
 					<Box role="columnheader" sx={{ textAlign: { md: "right", lg: "left" } }}>
 						{HOLDINGS.columns.vs}
 						<Explain {...INFO.vsNifty} />

@@ -8,6 +8,8 @@ import { Tag } from "@connected-repo/ui-mui/kosh/Tag";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import type { Dividend } from "@connected-repo/zod-schemas/kosh/income.zod";
 import { DIVIDENDS as D } from "@frontend/copy/dividends.copy";
+import { INFO } from "@frontend/copy/info.copy";
+import { Explain } from "@frontend/modules/money/components/Explain";
 import { useId } from "react";
 import { type DividendYear, paiseShown, rupees } from "../dividends.utils";
 import { DividendRow, type RowHandlers } from "./DividendRow";
@@ -168,7 +170,12 @@ export const DividendYears = ({
 }: DividendYearsProps) => (
 	<SectionCard
 		title={D.list.title}
-		subtitle={D.list.subtitle}
+		subtitle={
+			<>
+				{D.list.subtitle}
+				<Explain {...INFO.exDate} />
+			</>
+		}
 		padding="none"
 		sx={{ overflow: "hidden" }}
 	>

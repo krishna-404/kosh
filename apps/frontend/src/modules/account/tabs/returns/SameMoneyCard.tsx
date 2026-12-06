@@ -134,14 +134,7 @@ export const SameMoneyCard = ({ returns }: { returns: Returns }) => {
 					</Typography>
 					<Typography variant="h2" sx={{ mt: 0.5 }}>
 						{ACCOUNT.sameMoneyTitle}
-						<Explain
-							title={INFO.sameMoney.title}
-							ask={INFO.sameMoney.ask}
-							body={[
-								INFO.sameMoney.body,
-								...returns.benchmarks.map((b) => ACCOUNT.measuredWith(b.name, b.proxy)),
-							].join(" ")}
-						/>
+						<Explain {...INFO.sameMoney} />
 					</Typography>
 					<Typography variant="body2" sx={{ mt: 0.5 }}>
 						{sameMoneyLine(countFlows(returns.trail.flows, returns.moved.opening))}

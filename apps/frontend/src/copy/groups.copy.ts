@@ -86,7 +86,7 @@ export const GROUPS = {
 	nothingUploaded: "Nothing uploaded in its accounts yet, so there is nothing to compare.",
 	noReturn: "A return can’t be worked out from this group’s money yet.",
 	/** Under the table. */
-	sinceStart: "Return is the yearly return since each group’s first money went in.",
+	sinceStart: "Return is the yearly rate (XIRR) since each group’s first money went in.",
 	overlapNote: (example: { account: string; groups: readonly string[] } | null) =>
 		`${
 			example

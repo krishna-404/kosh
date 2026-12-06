@@ -285,7 +285,7 @@ describe("how a dividend reads", () => {
 	});
 
 	it("gives the ex-date and the working under a script's name", () => {
-		expect(dividendFacts(dividend())).toEqual(["Counted 4 Nov 2026", "1,284 shares × ₹5.00"]);
+		expect(dividendFacts(dividend())).toEqual(["Ex-date 4 Nov 2026", "1,284 shares × ₹5.00"]);
 	});
 
 	it("says how much of a trust's payment is capital paid back", () => {
@@ -294,7 +294,7 @@ describe("how a dividend reads", () => {
 				dividend({ quantity: "200", amountPerShare: "3.55", amount: "710.00", capitalAmount: "112.42" }),
 			),
 		).toEqual([
-			"Counted 4 Nov 2026",
+			"Ex-date 4 Nov 2026",
 			"200 shares × ₹3.55",
 			"₹112.42 of it is capital paid back, not income",
 		]);

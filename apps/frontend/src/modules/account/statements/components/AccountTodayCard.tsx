@@ -6,14 +6,16 @@ import { Banner } from "@connected-repo/ui-mui/kosh/Banner";
 import { Money, Percent } from "@connected-repo/ui-mui/kosh/Money";
 import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
+import { INFO } from "@frontend/copy/info.copy";
 import { MONEY } from "@frontend/copy/money.copy";
 import { STATEMENTS, TODAY } from "@frontend/copy/statements.copy";
 import { errorWords } from "@frontend/modules/access/people.utils";
+import { Explain } from "@frontend/modules/money/components/Explain";
 import { useReturns } from "@frontend/modules/money/money.queries";
 import type { ReactNode } from "react";
 
 /** A label and its figure on one line. */
-const Line = ({ label, children }: { label: string; children: ReactNode }) => (
+const Line = ({ label, children }: { label: ReactNode; children: ReactNode }) => (
 	<Box sx={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 2 }}>
 		<Typography variant="body2" component="dt">
 			{label}
@@ -66,7 +68,14 @@ export const AccountTodayCard = ({ accountId }: { accountId: string }) => {
 					<Line label={TODAY.value}>
 						<Money value={empty ? null : data.value} />
 					</Line>
-					<Line label={MONEY.xirr}>
+					<Line
+						label={
+							<>
+								{MONEY.xirr}
+								<Explain {...INFO.xirr} />
+							</>
+						}
+					>
 						<Percent value={empty ? null : data.xirr} tone="auto" />
 					</Line>
 					{nifty && (

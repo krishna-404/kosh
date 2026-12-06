@@ -26,7 +26,7 @@ export const MONEY = {
 	scopeGone: "That selection isn’t there any more, so this shows everything you can see.",
 
 	// Returns
-	xirr: "Yearly return",
+	xirr: "Return (XIRR)",
 	aYear: "a year",
 	sameMoneyIn: (name: string): string => `Same money in ${name}`,
 	wouldBe: "would be",

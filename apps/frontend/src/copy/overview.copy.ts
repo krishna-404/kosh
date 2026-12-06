@@ -1,6 +1,6 @@
 /**
  * Words for the Overview — the greeting, the hero, "how the money moved",
- * the investments ahead of and behind NIFTY, the groups card and the states
+ * the scripts ahead of and behind NIFTY, the groups card and the states
  * before there is anything to show. From the design's Overview and wording
  * boards; words every money page shares are in `money.copy.ts`.
  */
@@ -32,7 +32,7 @@ export const OVERVIEW = {
 	valueToday: "Value today",
 	people: (count: number): string => plural(count, "1 person", `${count} people`),
 	sinceMonth: (month: string): string => `${month} – today`,
-	yourReturn: "Yearly return",
+	yourReturn: "Your return (XIRR)",
 	growthSoFar: "Growth so far",
 	growthLower: "growth so far",
 	notYearly: "not a yearly rate",
@@ -105,16 +105,16 @@ export const OVERVIEW = {
 		onTraded: (total: string, traded: string, share: string): string =>
 			`${total} on ${traded} of buying and selling · ${share}`,
 		total: (total: string): string => `${total} in all`,
-		// Short enough for a phone's bar label; the bill's own short name in brackets where people meet it.
+		// The names brokers’ own bills use; each has an ⓘ.
 		kinds: {
 			brokerage: "Brokerage",
-			stt: "Securities tax (STT)",
+			stt: "STT",
 			stamp_duty: "Stamp duty",
 			exchange_txn: "Exchange fees",
-			sebi_fee: "Regulator fee (SEBI)",
+			sebi_fee: "SEBI fee",
 			gst: "GST",
-			dp_charge: "Fee on selling (DP)",
-			amc: "Demat yearly fee",
+			dp_charge: "DP charges",
+			amc: "Demat AMC",
 			other: "Other charges",
 		},
 		/** Said once under the list when a part was estimated; its ⓘ says how. */
@@ -127,13 +127,13 @@ export const OVERVIEW = {
 		loadFailed: "Couldn’t load what trading cost.",
 	},
 
-	// ─── Investments ahead of and behind NIFTY ────────────────────────────
+	// ─── Scripts ahead of and behind NIFTY ────────────────────────────────
 	scripts: {
 		aheadTitle: "Ahead of NIFTY",
 		behindTitle: "Behind NIFTY",
 		needsALook: "Needs a look",
 		sameMoney: "same money, same dates",
-		all: (count: number): string => plural(count, "The 1 investment", `All ${count} investments`),
+		all: (count: number): string => plural(count, "The 1 script", `All ${count} scripts`),
 		accounts: (count: number): string => plural(count, "1 account", `${count} accounts`),
 		nothingBehind: "Nothing is behind NIFTY right now",
 		nothingBehindAll: "Everything here has done better than the same money in NIFTY.",
@@ -142,11 +142,11 @@ export const OVERVIEW = {
 		notCompared: (count: number): string =>
 			plural(
 				count,
-				"1 investment can’t be compared with NIFTY yet.",
-				`${count} investments can’t be compared with NIFTY yet.`,
+				"1 script can’t be compared with NIFTY yet.",
+				`${count} scripts can’t be compared with NIFTY yet.`,
 			),
 		noneCompared: "Nothing here can be compared with NIFTY yet.",
-		loadFailed: "Couldn’t load your investments.",
+		loadFailed: "Couldn’t load the scripts.",
 	},
 
 	// ─── Your groups, compared ────────────────────────────────────────────
