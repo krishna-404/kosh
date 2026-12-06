@@ -516,6 +516,27 @@ describe("What NSE announced", () => {
 		});
 	});
 
+	it("holds a merger for Kosh's team when the counts fit more than one ratio, however the prices look", async () => {
+		filings = { ALPHAX: [recordDateNotice] };
+		// 150 that became 15 is 1 for 10, or 2 for 19: the prices fit either.
+		await closedOn15Nov("2900");
+		await swappedFor("15");
+		const action = await db.corporateActions
+			.where({ instrumentId: alphax, actionType: "merger" })
+			.select("state", "stateReason", "confirmations")
+			.take();
+		expect(action.state).toBe("review");
+		expect(action.stateReason).toBe(
+			"150 → 15 shares fits more than one ratio: NSE confirms the merger; the ratio needs the company's scheme",
+		);
+		// What was found is kept for the reviewer.
+		expect(action.confirmations.map((c) => c.source)).toEqual([
+			"holdings",
+			"nse_announcement",
+			"market_ratio",
+		]);
+	});
+
 	it("does not take another company's notice filed under the same symbol", async () => {
 		filings = {
 			ALPHAX: [{ ...recordDateNotice, sm_isin: "INE999Z01019" }],

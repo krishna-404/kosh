@@ -11,6 +11,12 @@ export interface SwapTerms {
 	factor: number;
 	/** "23:2" — new shares for old — when a whole-number ratio gives exactly the count. */
 	ratio: string | null;
+	/**
+	 * Whether that is the only ratio that gives the count. A few shares fit
+	 * many — 1 that became 11 fits 11:1, 23:2, 34:3… — and then the counts
+	 * cannot say which the scheme was.
+	 */
+	exact: boolean;
 }
 
 const MAX_DENOMINATOR = 20;
@@ -21,6 +27,8 @@ export const wholeShares = (held: number, factor: number): number =>
 
 export function swapTerms(out: number, arrived: number): SwapTerms | null {
 	if (!(out > 0) || !(arrived > 0)) return null;
+	// Every ratio, in lowest terms, that gives exactly the count; the simplest first.
+	const ratios: { factor: number; ratio: string }[] = [];
 	for (let q = 1; q <= MAX_DENOMINATOR; q++) {
 		const low = Math.max(1, Math.floor((arrived * q) / out));
 		const high = Math.ceil(((arrived + 1) * q) / out);
@@ -28,10 +36,14 @@ export function swapTerms(out: number, arrived: number): SwapTerms | null {
 			if (wholeShares(out, p / q) === arrived) {
 				// Lowest terms: 46:4 is 23:2.
 				const g = gcd(p, q);
-				return { factor: p / q, ratio: `${p / g}:${q / g}` };
+				const ratio = `${p / g}:${q / g}`;
+				if (!ratios.some((r) => r.ratio === ratio)) ratios.push({ factor: p / q, ratio });
 			}
 	}
-	return { factor: arrived / out, ratio: null };
+	const simplest = ratios[0];
+	return simplest
+		? { ...simplest, exact: ratios.length === 1 }
+		: { factor: arrived / out, ratio: null, exact: false };
 }
 
 function gcd(a: number, b: number): number {

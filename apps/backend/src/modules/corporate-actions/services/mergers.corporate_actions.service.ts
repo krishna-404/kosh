@@ -8,12 +8,14 @@ import {
 	oldCompanyNotice,
 	type SchemeNotice,
 } from "@connected-repo/corporate-actions/schemes";
+import { swapTerms } from "@connected-repo/corporate-actions/swap";
 import { ratioVerdict } from "@connected-repo/corporate-actions/verify";
 import type {
 	ActionState,
 	Confirmation,
 } from "@connected-repo/zod-schemas/kosh/corporate_actions.zod";
 import { filingsAt, lastTradeOf } from "./filings.corporate_actions.service";
+import { countsOf } from "./swaps.corporate_actions.service";
 
 // A merger read from someone's holdings (`swaps`: one company's shares gone,
 // another's in their place, neither by a trade) counts without a reviewer
@@ -21,11 +23,12 @@ import { filingsAt, lastTradeOf } from "./filings.corporate_actions.service";
 // its record date or suspension for it, or the new company's allotment under
 // it, naming the old company. That is the corporate action and a broker's
 // record of it done: the two
-// voices ADR-025 asks for. The ratio comes from the account's counts; the two
-// shares' closes on the old one's last day check it, and hold it back for a
-// reviewer when they clearly disagree — above all when the old share was worth
-// more than its new shares, which means something else was paid on top.
-// Without NSE's notice it waits.
+// voices ADR-025 asks for. The ratio comes from the account's counts, and
+// only when they fit one ratio alone (a few shares fit many). The two shares'
+// closes on the old one's last day never set it; they only hold a merger back
+// for a reviewer when they clearly disagree: paired with the wrong company,
+// or the old share worth more than its new shares — something else was paid
+// on top, which no count shows. Without NSE's notice it waits.
 
 interface Swap {
 	instrumentId: string;
@@ -102,7 +105,22 @@ export async function judgeSwap(row: Swap): Promise<SwapVerdict> {
 					: `The two shares' prices do not fit ×${shown(factor)}: ${prices}`,
 			confirmations: found,
 		};
-	if (notice) return { state: "applies", reason: null, confirmations: found };
+	if (notice) {
+		// The counts set the ratio, and only when they fit one ratio alone.
+		const counts = countsOf(
+			broker.find((c) => c.source === "holdings")?.detail,
+		);
+		const terms = counts && swapTerms(counts.out, counts.arrived);
+		if (!terms?.exact)
+			return {
+				state: "review",
+				reason: counts
+					? `${counts.out} → ${counts.arrived} shares fits more than one ratio: NSE confirms the merger; the ratio needs the company's scheme`
+					: "NSE confirms the merger; the ratio needs the company's scheme",
+				confirmations: found,
+			};
+		return { state: "applies", reason: null, confirmations: found };
+	}
 	return wait(
 		`No NSE notice of a scheme for ${out} or ${into} when ${out} stopped trading on ${lastTrade}`,
 		found,

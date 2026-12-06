@@ -26,6 +26,17 @@ const ENDINGS = [
 ];
 const shown = (n: number): string => String(Math.round(n * 10_000) / 10_000);
 
+/** How a swap's counts are written on its holdings confirmation: "31 → 356". */
+const countsWords = (out: number, arrived: number): string =>
+	`${shown(out)} → ${shown(arrived)}`;
+/** The counts back from those words. */
+export function countsOf(
+	detail: string | undefined,
+): { out: number; arrived: number } | null {
+	const m = /^(\d+(?:\.\d+)?) → (\d+(?:\.\d+)?)$/.exec(detail ?? "");
+	return m ? { out: Number(m[1]), arrived: Number(m[2]) } : null;
+}
+
 interface Arrival {
 	isin: string;
 	symbol: string;
@@ -131,7 +142,8 @@ export async function proposeSwaps(): Promise<number> {
 			exDate: last ? addDays(last, 1) : asOf,
 			quantityFactor: String(terms.factor),
 			rawText: `${shown(outQuantity)} ${out.symbolCanonical} shares left an account and ${shown(into.quantity)} ${into.symbol} shares came in, neither by a trade${terms.ratio ? ` (${terms.ratio})` : ""} — holdings statement of ${asOf}`,
-			confidence: "low",
+			// High only when the counts fit one ratio alone.
+			confidence: terms.exact ? "high" : "low",
 			source: "evidence",
 			accountId,
 			state: "review",
@@ -141,7 +153,7 @@ export async function proposeSwaps(): Promise<number> {
 				{
 					source: "holdings",
 					factor: terms.factor,
-					detail: `${shown(outQuantity)} → ${shown(into.quantity)}`,
+					detail: countsWords(outQuantity, into.quantity),
 				},
 			],
 			counterpartInstrumentId: intoId,
