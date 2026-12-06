@@ -8,6 +8,7 @@ import {
 	afterFactor,
 	type HoldingEvent,
 } from "@connected-repo/corporate-actions/holdings";
+import { matchSettlements } from "@connected-repo/finance-math/settlement";
 import {
 	type ChargePoint,
 	ledgerCharges,
@@ -55,8 +56,6 @@ const EMPTY = (accountId: string): AccountSeries => ({
 	unpriced: [],
 	pricesAsOf: null,
 });
-
-const SETTLE_WITHIN_DAYS = 7;
 
 async function buildSeries(
 	accountId: string,
@@ -180,30 +179,33 @@ async function buildSeries(
 	flows.sort((a, b) => a.date.localeCompare(b.date));
 
 	// ── Trades not yet settled ────────────────────────────────────────────
-	// A share bought today is held today, but its money leaves the ledger a
-	// day or two later. Until then that money is still in the cash balance
-	// and would be counted twice; `pending` takes it back out.
+	// A share bought today is held today, but at some brokers its money
+	// leaves the ledger a day or two later. Until then that money is still in
+	// the cash balance and would be counted twice; `pending` takes it back
+	// out. Which bill paid for which trade is read from the amounts
+	// (`matchSettlements`): some brokers date a day's bill on the trade day.
 	const pending = new Float64Array(n + 1);
-	const settleDays = [...settlements.keys()].sort();
-	const tradedInto = new Map<string, number>();
+	const match = matchSettlements(
+		trades.map((t) => ({
+			date: t.date,
+			signed: t.side === "buy" ? t.value : -t.value,
+		})),
+		settlements,
+	);
 	const settledBy = new Map<string, TradePoint[]>();
-	for (const t of trades) {
+	trades.forEach((t, i) => {
+		const settle = match.settledOn[i];
+		if (!settle) return;
 		const signed = t.side === "buy" ? t.value : -t.value;
-		const settle = settleDays.find(
-			(d) => d > t.date && d <= addDays(t.date, SETTLE_WITHIN_DAYS),
-		);
-		if (!settle) continue;
-		tradedInto.set(settle, (tradedInto.get(settle) ?? 0) + signed);
 		settledBy.set(settle, [...(settledBy.get(settle) ?? []), t]);
 		const from = indexOf.get(t.date) as number;
 		const to = indexOf.get(settle) as number;
 		pending[from] = (pending[from] as number) + signed;
 		pending[to] = (pending[to] as number) - signed;
-	}
+	});
 	// What a settlement took beyond the trades it settled is the cost of
 	// trading: split into brokerage, taxes and fees, and across those trades.
-	for (const [date, tradedValue] of tradedInto) {
-		const cost = -(settlements.get(date) ?? 0) - tradedValue;
+	for (const [date, cost] of match.costs) {
 		if (Math.abs(cost) < 0.005) continue;
 		const settled = settledBy.get(date) ?? [];
 		const { charge, perTrade } = settlementCharge(date, cost, settled);

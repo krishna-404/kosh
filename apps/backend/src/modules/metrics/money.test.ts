@@ -390,6 +390,49 @@ describe("Money", () => {
 		expect(lastYear).toMatchObject({ total: "0.00", kinds: [], shares: [] });
 	});
 
+	it("reads a ledger that bills a day's trades on the day itself, as Dhan's does", async () => {
+		const same = (
+			await anil.portfolio.createAccount({
+				personId: anilHolder,
+				broker: "groww",
+				label: "Anil · Same day",
+			})
+		).id;
+		await anil.imports.apply(
+			file(
+				same,
+				"trades.csv",
+				[
+					"date,type,symbol,isin,quantity,price",
+					`02-01-2024,buy,ALPHAX,${ALPHAX},100,500`,
+					`03-01-2024,buy,ALPHAX,${ALPHAX},20,500`,
+					`05-01-2024,sell,ALPHAX,${ALPHAX},50,500`,
+				].join("\n"),
+			),
+		);
+		await anil.imports.apply(
+			file(
+				same,
+				"cash.csv",
+				[
+					"date,description,money in,money out,balance,what",
+					"2024-01-01,Transfer from my bank,100000,,100000.00,put in",
+					"2024-01-02,Trades of the day,,50060.00,49940.00,for trades",
+					"2024-01-03,Trades of the day,,10015.00,39925.00,for trades",
+					"2024-01-05,Trades of the day,24970.00,,64895.00,for trades",
+				].join("\n"),
+			),
+		);
+		// Each bill is its own day's trades plus ₹60, ₹15 and ₹30 — not the
+		// next day's bill, which pairing with a later day would make it.
+		expect((await anil.money.returns(account(same))).moved.fees).toBe("105.00");
+		expect(await anil.money.charges(account(same))).toMatchObject({
+			total: "105.00",
+			traded: "85000.00",
+			unassigned: "0.00",
+		});
+	});
+
 	it("works from trades alone when no ledger is in, and says so", async () => {
 		const groww = (
 			await anil.portfolio.createAccount({
