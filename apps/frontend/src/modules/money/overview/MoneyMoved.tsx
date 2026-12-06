@@ -47,7 +47,16 @@ export const MoneyMoved = ({ moved, from, cashFlowsPath }: MoneyMovedProps) => {
 			component={RouterLink}
 			to={cashFlowsPath}
 			variant="body2"
-			sx={{ flex: "none", display: "inline-flex", alignItems: "center", minHeight: 44, my: -1.5 }}
+			sx={{
+				// It wraps, not the card's title, on a phone.
+				flex: "0 1 auto",
+				maxWidth: "45%",
+				textAlign: "right",
+				display: "inline-flex",
+				alignItems: "center",
+				minHeight: 44,
+				my: -1.5,
+			}}
 		>
 			{W.seeCashFlows}
 		</Link>
