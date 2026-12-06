@@ -6,6 +6,7 @@ import { Money, Percent } from "@connected-repo/ui-mui/kosh/Money";
 import { Tag } from "@connected-repo/ui-mui/kosh/Tag";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { GROUPS } from "@frontend/copy/groups.copy";
+import { useBaseline } from "@frontend/modules/money/baseline.queries";
 import { FeeEffectNote } from "@frontend/modules/money/components/FeeEffectNote";
 import type { ReactNode } from "react";
 import { leaningOf } from "../groups.utils";
@@ -57,11 +58,13 @@ interface ComparedTableProps {
 
 /**
  * The comparison on desktop: one row per group, furthest ahead first, each
- * against NIFTY on its own money. A row opens the Overview for that group.
+ * against the baseline on its own money. A row opens the Overview for that group.
  * There is no total row — groups can share accounts.
  */
-export const ComparedTable = ({ rows, widest, onMore, footer }: ComparedTableProps) => (
-	<Box role="table" aria-label={GROUPS.table.label}>
+export const ComparedTable = ({ rows, widest, onMore, footer }: ComparedTableProps) => {
+	const b = useBaseline().short;
+	return (
+	<Box role="table" aria-label={GROUPS.table.label(b)}>
 		<Box role="rowgroup">
 			<Box
 				role="row"
@@ -70,7 +73,7 @@ export const ComparedTable = ({ rows, widest, onMore, footer }: ComparedTablePro
 				<Head>{GROUPS.table.group}</Head>
 				<Head align="right">{GROUPS.table.moneyNow}</Head>
 				<Head align="right">{GROUPS.table.return}</Head>
-				<Head align="right">{GROUPS.table.nifty}</Head>
+				<Head align="right">{GROUPS.table.baseline(b)}</Head>
 				<Head>{GROUPS.table.aheadOrBehind}</Head>
 				<Head>{GROUPS.table.yearsAhead}</Head>
 				<Box role="columnheader" component="span" sx={visuallyHidden}>
@@ -90,7 +93,8 @@ export const ComparedTable = ({ rows, widest, onMore, footer }: ComparedTablePro
 		</Box>
 		{footer}
 	</Box>
-);
+	);
+};
 
 const visuallyHidden = {
 	position: "absolute",

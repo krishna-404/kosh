@@ -2,6 +2,7 @@ import { formatDate } from "@connected-repo/ui-mui/format/date";
 import { formatMoney } from "@connected-repo/ui-mui/format/money";
 import type { GroupsCompared, Holding, Returns, Scope } from "@connected-repo/zod-schemas/kosh/money.zod";
 import type { Directory, DirectoryAccount, Group } from "@connected-repo/zod-schemas/kosh/people.zod";
+import { shortBenchmark } from "@frontend/copy/baseline.copy";
 import { MONEY } from "@frontend/copy/money.copy";
 import { OVERVIEW } from "@frontend/copy/overview.copy";
 
@@ -128,8 +129,7 @@ type Standing =
 	| { slug: string; name: string; state: "none"; why: "loading" | "unknown" };
 
 /** "NIFTY", "gold" — how a benchmark is called mid-sentence. */
-export const shortName = (benchmark: Pick<Benchmark, "slug" | "name">): string =>
-	OVERVIEW.benchmarkShort[benchmark.slug] ?? benchmark.name;
+export const shortName = (benchmark: Pick<Benchmark, "slug" | "name">): string => shortBenchmark(benchmark);
 
 /** Whether the same-money figure for a benchmark can be shown at all. */
 export const hasFigure = (benchmark: Benchmark): boolean =>
@@ -190,28 +190,12 @@ export const aheadSentence = (standings: readonly Standing[]): Segment[] => {
 
 export const sentenceText = (segments: readonly Segment[]): string => segments.map((s) => s.text).join("");
 
-/**
- * The banner's colour follows the first benchmark that has a figure (NIFTY,
- * unless it has none): behind it is bad news, ahead or level is good; with
- * no figure at all there is only something to explain.
- */
-export const standingTone = (standings: readonly Standing[]): "good" | "bad" | "warn" => {
-	const first = standings.find((s) => s.state !== "none");
-	if (!first) return "warn";
-	return first.state === "behind" ? "bad" : "good";
-};
+/** The benchmark the hero's third figure is about: the person's baseline, which the server lists first. */
+export const primaryBenchmark = (benchmarks: readonly Benchmark[]): Benchmark | null => benchmarks[0] ?? null;
 
-/** Ahead of one and behind another: neither plainly good news nor bad. */
-export const isMixed = (standings: readonly Standing[]): boolean =>
-	standings.some((s) => s.state === "ahead") && standings.some((s) => s.state === "behind");
+// ─── Scripts ahead of and behind the baseline ───────────────────────────
 
-/** The benchmark the hero's third figure is about: NIFTY 50 when it is there. */
-export const primaryBenchmark = (benchmarks: readonly Benchmark[]): Benchmark | null =>
-	benchmarks.find((b) => b.slug === "nifty50") ?? benchmarks[0] ?? null;
-
-// ─── Scripts ahead of and behind NIFTY ──────────────────────────────────
-
-/** Percentage points a year ahead of (or behind) NIFTY on the same buys and sells. */
+/** Percentage points a year ahead of (or behind) the baseline on the same buys and sells. */
 export const pointsOf = (holding: Pick<Holding, "xirr" | "benchmarkXirr">): number | null =>
 	holding.xirr === null || holding.benchmarkXirr === null ? null : holding.xirr - holding.benchmarkXirr;
 
@@ -260,7 +244,7 @@ export type GroupRow = GroupsCompared["groups"][number];
 /** A group with under a year of history is shown, but not ranked. */
 export const isRanked = (group: GroupRow): boolean => !group.shortHistory && group.aheadPoints !== null;
 
-/** The few groups furthest ahead of NIFTY on their own money; unranked ones follow, in the order given. */
+/** The few groups furthest ahead of the baseline on their own money; unranked ones follow, in the order given. */
 export const topGroups = (groups: readonly GroupRow[], count = 3): GroupRow[] => {
 	const ranked = groups.filter(isRanked).sort((a, b) => (b.aheadPoints ?? 0) - (a.aheadPoints ?? 0));
 	const rest = groups.filter((g) => !isRanked(g));

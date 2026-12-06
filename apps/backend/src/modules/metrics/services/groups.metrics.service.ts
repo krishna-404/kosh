@@ -6,18 +6,19 @@ import type {
 	WhatIf,
 } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { ORPCError } from "@orpc/server";
+import { loadBenchmarks } from "./benchmarks.metrics.service";
 import { money } from "./dates.metrics";
 import {
 	afterFees,
 	coreReturns,
-	loadBenchmarks,
 	loadSelection,
 	type Selection,
 	shadowOf,
 	windowFor,
 } from "./returns.metrics.service";
 
-// Groups side by side — each measured against NIFTY on its own deposits and
+// Groups side by side — each measured against the person's baseline (NIFTY 50
+// unless they chose another) on its own deposits and
 // withdrawals, so a group that was simply handed more money does not look
 // better for it. Groups are the caller's own, and may share accounts: their
 // values are never added together.
@@ -52,10 +53,8 @@ export async function getGroupsCompared(
 	period: Period,
 ): Promise<GroupsCompared> {
 	const groups = await loadGroups();
-	const { list, closes } = await loadBenchmarks();
-	const nifty = closes.get(
-		list.find((b) => b.slug === "nifty50")?.instrumentId ?? "",
-	);
+	const { closes, baseline } = await loadBenchmarks();
+	const baselineCloses = closes.get(baseline?.instrumentId ?? "");
 	const thisYear = Number(
 		(groups[0]?.selection.today ?? new Date().toISOString()).slice(0, 4),
 	);
@@ -80,7 +79,7 @@ export async function getGroupsCompared(
 			};
 			const gross = coreReturns(s, w);
 			const core = afterFees(s, gross, w) ?? gross;
-			const shadow = shadowOf(core, w, nifty);
+			const shadow = shadowOf(core, w, baselineCloses);
 			const points =
 				core.xirr !== null && shadow.xirr !== null
 					? core.xirr - shadow.xirr
@@ -113,8 +112,8 @@ export async function getGroupsCompared(
 			const gross = coreReturns(g.selection, w);
 			const net = afterFees(g.selection, gross, w);
 			const core = net ?? gross;
-			const shadow = shadowOf(core, w, nifty);
-			const before = net ? shadowOf(gross, w, nifty) : null;
+			const shadow = shadowOf(core, w, baselineCloses);
+			const before = net ? shadowOf(gross, w, baselineCloses) : null;
 			const days =
 				g.selection.start === null
 					? 0

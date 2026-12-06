@@ -8,6 +8,7 @@ import { Box } from "@connected-repo/ui-mui/layout/Box";
 import type { Holding } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { HOLDINGS } from "@frontend/copy/holdings.copy";
 import { scriptPath } from "@frontend/copy/nav.copy";
+import { useBaseline } from "@frontend/modules/money/baseline.queries";
 import type { ReactNode } from "react";
 import { heldInWords, pointsOf } from "./holdings.utils";
 import { linkedRow, RowLink } from "./RowLink";
@@ -24,12 +25,14 @@ interface HoldingsListProps {
 
 /**
  * Phone: one script a row — its value, return and where it is held on the
- * left; how far ahead or behind NIFTY it is, in points and in rupees, on
+ * left; how far ahead or behind the baseline it is, in points and in rupees, on
  * the right. The row opens the script.
  */
-export const HoldingsList = ({ rows, shortNameOf, search, footer }: HoldingsListProps) => (
+export const HoldingsList = ({ rows, shortNameOf, search, footer }: HoldingsListProps) => {
+	const b = useBaseline().short;
+	return (
 	<Box>
-		<Box component="ul" aria-label={HOLDINGS.tableLabel} sx={{ listStyle: "none", m: 0, p: 0 }}>
+		<Box component="ul" aria-label={HOLDINGS.tableLabel(b)} sx={{ listStyle: "none", m: 0, p: 0 }}>
 			{rows.map((holding) => {
 				const points = pointsOf(holding);
 				const line = [
@@ -108,4 +111,5 @@ export const HoldingsList = ({ rows, shortNameOf, search, footer }: HoldingsList
 		</Box>
 		{footer}
 	</Box>
-);
+	);
+};

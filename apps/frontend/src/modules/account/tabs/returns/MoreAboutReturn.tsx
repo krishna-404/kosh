@@ -10,16 +10,27 @@ import { INFO, type Note } from "@frontend/copy/info.copy";
 import { Explain } from "@frontend/modules/money/components/Explain";
 import type { ReactNode } from "react";
 import { formatRatio } from "../../account.utils";
+import { type RideNote, rideNotes } from "./RideNotes";
 
 const W = ACCOUNT.more;
 
-/** One figure: its name and ⓘ, the figure, and "a year" or why there is none yet. */
-const Tile = ({ note, value, unit }: { note: Note; value: ReactNode | null; unit?: string }) => (
+/** One figure: its name and ⓘ (worked through on this account's own figures), the figure, and "a year" or why there is none yet. */
+const Tile = ({
+	note,
+	ride,
+	value,
+	unit,
+}: {
+	note: Note;
+	ride?: RideNote;
+	value: ReactNode | null;
+	unit?: string;
+}) => (
 	<Stat
 		label={
 			<>
 				{note.title}
-				<Explain {...note} />
+				<Explain {...note} here={ride?.here ?? note.here} parts={ride?.parts} />
 			</>
 		}
 		value={value ?? "—"}
@@ -30,10 +41,12 @@ const Tile = ({ note, value, unit }: { note: Note; value: ReactNode | null; unit
 /**
  * The figures behind the headline return, for whoever wants them: how the
  * investments themselves did, and how bumpy the ride was. Each says what it
- * is in its ⓘ.
+ * is in its ⓘ, then works it through on this account's own figures, drawn,
+ * beside the benchmarks over the very same days.
  */
 export const MoreAboutReturn = ({ returns }: { returns: Returns }) => {
 	const { volatility, sharpe, sortino, maxDrawdown } = returns.risk;
+	const ride = rideNotes(returns);
 	const ratio = (value: number | null) =>
 		value === null ? null : <Typography variant="numeric">{formatRatio(value)}</Typography>;
 	return (
@@ -50,16 +63,18 @@ export const MoreAboutReturn = ({ returns }: { returns: Returns }) => {
 			>
 				<Tile
 					note={INFO.twr}
+					ride={ride.twr}
 					value={returns.twr === null ? null : <Percent value={returns.twr} tone="auto" />}
 					unit={W.aYear}
 				/>
 				<Tile
 					note={INFO.volatility}
+					ride={ride.volatility}
 					value={volatility === null ? null : <Percent value={volatility} />}
 					unit={W.aYear}
 				/>
-				<Tile note={INFO.sharpe} value={ratio(sharpe)} />
-				<Tile note={INFO.sortino} value={ratio(sortino)} />
+				<Tile note={INFO.sharpe} ride={ride.sharpe} value={ratio(sharpe)} />
+				<Tile note={INFO.sortino} ride={ride.sortino} value={ratio(sortino)} />
 				<Tile
 					note={{
 						...INFO.maxDrawdown,
@@ -68,6 +83,7 @@ export const MoreAboutReturn = ({ returns }: { returns: Returns }) => {
 								? undefined
 								: INFO.maxDrawdown.hereFor(formatDate(maxDrawdown.peak), formatDate(maxDrawdown.trough)),
 					}}
+					ride={ride.fall}
 					// A fall, said as one: "−18.8%", in the colour of a loss.
 					value={maxDrawdown === null ? null : <Percent value={-Math.abs(maxDrawdown.fall)} tone="auto" />}
 				/>

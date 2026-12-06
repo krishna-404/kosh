@@ -33,10 +33,11 @@ const stack = { display: "flex", flexDirection: "column", gap: { xs: 2, md: 2.75
 
 /**
  * Overview: what the selection is worth, how it has done against the same
- * money in NIFTY and gold, how the money moved, which scripts did most either
- * way (above the costs: it matters more), what trading cost, and the person's
- * groups side by side. Every figure is the server's; this page only lays them
- * out and says what stands behind them.
+ * money in the person's baseline and the other benchmarks, how the money
+ * moved, which scripts did most either way (above the costs: it matters
+ * more), what trading cost, and the person's groups side by side. Every
+ * figure is the server's; this page only lays them out and says what stands
+ * behind them.
  */
 export default function OverviewPage() {
 	const theme = useTheme();
@@ -132,6 +133,7 @@ export default function OverviewPage() {
 				/>
 				<MoneyMoved
 					moved={data.moved}
+					baseline={data.benchmarks[0]}
 					from={data.window.from}
 					cashFlowsPath={scope.kind === "account" ? accountTabPath(scope.id, "cash") : null}
 				/>

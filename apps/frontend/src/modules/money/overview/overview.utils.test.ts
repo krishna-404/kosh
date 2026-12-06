@@ -8,7 +8,6 @@ import {
 	firstToUpload,
 	hasFigure,
 	heldInLine,
-	isMixed,
 	largest,
 	moneyStory,
 	peopleIn,
@@ -16,7 +15,6 @@ import {
 	primaryBenchmark,
 	sentenceText,
 	standingOf,
-	standingTone,
 	topGroups,
 	topMovers,
 } from "./overview.utils";
@@ -197,14 +195,12 @@ describe("how the money moved", () => {
 describe("ahead of or behind the same money elsewhere", () => {
 	const say = (benchmarks: Benchmark[], pricesLoading = false) =>
 		sentenceText(aheadSentence(benchmarks.map((b) => standingOf(b, pricesLoading))));
-	const tone = (benchmarks: Benchmark[]) => standingTone(benchmarks.map((b) => standingOf(b, false)));
 
 	it("ahead of both", () => {
 		const both = [benchmark({ ahead: "762000.00" }), gold({ ahead: "512000.00" })];
 		expect(say(both)).toBe(
 			"₹7,62,000 ahead of NIFTY and ₹5,12,000 ahead of gold, on exactly the same deposits and withdrawals.",
 		);
-		expect(tone(both)).toBe("good");
 	});
 
 	it("ahead of one, behind the other — each said truthfully", () => {
@@ -212,25 +208,21 @@ describe("ahead of or behind the same money elsewhere", () => {
 		expect(say(mixed)).toBe(
 			"₹2,01,137 ahead of NIFTY and ₹14,97,387 behind gold, on exactly the same deposits and withdrawals.",
 		);
-		expect(tone(mixed)).toBe("good");
 		const other = [benchmark({ ahead: "-250639.11" }), gold({ ahead: "9000.00" })];
 		expect(say(other)).toBe(
 			"₹2,50,639 behind NIFTY and ₹9,000 ahead of gold, on exactly the same deposits and withdrawals.",
 		);
-		expect(tone(other)).toBe("bad");
 	});
 
 	it("behind both", () => {
 		const both = [benchmark({ ahead: "-100.00" }), gold({ ahead: "-200.00" })];
 		expect(say(both)).toBe("₹100 behind NIFTY and ₹200 behind gold, on exactly the same deposits and withdrawals.");
-		expect(tone(both)).toBe("bad");
 	});
 
 	it("level is neither", () => {
 		expect(say([benchmark({ ahead: "0.20" }), gold({ ahead: "-0.10" })])).toBe(
 			"Level with NIFTY and level with gold, on exactly the same deposits and withdrawals.",
 		);
-		expect(tone([benchmark({ ahead: "0.00" })])).toBe("good");
 	});
 
 	it("a benchmark whose prices start later gets its reason, not a figure", () => {
@@ -253,19 +245,6 @@ describe("ahead of or behind the same money elsewhere", () => {
 		expect(say(none)).toBe(
 			"No NIFTY prices yet, so it isn’t compared. No gold prices yet, so it isn’t compared.",
 		);
-		expect(tone(none)).toBe("warn");
-	});
-
-	it("takes its colour from the first benchmark that has a figure", () => {
-		expect(tone([benchmark({ value: null, ahead: null }), gold({ ahead: "-5.00" })])).toBe("bad");
-		expect(tone([benchmark({ value: null, ahead: null }), gold({ ahead: "5.00" })])).toBe("good");
-	});
-
-	it("knows a mixed result from a plain one", () => {
-		const of = (benchmarks: Benchmark[]) => isMixed(benchmarks.map((b) => standingOf(b, false)));
-		expect(of([benchmark({ ahead: "5.00" }), gold({ ahead: "-5.00" })])).toBe(true);
-		expect(of([benchmark({ ahead: "5.00" }), gold({ ahead: "9.00" })])).toBe(false);
-		expect(of([benchmark({ ahead: "-5.00" }), gold({ value: null, ahead: null })])).toBe(false);
 	});
 
 	it("only the figures are set in bold", () => {
@@ -273,10 +252,11 @@ describe("ahead of or behind the same money elsewhere", () => {
 		expect(segments.filter((s) => s.strong).map((s) => s.text)).toEqual(["₹7,62,000 ahead"]);
 	});
 
-	it("keeps a benchmark's own name when there is no short one, and leads with NIFTY", () => {
+	it("keeps a benchmark's own name when there is no short one, and leads with the baseline the server puts first", () => {
 		const silver = benchmark({ slug: "silver", name: "Silver", ahead: "10.00" });
 		expect(say([silver])).toBe("₹10 ahead of Silver, on exactly the same deposits and withdrawals.");
-		expect(primaryBenchmark([gold(), benchmark()])?.slug).toBe("nifty50");
+		expect(primaryBenchmark([gold(), benchmark()])?.slug).toBe("gold");
+		expect(primaryBenchmark([benchmark(), gold()])?.slug).toBe("nifty50");
 		expect(primaryBenchmark([gold()])?.slug).toBe("gold");
 		expect(primaryBenchmark([])).toBeNull();
 	});

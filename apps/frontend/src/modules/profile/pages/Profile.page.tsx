@@ -8,6 +8,7 @@ import { NotificationSettings } from "@frontend/components/notifications/Notific
 import { useSessionInfo } from "@frontend/contexts/UserContext";
 import { NAV } from "@frontend/copy/nav.copy";
 import { PROFILE } from "@frontend/copy/profile.copy";
+import { BaselineCard } from "@frontend/modules/profile/components/BaselineCard";
 import { DeleteLoginCard } from "@frontend/modules/profile/components/DeleteLoginCard";
 import { FeedsCard } from "@frontend/modules/profile/components/FeedsCard";
 
@@ -34,6 +35,8 @@ export default function ProfilePage() {
 					</Box>
 				</Box>
 			</SectionCard>
+
+			<BaselineCard />
 
 			<NotificationSettings />
 

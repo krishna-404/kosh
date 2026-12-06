@@ -52,7 +52,8 @@ export const AccountTodayCard = ({ accountId }: { accountId: string }) => {
 
 	const { data } = returns;
 	const empty = data.flags.empty;
-	const nifty = data.benchmarks.find((benchmark) => benchmark.slug === "nifty50");
+	// The person's baseline: the server lists it first.
+	const baseline = data.benchmarks[0];
 	const reasons = [
 		empty ? TODAY.noStatements : null,
 		!empty && data.flags.pricesLoading ? MONEY.pricesLoading : null,
@@ -78,9 +79,9 @@ export const AccountTodayCard = ({ accountId }: { accountId: string }) => {
 					>
 						<Percent value={empty ? null : data.xirr} tone="auto" />
 					</Line>
-					{nifty && (
-						<Line label={MONEY.sameMoneyIn(nifty.name)}>
-							<Percent value={empty ? null : nifty.xirr} />
+					{baseline && (
+						<Line label={MONEY.sameMoneyIn(baseline.name)}>
+							<Percent value={empty ? null : baseline.xirr} />
 						</Line>
 					)}
 				</Box>

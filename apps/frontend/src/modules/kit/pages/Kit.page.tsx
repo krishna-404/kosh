@@ -3,11 +3,13 @@ import { Button } from "@connected-repo/ui-mui/form/Button";
 import { TextField } from "@connected-repo/ui-mui/form/TextField";
 import { formatDate } from "@connected-repo/ui-mui/format/date";
 import { formatMoney } from "@connected-repo/ui-mui/format/money";
+import { formatPercent } from "@connected-repo/ui-mui/format/percent";
 import { BalanceBars } from "@connected-repo/ui-mui/kosh/BalanceBars";
 import { Banner } from "@connected-repo/ui-mui/kosh/Banner";
 import { CompareBar, DivergingBar, ProgressTrack } from "@connected-repo/ui-mui/kosh/Bars";
 import { BeforeAfter } from "@connected-repo/ui-mui/kosh/BeforeAfter";
 import { BrokerMark } from "@connected-repo/ui-mui/kosh/BrokerMark";
+import { ColumnBars } from "@connected-repo/ui-mui/kosh/ColumnBars";
 import { EmptyState, SpotIcon } from "@connected-repo/ui-mui/kosh/EmptyState";
 import { FilterChips } from "@connected-repo/ui-mui/kosh/FilterChips";
 import { AvatarStack, HolderAvatar } from "@connected-repo/ui-mui/kosh/HolderAvatar";
@@ -398,6 +400,17 @@ export default function KitPage() {
 						<ProgressTrack value={0.6} ariaLabel="History complete" sx={{ width: 200 }} />
 						<BeforeAfter before="100 shares" after="200 shares" joiner="became" />
 					</Box>
+					<ColumnBars
+						columns={[0.04, -0.02, 0.06, 0.01, -0.05, 0.03, 0.08, -0.01, 0.02, -0.03, 0.05, 0.01].map((value, i) => ({
+							key: String(i),
+							value,
+						}))}
+						summary="Each month’s return over a year: 8 up, 4 down."
+						formatTick={(v) => formatPercent(v, { decimals: 0, sign: v > 0 ? "always" : "auto" })}
+						from="Jan 2026"
+						to="Dec 2026"
+						sx={{ maxWidth: 420 }}
+					/>
 					<SplitBar
 						parts={[
 							{
@@ -435,6 +448,17 @@ export default function KitPage() {
 							},
 						]}
 						difference={{ label: "+₹7.02 L made", tone: "pos" }}
+						versus={{
+							row: {
+								label: "The same money in NIFTY 50: taken out, plus worth today",
+								total: <Money value="3550000" notation="compact" />,
+								parts: [
+									{ key: "out", label: "Taken out", value: 4, figure: <Money value="400000" notation="compact" />, tone: "back", inLegend: false },
+									{ key: "nifty", label: "NIFTY 50 worth today", value: 31.5, figure: <Money value="3150000" notation="compact" />, tone: "nifty" },
+								],
+							},
+							difference: { label: "₹2.48 L behind NIFTY", tone: "neg" },
+						}}
 					/>
 					<BalanceBars
 						rows={[

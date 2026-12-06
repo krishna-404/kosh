@@ -102,7 +102,7 @@ export const ReturnsTab = ({ info }: { info: AccountInfo }) => {
 							{/* Questions are said in their own card, beside. */}
 							<Caveats flags={data.flags} hideQuestions />
 							<SameMoneyCard returns={data} />
-							<MoneyMoved moved={data.moved} from={data.window.from} cashFlowsPath={linkTo("cash").search} />
+							<MoneyMoved moved={data.moved} baseline={data.benchmarks[0]} from={data.window.from} cashFlowsPath={linkTo("cash").search} />
 							<MoreAboutReturn returns={data} />
 							<Box id="manager-fee" sx={{ scrollMarginTop: 96 }}>
 								<FeePanel accountId={info.account.id} />

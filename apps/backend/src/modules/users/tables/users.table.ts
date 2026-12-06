@@ -26,6 +26,8 @@ export class UserTable extends BaseTable {
 		asks: t.json<Asks>().nullable(),
 		// Which ways each kind of message reaches them; absent is the quiet default.
 		notificationPrefs: t.json<NotificationPreferences>().nullable(),
+		// The benchmark every "ahead of / behind" is against (a benchmark's slug); absent is NIFTY 50.
+		baseline: t.string(40).nullable(),
 		// Asked to be deleted at; signing in again clears it (modules/users/services/deletion).
 		deletionRequestedAt: t.timestampNumber().nullable(),
 		// Carried out at: the login is erased, the row stays for the ledger's history.

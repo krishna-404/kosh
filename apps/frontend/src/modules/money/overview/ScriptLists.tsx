@@ -15,6 +15,7 @@ import { ROUTES, scriptPath } from "@frontend/copy/nav.copy";
 import { OVERVIEW } from "@frontend/copy/overview.copy";
 import type { ReactNode } from "react";
 import { Link as RouterLink } from "react-router";
+import { useBaseline } from "../baseline.queries";
 import { heldInLine, largest, type Movers, pointsOf, staleSx, topMovers } from "./overview.utils";
 
 interface ScriptListsProps {
@@ -35,17 +36,17 @@ interface ScriptListsProps {
 const WORDS = OVERVIEW.scripts;
 
 /** What a list says when it has no rows — never "every script did better" unless every one did. */
-const emptyWords = (side: "ahead" | "behind", movers: Movers): { title: string; body?: string } => {
-	if (movers.aheadCount + movers.behindCount === 0 && movers.uncompared > 0) return { title: WORDS.noneCompared };
-	const title = side === "behind" ? WORDS.nothingBehind : WORDS.nothingAhead;
+const emptyWords = (side: "ahead" | "behind", movers: Movers, b: string): { title: string; body?: string } => {
+	if (movers.aheadCount + movers.behindCount === 0 && movers.uncompared > 0) return { title: WORDS.noneCompared(b) };
+	const title = side === "behind" ? WORDS.nothingBehind(b) : WORDS.nothingAhead(b);
 	const others = side === "behind" ? movers.aheadCount : movers.behindCount;
 	if (others === movers.total)
-		return { title, body: side === "behind" ? WORDS.nothingBehindAll : WORDS.nothingAheadAll };
-	return { title, body: movers.uncompared > 0 ? WORDS.notCompared(movers.uncompared) : undefined };
+		return { title, body: side === "behind" ? WORDS.nothingBehindAll(b) : WORDS.nothingAheadAll(b) };
+	return { title, body: movers.uncompared > 0 ? WORDS.notCompared(movers.uncompared, b) : undefined };
 };
 
-const Nothing = ({ side, movers }: { side: "ahead" | "behind"; movers: Movers }) => {
-	const words = emptyWords(side, movers);
+const Nothing = ({ side, movers, b }: { side: "ahead" | "behind"; movers: Movers; b: string }) => {
+	const words = emptyWords(side, movers, b);
 	return (
 		<Box sx={{ px: 2.5, pt: 0.5, pb: 2.5 }}>
 			<Typography variant="subtitle2">{words.title}</Typography>
@@ -76,7 +77,7 @@ interface ScriptRowProps {
 	phone: boolean;
 }
 
-/** One script: where it is held, how far ahead or behind NIFTY a year, and what that came to in rupees. */
+/** One script: where it is held, how far ahead or behind the baseline a year, and what that came to in rupees. */
 const ScriptRow = ({ holding, max, search, phone }: ScriptRowProps) => {
 	const points = pointsOf(holding);
 	const heldIn = heldInLine(
@@ -150,11 +151,12 @@ const Title = ({ icon, children }: { icon: ReactNode; children: ReactNode }) => 
 );
 
 /**
- * The scripts that did most, in rupees, against the same money in NIFTY:
+ * The scripts that did most, in rupees, against the same money in the baseline:
  * the three furthest ahead and the three furthest behind. On a phone only
  * the ones behind are listed — "Needs a look".
  */
 export const ScriptLists = ({ holdings, isPending, failed, onRetry, stale, search, phone, wide }: ScriptListsProps) => {
+	const b = useBaseline().short;
 	if (failed)
 		return (
 			<Banner
@@ -204,7 +206,7 @@ export const ScriptLists = ({ holdings, isPending, failed, onRetry, stale, searc
 				))}
 			</Rows>
 		) : (
-			<Nothing side={side} movers={movers} />
+			<Nothing side={side} movers={movers} b={b} />
 		);
 
 	if (phone)
@@ -212,7 +214,7 @@ export const ScriptLists = ({ holdings, isPending, failed, onRetry, stale, searc
 			<SectionCard
 				padding="none"
 				title={WORDS.needsALook}
-				subtitle={WORDS.behindTitle}
+				subtitle={WORDS.behindTitle(b)}
 				action={all}
 				sx={staleSx(stale)}
 			>
@@ -234,7 +236,7 @@ export const ScriptLists = ({ holdings, isPending, failed, onRetry, stale, searc
 							/>
 						}
 					>
-						{WORDS.aheadTitle}
+						{WORDS.aheadTitle(b)}
 					</Title>
 				}
 				action={
@@ -257,7 +259,7 @@ export const ScriptLists = ({ holdings, isPending, failed, onRetry, stale, searc
 							/>
 						}
 					>
-						{WORDS.behindTitle}
+						{WORDS.behindTitle(b)}
 					</Title>
 				}
 				action={all}

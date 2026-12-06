@@ -13,6 +13,7 @@ import type { Returns } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { ACCOUNT } from "@frontend/copy/account.copy";
 import { INFO } from "@frontend/copy/info.copy";
 import { MONEY } from "@frontend/copy/money.copy";
+import { useBaseline } from "@frontend/modules/money/baseline.queries";
 import { Explain } from "@frontend/modules/money/components/Explain";
 import { Fragment, type ReactNode } from "react";
 import {
@@ -83,6 +84,7 @@ const Figures = ({ value, rate, withRate }: { value: ReactNode; rate: ReactNode;
  */
 export const SameMoneyCard = ({ returns }: { returns: Returns }) => {
 	const theme = useTheme();
+	const baseline = useBaseline();
 	const phone = useMediaQuery(theme.breakpoints.down("md"));
 
 	// Under a year, yearly rates would mislead: the rows show values only.
@@ -134,7 +136,7 @@ export const SameMoneyCard = ({ returns }: { returns: Returns }) => {
 					</Typography>
 					<Typography variant="h2" sx={{ mt: 0.5 }}>
 						{ACCOUNT.sameMoneyTitle}
-						<Explain {...INFO.sameMoney} />
+						<Explain {...INFO.sameMoney(baseline.words)} />
 					</Typography>
 					<Typography variant="body2" sx={{ mt: 0.5 }}>
 						{sameMoneyLine(countFlows(returns.trail.flows, returns.moved.opening))}

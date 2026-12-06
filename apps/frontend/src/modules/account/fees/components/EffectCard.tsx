@@ -26,7 +26,7 @@ interface EffectCardProps {
 /**
  * What the fee has come to: the total so far, and the yearly return before
  * and after fees side by side, with the difference in percentage points —
- * and what that does to the lead over NIFTY on the same money.
+ * and what that does to the lead over the baseline on the same money.
  */
 export const EffectCard = ({
 	overview,
@@ -42,10 +42,11 @@ export const EffectCard = ({
 	const after = returns?.xirr ?? null;
 	const taken = feePointsTaken(before, after);
 
-	const nifty = returns?.benchmarks.find((benchmark) => benchmark.slug === "nifty50");
+	// The server lists the person's baseline first; `aheadPointsBefore` is against it.
+	const baseline = returns?.benchmarks[0];
 	const against =
-		nifty && nifty.xirr !== null && after !== null
-			? againstBenchmarkWords(effect?.aheadPointsBefore ?? null, after - nifty.xirr, nifty.name)
+		baseline && baseline.xirr !== null && after !== null
+			? againstBenchmarkWords(effect?.aheadPointsBefore ?? null, after - baseline.xirr, baseline.name)
 			: null;
 
 	return (

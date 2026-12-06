@@ -117,7 +117,13 @@ Rules, enforced by `yarn lint:design` (blocking in CI):
   only where a person would ask. A note is plain words for someone new to
   investing: what it is, a small worked example (its sums checked), the page's
   own figures where they help, and how Kosh works it out. No "how it's worked
-  out" pages or cards.
+  out" pages or cards. A note's `here` may be sentences and a drawing worked on
+  the person's own figures (`account/tabs/returns/RideNotes.tsx` for the ride
+  figures), and `parts` add the same figure for the benchmarks.
+- Comparisons are against the person's baseline (ADR-030): the server puts it
+  first in `benchmarks`; words take its name from `useBaseline()`
+  (`modules/money/baseline.queries.ts`), so copy that says "ahead of" takes it
+  as an argument. Never write NIFTY into a sentence.
 
 ### UI Standards
 - **Motion**: 200–300ms transitions; honours reduced-motion (handled by the theme).

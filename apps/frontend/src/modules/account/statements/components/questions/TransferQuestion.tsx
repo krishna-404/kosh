@@ -41,7 +41,7 @@ const Leg = ({ way, leg }: { way: "out" | "in"; leg: Transfer["out"] }) => (
 	>
 		<Box
 			component="span"
-			sx={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)", whiteSpace: "nowrap" }}
+			sx={{ position: "absolute", width: "1px", height: "1px", overflow: "hidden", clipPath: "inset(50%)", whiteSpace: "nowrap" }}
 		>
 			{(way === "out" ? QUESTIONS.transfer.left : QUESTIONS.transfer.arrived)(
 				ledgerMoney(leg.amount),

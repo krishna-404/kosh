@@ -15,10 +15,10 @@ import type {
 	Script,
 } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { ORPCError } from "@orpc/server";
+import { loadBenchmarks } from "./benchmarks.metrics.service";
 import { addDays, money } from "./dates.metrics";
 import { shareHistory } from "./history.metrics.service";
 import {
-	loadBenchmarks,
 	loadSelection,
 	pricesLoading,
 	resolveScope,
@@ -27,7 +27,8 @@ import {
 import type { TradePoint } from "./series.types.metrics";
 
 // Share by share: what each holding is worth, what it has returned, and what
-// the same buys and sells would be worth in NIFTY — so it is plain which
+// the same buys and sells would be worth in the person's baseline (NIFTY 50
+// unless they chose another) — so it is plain which
 // holdings carried the selection and which held it back.
 
 const rate = (flows: Flow[]): number | null => {
@@ -122,10 +123,8 @@ async function build(selection: Selection): Promise<Built> {
 		.where({ id: { in: ids } })
 		.select("id", "symbolCanonical", "name", "isin", "kind");
 	const closes = await loadCloses(ids, addDays(selection.start, -14));
-	const { list, closes: benchmarkCloses } = await loadBenchmarks();
-	const nifty = benchmarkCloses.get(
-		list.find((b) => b.slug === "nifty50")?.instrumentId ?? "",
-	);
+	const { closes: benchmarkCloses, baseline } = await loadBenchmarks();
+	const baselineCloses = benchmarkCloses.get(baseline?.instrumentId ?? "");
 	const accounts = await db.brokerAccounts
 		.where({ id: { in: selection.series.map((s) => s.accountId) } })
 		.select("id", "label", "broker");
@@ -149,7 +148,7 @@ async function build(selection: Selection): Promise<Built> {
 		let lastTradePrice = 0;
 		let received = 0; // dividends: income only
 		let capitalBack = 0; // a trust's capital paid back: lowers what was invested
-		let units = 0; // what the same buys and sells would hold of NIFTY
+		let units = 0; // what the same buys and sells would hold of the baseline
 		const flows: Flow[] = [];
 		const heldIn: Holding["heldIn"] = [];
 		for (const s of selection.series) {
@@ -160,18 +159,18 @@ async function build(selection: Selection): Promise<Built> {
 				if (t.side === "buy") bought += t.value;
 				else sold += t.value;
 				flows.push({ date: t.date, amount: -signed });
-				const index = closeOnOrAfter(nifty, t.date);
+				const index = closeOnOrAfter(baselineCloses, t.date);
 				if (index) units += signed / index;
 				// Money carried from another company says nothing about this one's price.
 				if (t.instrumentId === instrument.id) lastTradePrice = t.price;
 			}
-			// A dividend is money this share handed back; the same money comes out of NIFTY that day.
+			// A dividend is money this share handed back; the same money comes out of the baseline that day.
 			for (const d of s.dividends) {
 				if (d.instrumentId !== instrument.id) continue;
 				received += d.amount - d.capital;
 				capitalBack += d.capital;
 				flows.push({ date: d.date, amount: d.amount });
-				const index = closeOnOrAfter(nifty, d.date);
+				const index = closeOnOrAfter(baselineCloses, d.date);
 				if (index) units -= d.amount / index;
 			}
 			const held = s.quantities.get(instrument.id) ?? 0;
@@ -191,9 +190,9 @@ async function build(selection: Selection): Promise<Built> {
 
 		const price = market ?? lastTradePrice;
 		const value = quantity * price;
-		const indexNow = closeOn(nifty, today);
+		const indexNow = closeOn(baselineCloses, today);
 		const benchmarkValue =
-			indexNow === null || !nifty ? null : units * indexNow;
+			indexNow === null || !baselineCloses ? null : units * indexNow;
 		flows.sort((a, b) => a.date.localeCompare(b.date));
 		const closeOut = (terminal: number): Flow[] => [
 			...flows,

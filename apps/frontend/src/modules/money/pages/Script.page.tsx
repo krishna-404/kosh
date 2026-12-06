@@ -25,7 +25,7 @@ import { Link as RouterLink, useLocation, useParams } from "react-router";
 
 /**
  * One script (a share, a fund, an ETF) across the accounts in view: what it
- * is worth and what it has returned, the same buys and sells put in NIFTY
+ * is worth and what it has returned, the same buys and sells put in the person's baseline
  * instead, its price, where it is held, and everything that happened to it:
  * the buys and sells behind the figures, splits, bonuses, mergers, dividends.
  */

@@ -7,6 +7,7 @@ import { Tag } from "@connected-repo/ui-mui/kosh/Tag";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { GROUPS } from "@frontend/copy/groups.copy";
 import { MONEY } from "@frontend/copy/money.copy";
+import { useBaseline } from "@frontend/modules/money/baseline.queries";
 import type { ReactNode } from "react";
 import { leaningOf } from "../groups.utils";
 import {
@@ -29,10 +30,12 @@ interface ComparedListProps {
  * The comparison where there is no room for columns (a phone, a narrow
  * window): the same rows in the same order, each figure with its own words.
  */
-export const ComparedList = ({ rows, widest, onMore }: ComparedListProps) => (
+export const ComparedList = ({ rows, widest, onMore }: ComparedListProps) => {
+	const b = useBaseline().short;
+	return (
 	<Box
 		component="ul"
-		aria-label={GROUPS.table.label}
+		aria-label={GROUPS.table.label(b)}
 		sx={(theme) => ({
 			m: 0,
 			p: 0,
@@ -44,7 +47,8 @@ export const ComparedList = ({ rows, widest, onMore }: ComparedListProps) => (
 			<ListRow key={row.group.id} row={row} widest={widest} onMore={(anchor) => onMore(row, anchor)} />
 		))}
 	</Box>
-);
+	);
+};
 
 interface ListRowProps {
 	row: ComparedRow;
@@ -53,6 +57,7 @@ interface ListRowProps {
 }
 
 const ListRow = ({ row, widest, onMore }: ListRowProps) => {
+	const b = useBaseline().short;
 	const { figures, standing } = row;
 	const ranked = standing === "ranked" && figures && figures.aheadPoints !== null ? figures : null;
 	const count = row.memberLabels.length;
@@ -73,7 +78,7 @@ const ListRow = ({ row, widest, onMore }: ListRowProps) => {
 				<Percent value={ranked.xirr} sx={{ fontWeight: 700, color: "text.primary" }} /> {GROUPS.aYear}
 				{ranked.fees ? ` · ${MONEY.fees.short(null)}` : ""}
 				{" · "}
-				{GROUPS.niftyAt} <Percent value={ranked.benchmarkXirr} />
+				{GROUPS.table.baseline(b)} <Percent value={ranked.benchmarkXirr} />
 				{" · "}
 				<Box component="span" sx={{ whiteSpace: "nowrap" }}>
 					{ranked.yearsCounted === 0
@@ -139,7 +144,7 @@ const ListRow = ({ row, widest, onMore }: ListRowProps) => {
 						</Box>
 						<Typography variant="caption" component="div" noWrap>
 							{leaningOf(ranked.aheadPoints) === "level" ? (
-								GROUPS.levelWith
+								GROUPS.levelWith(b)
 							) : (
 								<AheadAmount amount={ranked.aheadAmount} notation="compact" />
 							)}

@@ -97,18 +97,24 @@ export function sortinoRatio(
 ): RiskValue | InsufficientSample {
 	const short = guard(returns.length, minimumSamples);
 	if (short !== undefined) return short;
-	const dailyTarget = riskFreeRate / TRADING_DAYS_PER_YEAR;
-	let downsideSq = 0;
-	for (const r of returns) {
-		downsideSq += Math.min(r - dailyTarget, 0) ** 2;
-	}
-	const downsideDeviation =
-		Math.sqrt(downsideSq / returns.length) * Math.sqrt(TRADING_DAYS_PER_YEAR);
+	const downside = downsideDeviation(returns, riskFreeRate);
 	const excess = compoundAnnualized(returns) - riskFreeRate;
-	if (downsideDeviation === 0) {
+	if (downside === 0) {
 		return { status: "ok", value: excess === 0 ? 0 : excess > 0 ? Infinity : -Infinity };
 	}
-	return { status: "ok", value: excess / downsideDeviation };
+	return { status: "ok", value: excess / downside };
+}
+
+/**
+ * Downside deviation a year — Sortino's divisor: only the days below the
+ * safe rate's daily share count, √(Σ min(r − rf/252, 0)² / n) × √252.
+ */
+export function downsideDeviation(returns: readonly number[], riskFreeRate: number): number {
+	if (returns.length === 0) return 0;
+	const dailyTarget = riskFreeRate / TRADING_DAYS_PER_YEAR;
+	let downsideSq = 0;
+	for (const r of returns) downsideSq += Math.min(r - dailyTarget, 0) ** 2;
+	return Math.sqrt(downsideSq / returns.length) * Math.sqrt(TRADING_DAYS_PER_YEAR);
 }
 
 /**

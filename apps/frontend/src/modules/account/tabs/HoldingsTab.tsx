@@ -19,6 +19,7 @@ import type { Holding } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { ACCOUNT, ASSET_CLASS_LABEL } from "@frontend/copy/account.copy";
 import { INFO } from "@frontend/copy/info.copy";
 import { scriptPath } from "@frontend/copy/nav.copy";
+import { useBaseline } from "@frontend/modules/money/baseline.queries";
 import { Caveats } from "@frontend/modules/money/components/Caveats";
 import { Explain } from "@frontend/modules/money/components/Explain";
 import { useHoldings } from "@frontend/modules/money/money.queries";
@@ -39,13 +40,13 @@ const kindLine = (holding: Holding): string =>
 		.join(" · ");
 
 /**
- * How one holding did against NIFTY on its own buys and sells, in rupees:
+ * How one holding did against the baseline on its own buys and sells, in rupees:
  * "₹1,16,427 ahead". Said in words and by sign of colour, never colour alone.
  */
-const Effect = ({ holding }: { holding: Holding }) => {
+const Effect = ({ holding, b }: { holding: Holding; b: string }) => {
 	if (holding.effect === null) return <span>—</span>;
 	const state = aheadState(holding.effect);
-	if (state === "level") return <span>{H.level}</span>;
+	if (state === "level") return <span>{H.level(b)}</span>;
 	return (
 		<span>
 			<Money value={absAmount(holding.effect)} tone={state === "ahead" ? "pos" : "neg"} sx={{ fontWeight: 700 }} />{" "}
@@ -54,22 +55,23 @@ const Effect = ({ holding }: { holding: Holding }) => {
 	);
 };
 
-/** The quiet line under it: NIFTY's own rate on the same buys and sells, or why there is none. */
-const niftyLine = (holding: Holding): string => {
+/** The quiet line under it: the baseline's own rate on the same buys and sells, or why there is none. */
+const baselineLine = (holding: Holding, b: string): string => {
 	if (holding.effect === null) return H.noCompare;
-	return holding.benchmarkXirr === null ? "" : H.niftyRate(formatPercent(holding.benchmarkXirr));
+	return holding.benchmarkXirr === null ? "" : H.baselineRate(formatPercent(holding.benchmarkXirr), b);
 };
 
 /**
  * Holdings: what this account holds — how many, at what price and on which
  * day, what it is worth, and how each has done against the same money in
- * NIFTY. Each opens the script's own page, kept to this account.
+ * the baseline. Each opens the script's own page, kept to this account.
  */
 export const HoldingsTab = ({ info }: { info: AccountInfo }) => {
 	const theme = useTheme();
 	const phone = useMediaQuery(theme.breakpoints.down("md"));
 	const { period } = useScope();
 	const [withSold, setWithSold] = useState(false);
+	const b = useBaseline().short;
 	const scope = useMemo(() => ({ kind: "account" as const, id: info.account.id }), [info.account.id]);
 	const holdings = useHoldings(scope, withSold);
 	const data = holdings.data;
@@ -114,7 +116,7 @@ export const HoldingsTab = ({ info }: { info: AccountInfo }) => {
 						{H.summary(held.length)}
 					</Box>{" "}
 					{H.worth} <Money value={data.total} sx={{ fontWeight: 700, color: "text.primary" }} />
-					{data.ahead + data.behind > 0 && <> · {H.aheadBehind(data.ahead, data.behind)}</>}
+					{data.ahead + data.behind > 0 && <> · {H.aheadBehind(data.ahead, data.behind, b)}</>}
 				</Typography>
 				{soldToggle}
 			</Box>
@@ -141,7 +143,7 @@ export const HoldingsTab = ({ info }: { info: AccountInfo }) => {
 				<SectionCard padding="none">
 					<Box
 						component="ul"
-						aria-label={H.caption}
+						aria-label={H.caption(b)}
 						sx={(t) => ({
 							listStyle: "none",
 							m: 0,
@@ -183,7 +185,7 @@ export const HoldingsTab = ({ info }: { info: AccountInfo }) => {
 										</Typography>
 										<Typography variant="body2" component="div" sx={{ mt: 0.25 }}>
 											<Percent value={holding.xirr} tone="auto" sx={{ fontWeight: 700 }} /> {H.aYear} ·{" "}
-											<Effect holding={holding} />
+											<Effect holding={holding} b={b} />
 										</Typography>
 									</Box>
 									<IconChevronRight aria-hidden sx={(t) => ({ color: t.vars.palette.kosh.ink3, flex: "none" })} />
@@ -194,7 +196,7 @@ export const HoldingsTab = ({ info }: { info: AccountInfo }) => {
 				</SectionCard>
 			) : (
 				<SectionCard padding="none">
-					<DataTable caption={H.caption} minWidth={700}>
+					<DataTable caption={H.caption(b)} minWidth={700}>
 						<TableHead>
 							<TableRow>
 								<TableCell>
@@ -209,7 +211,7 @@ export const HoldingsTab = ({ info }: { info: AccountInfo }) => {
 									{H.columns.returns}
 									<Explain {...INFO.xirr} />
 								</TableCell>
-								<TableCell>{H.columns.vsNifty}</TableCell>
+								<TableCell>{H.columns.vsBaseline(b)}</TableCell>
 							</TableRow>
 						</TableHead>
 						<TableBody>
@@ -273,9 +275,9 @@ export const HoldingsTab = ({ info }: { info: AccountInfo }) => {
 												/>
 											)}
 											<Box sx={{ minWidth: 0, whiteSpace: "nowrap" }}>
-												<Effect holding={holding} />
+												<Effect holding={holding} b={b} />
 												<Typography variant="caption" sx={cellNote}>
-													{niftyLine(holding)}
+													{baselineLine(holding, b)}
 												</Typography>
 											</Box>
 										</Box>

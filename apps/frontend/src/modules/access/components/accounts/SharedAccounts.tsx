@@ -12,6 +12,7 @@ import type {
 } from "@connected-repo/zod-schemas/kosh/people.zod";
 import { ACCOUNTS } from "@frontend/copy/accounts.copy";
 import { brokerNameOf, firstNameOf } from "@frontend/modules/access/people.utils";
+import { useBaseline } from "@frontend/modules/money/baseline.queries";
 import { AccountRowShell, AccountRows, MoneyCells, phoneReturn, RowLink } from "./accountRow.parts";
 
 interface SharedAccountsProps {
@@ -25,7 +26,9 @@ interface SharedAccountsProps {
  * Accounts other people shared. Each says whose it is, what you can do with
  * it and who shared it — never who else can see it: that is for owners.
  */
-export const SharedAccounts = ({ accounts, holders, withMoney }: SharedAccountsProps) => (
+export const SharedAccounts = ({ accounts, holders, withMoney }: SharedAccountsProps) => {
+	const b = useBaseline().short;
+	return (
 	<SectionCard padding="none" sx={{ overflow: "hidden" }}>
 		<AccountRows>
 			{accounts.map((account) => {
@@ -33,7 +36,7 @@ export const SharedAccounts = ({ accounts, holders, withMoney }: SharedAccountsP
 				const sharedBy = account.sharedBy
 					? ACCOUNTS.sharedBy(firstNameOf(account.sharedBy.name || account.sharedBy.email))
 					: null;
-				const returns = phoneReturn(account);
+				const returns = phoneReturn(account, b);
 				const newTag = account.isNew && <Tag tone="new">{ACCOUNTS.newTag}</Tag>;
 				return (
 					<AccountRowShell key={account.id} withMoney={withMoney}>
@@ -111,4 +114,5 @@ export const SharedAccounts = ({ accounts, holders, withMoney }: SharedAccountsP
 			})}
 		</AccountRows>
 	</SectionCard>
-);
+	);
+};

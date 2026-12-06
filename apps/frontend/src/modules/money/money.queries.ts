@@ -14,7 +14,7 @@ import { useCallback } from "react";
 export const useReturns = (scope: Scope, period: Period = "all") =>
 	useQuery(orpc.money.returns.queryOptions({ input: { scope, period }, placeholderData: keepPreviousData }));
 
-/** Each script against NIFTY on its own buys and sells. */
+/** Each script against the person's baseline on its own buys and sells. */
 export const useHoldings = (scope: Scope, includeSold = false) =>
 	useQuery(orpc.money.holdings.queryOptions({ input: { scope, includeSold }, placeholderData: keepPreviousData }));
 

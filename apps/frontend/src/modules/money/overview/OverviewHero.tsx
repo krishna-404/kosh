@@ -1,27 +1,18 @@
 import { Typography } from "@connected-repo/ui-mui/data-display/Typography";
 import { formatDate, formatMonth } from "@connected-repo/ui-mui/format/date";
-import { Banner } from "@connected-repo/ui-mui/kosh/Banner";
-import { IconInfo } from "@connected-repo/ui-mui/kosh/icons";
 import { Money, Percent } from "@connected-repo/ui-mui/kosh/Money";
 import { HeroCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { Stat } from "@connected-repo/ui-mui/kosh/Stat";
-import { Box } from "@connected-repo/ui-mui/layout/Box";
 import type { Returns } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { INFO } from "@frontend/copy/info.copy";
 import { MONEY } from "@frontend/copy/money.copy";
 import { OVERVIEW } from "@frontend/copy/overview.copy";
 import { Explain } from "@frontend/modules/money/components/Explain";
 import { FeeEffectNote } from "@frontend/modules/money/components/FeeEffectNote";
-import { Fragment, type ReactNode } from "react";
-import {
-	aheadSentence,
-	hasFigure,
-	isMixed,
-	primaryBenchmark,
-	shortName,
-	standingOf,
-	standingTone,
-} from "./overview.utils";
+import type { ReactNode } from "react";
+import { useBaseline } from "../baseline.queries";
+import { AheadBehind } from "./AheadBehind";
+import { hasFigure, primaryBenchmark, shortName } from "./overview.utils";
 
 interface OverviewHeroProps {
 	returns: Returns;
@@ -42,8 +33,8 @@ const toneOf = (rate: number | null) => (rate !== null && rate > 0 ? "pos" : "pl
 
 /**
  * The headline: what it is all worth, how it has done a year, and what the
- * same money would have done in NIFTY — then, in rupees, how far ahead or
- * behind that leaves it. Under a year of history the yearly rate would
+ * same money would have done in the person's baseline — then, drawn in its
+ * own card below, how far ahead of or behind each benchmark that leaves it. Under a year of history the yearly rate would
  * mislead, so the growth so far is shown instead and named as such.
  */
 export const OverviewHero = ({ returns, people, scopeLabel, phone, wide }: OverviewHeroProps) => {
@@ -51,35 +42,8 @@ export const OverviewHero = ({ returns, people, scopeLabel, phone, wide }: Overv
 	const rate = short ? returns.growth : returns.xirr;
 	const primary = primaryBenchmark(returns.benchmarks);
 	const primaryOk = primary !== null && hasFigure(primary);
-	const standings = returns.benchmarks.map((b) => standingOf(b, returns.flags.pricesLoading));
-	// Each run of the sentence, keyed by where it starts.
-	let at = 0;
-	const sentence = aheadSentence(standings).map((segment) => {
-		const key = at;
-		at += segment.text.length;
-		return { ...segment, key };
-	});
-
-	const banner = sentence.length > 0 && (
-		<Banner
-			tone={standingTone(standings)}
-			// Being behind a benchmark is a result to read, not an error to be interrupted with.
-			calm
-			// A tick (or a warning) would overstate a mixed result.
-			icon={isMixed(standings) ? <IconInfo fontSize="inherit" /> : undefined}
-			sx={{ alignItems: "center", py: 1.25 }}
-		>
-			{sentence.map((segment) =>
-				segment.strong ? (
-					<Typography key={segment.key} component="b" variant="numeric" sx={{ fontWeight: 700 }}>
-						{segment.text}
-					</Typography>
-				) : (
-					<Fragment key={segment.key}>{segment.text}</Fragment>
-				),
-			)}
-		</Banner>
-	);
+	const baseline = useBaseline();
+	const banner = returns.benchmarks.length > 0 && <AheadBehind returns={returns} />;
 
 	/** Why the primary benchmark has no figure, in a few words. */
 	const primaryWhy =
@@ -128,10 +92,11 @@ export const OverviewHero = ({ returns, people, scopeLabel, phone, wide }: Overv
 		.join(" · ");
 
 	return (
+		<>
 		<HeroCard
 			sx={{
 				display: "grid",
-				// The value keeps its full width; the banner drops to its own row when four will not fit.
+				// The value keeps its full width; the comparison drops to its own row when four will not fit.
 				gridTemplateColumns: wide
 					? "minmax(max-content, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr)"
 					: "repeat(3, minmax(0, auto))",
@@ -160,7 +125,7 @@ export const OverviewHero = ({ returns, people, scopeLabel, phone, wide }: Overv
 					label={
 						<>
 							{MONEY.sameMoneyIn(primary.name)}
-							<Explain {...INFO.sameMoney} />
+							<Explain {...INFO.sameMoney(baseline.words)} />
 						</>
 					}
 					value={
@@ -183,7 +148,8 @@ export const OverviewHero = ({ returns, people, scopeLabel, phone, wide }: Overv
 					}
 				/>
 			)}
-			{banner && <Box sx={wide ? undefined : { gridColumn: "1 / -1" }}>{banner}</Box>}
 		</HeroCard>
+		{banner}
+		</>
 	);
 };

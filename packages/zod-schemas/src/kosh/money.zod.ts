@@ -2,6 +2,7 @@ import { z } from "zod";
 import { brokerZod, groupKindZod } from "../enums.zod.js";
 import { shareRefZod } from "./corporate_actions.zod.js";
 import { feeEffectZod } from "./income.zod.js";
+import { riskDetailZod } from "./risk.zod.js";
 
 /**
  * Value, returns and "the same money elsewhere" — the contract between the
@@ -107,6 +108,8 @@ export const returnsZod = z.object({
 		maxDrawdown: z
 			.object({ fall: z.number(), peak: z.string(), trough: z.string() })
 			.nullable(),
+		/** Null until there are enough market days to measure the ride at all. */
+		detail: riskDetailZod.nullable().optional(),
 	}),
 	chart: z.object({
 		dates: z.array(z.string()),
@@ -171,9 +174,9 @@ export const holdingZod = z.object({
 	/** Value now, plus what was sold and the income it paid, minus what was invested. */
 	gain: z.string(),
 	xirr: z.number().nullable(),
-	/** NIFTY on the same buys and sells. */
+	/** The person's baseline (NIFTY 50 unless they chose another) on the same buys and sells. */
 	benchmarkXirr: z.number().nullable(),
-	/** What that money would be worth in NIFTY now; `effect` = value − this. */
+	/** What that money would be worth in the baseline now; `effect` = value − this. */
 	benchmarkValue: z.string().nullable(),
 	effect: z.string().nullable(),
 	heldIn: z.array(heldInZod),
@@ -283,14 +286,14 @@ const groupRowZod = z.object({
 	value: z.string(),
 	xirr: z.number().nullable(),
 	benchmarkXirr: z.number().nullable(),
-	/** Percentage points a year ahead of (or behind) NIFTY on the same money. */
+	/** Percentage points a year ahead of (or behind) the person's baseline on the same money. */
 	aheadPoints: z.number().nullable(),
 	aheadAmount: z.string().nullable(),
 	/** Under a year of history: shown, but not ranked. */
 	shortHistory: z.boolean(),
 	/** Nothing has been uploaded to any of its accounts: there are no figures at all. */
 	empty: z.boolean().optional(),
-	/** Calendar years in which it beat NIFTY, of those it has a full year for. */
+	/** Calendar years in which it beat the baseline, of those it has a full year for. */
 	yearsAhead: z.number().int(),
 	yearsCounted: z.number().int(),
 	/** Set when a manager's fee is paid from outside its accounts: the figures above are after it. */
@@ -300,7 +303,7 @@ const groupRowZod = z.object({
 export const groupsComparedZod = z.object({
 	period: periodZod,
 	groups: z.array(groupRowZod),
-	/** One row per calendar year: each group's return minus NIFTY's on the same money. */
+	/** One row per calendar year: each group's return minus the baseline's on the same money. */
 	years: z.array(
 		z.object({
 			year: z.number().int(),

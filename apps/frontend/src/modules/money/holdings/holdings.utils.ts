@@ -19,7 +19,7 @@ export type Standing = "ahead" | "behind";
 export type StandingFilter = "all" | Standing;
 
 /**
- * Ahead of or behind NIFTY in rupees, on its own buys and sells. Null when
+ * Ahead of or behind the baseline in rupees, on its own buys and sells. Null when
  * there is no comparison (`effect` is null) — such a script is in neither.
  * Exactly level counts as ahead, as the server counts it.
  */
@@ -81,14 +81,14 @@ export const filterHoldings = <H extends Pick<Holding, "effect" | "assetClass">>
 	);
 
 /**
- * The gap between a script's yearly return and NIFTY's on the same buys and
+ * The gap between a script's yearly return and the baseline's on the same buys and
  * sells, as a fraction (0.086 is 8.6 percentage points). Null when either
  * rate is missing.
  */
 export const pointsOf = (holding: Pick<Holding, "xirr" | "benchmarkXirr">): number | null =>
 	holding.xirr === null || holding.benchmarkXirr === null ? null : holding.xirr - holding.benchmarkXirr;
 
-/** The longest bar on the "vs NIFTY" scale: the biggest gap among the rows, either way. */
+/** The longest bar on the "vs baseline" scale: the biggest gap among the rows, either way. */
 export const largestGap = (holdings: readonly Pick<Holding, "xirr" | "benchmarkXirr">[]): number =>
 	holdings.reduce((max, holding) => Math.max(max, Math.abs(pointsOf(holding) ?? 0)), 0);
 

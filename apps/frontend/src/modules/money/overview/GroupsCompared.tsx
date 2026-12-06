@@ -18,6 +18,7 @@ import { MONEY } from "@frontend/copy/money.copy";
 import { ROUTES } from "@frontend/copy/nav.copy";
 import { OVERVIEW } from "@frontend/copy/overview.copy";
 import { Link as RouterLink } from "react-router";
+import { useBaseline } from "../baseline.queries";
 import { EVERYTHING, scopeSearch } from "../scope";
 import { type GroupRow, isRanked, largest, staleSx, topGroups } from "./overview.utils";
 
@@ -56,7 +57,7 @@ const Versus = ({ group }: { group: GroupRow }) => {
 
 /**
  * "Your groups, compared": each group judged on its own money against
- * NIFTY, best first. A row opens the Overview for that group. Groups can
+ * the baseline, best first. A row opens the Overview for that group. Groups can
  * share accounts, so there is no total.
  */
 export const GroupsCompared = ({
@@ -69,6 +70,7 @@ export const GroupsCompared = ({
 	phone,
 	wide,
 }: GroupsComparedProps) => {
+	const b = useBaseline().short;
 	if (failed)
 		return (
 			<Banner
@@ -192,7 +194,7 @@ export const GroupsCompared = ({
 						{ label: WORDS.colGroup },
 						{ label: WORDS.colMoney, sx: right },
 						{ label: WORDS.colReturn, sx: right },
-						{ label: WORDS.colVs },
+						{ label: WORDS.colVs(b) },
 						...(wide ? [{ label: WORDS.colKind, sx: right }] : []),
 					].map((column) => (
 						<Typography

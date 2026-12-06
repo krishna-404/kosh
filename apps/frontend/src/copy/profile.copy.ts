@@ -1,6 +1,6 @@
 /** Words for "Profile and settings". */
 export const PROFILE = {
-	subtitle: "How you sign in, how Kosh reaches you, and how fresh its prices are.",
+	subtitle: "How you sign in, what your money is compared with, how Kosh reaches you, and how fresh its prices are.",
 
 	// Prices and announcements — where every figure's "today" comes from
 	feedsTitle: "Prices and announcements",

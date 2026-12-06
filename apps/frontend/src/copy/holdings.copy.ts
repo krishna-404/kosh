@@ -1,4 +1,5 @@
 import type { Holding } from "@connected-repo/zod-schemas/kosh/money.zod";
+import { capFirst } from "./baseline.copy";
 
 /**
  * Words for Holdings and for the page of one script ("script" is Kosh's word
@@ -8,8 +9,8 @@ import type { Holding } from "@connected-repo/zod-schemas/kosh/money.zod";
 
 type AssetClass = Holding["assetClass"];
 
-/** What every script is judged against. The holdings figures have only this one. */
-const NIFTY = "NIFTY";
+// Every script is judged against the person's baseline (NIFTY unless they
+// chose another): `b` below is its short name, "NIFTY" or "gold".
 
 const scripts = (count: number): string => (count === 1 ? "1 script" : `${count} scripts`);
 const accounts = (count: number): string => (count === 1 ? "1 account" : `${count} accounts`);
@@ -46,7 +47,7 @@ export const HOLDINGS = {
 	/** "41 scripts in 6 accounts." — and, when sold ones are listed too, "…, and 3 more you’ve sold." */
 	count: (held: number, accountCount: number, sold = 0): string =>
 		`${scripts(held)} in ${accounts(accountCount)}${sold > 0 ? `, and ${sold} more you’ve sold` : ""}.`,
-	judged: `Each is compared with the same money in ${NIFTY}, on the same dates.`,
+	judged: (b: string): string => `Each is compared with the same money in ${b}, on the same dates.`,
 
 	// The make-up card
 	makeUpTitle: "What it’s made of",
@@ -55,7 +56,7 @@ export const HOLDINGS = {
 	underOne: "under 1%",
 
 	// Filters
-	filterLabel: "Ahead of or behind NIFTY",
+	filterLabel: (b: string): string => `Ahead of or behind ${b}`,
 	all: (count: number): string => `All ${count}`,
 	ahead: (count: number): string => `Ahead · ${count}`,
 	behind: (count: number): string => `Behind · ${count}`,
@@ -63,13 +64,13 @@ export const HOLDINGS = {
 	allKinds: "All types",
 
 	// The table
-	tableLabel: "Scripts, each against the same money in NIFTY",
+	tableLabel: (b: string): string => `Scripts, each against the same money in ${b}`,
 	columns: {
 		script: "Script",
 		heldIn: "Held in",
 		value: "Value",
 		returns: "Return",
-		vs: `vs ${NIFTY}, same money`,
+		vs: (b: string): string => `vs ${b}, same money`,
 		effect: "Effect",
 	},
 	sortBy: (column: string): string => `Sort by ${column}`,
@@ -86,7 +87,7 @@ export const HOLDINGS = {
 	notHeldNow: "Not held now",
 	noMarketPrice: "No market price",
 	/** In place of the comparison when there is none to show. */
-	notComparedYet: `Not compared yet: ${NIFTY}’s prices aren’t in.`,
+	notComparedYet: (b: string): string => `Not compared yet: ${b}’s prices aren’t in.`,
 	notComparedShort: "Not compared yet",
 	noYearlyRate: "Too early for a yearly return.",
 
@@ -114,22 +115,22 @@ export const HOLDINGS = {
 		title: "No shares or funds yet",
 		body: "These accounts have statements, but nothing has been bought in them so far.",
 	},
-	noneBehind: {
-		title: `Nothing is behind ${NIFTY} right now`,
-		body: `Everything here has done better than the same money in ${NIFTY}.`,
-	},
-	noneAhead: {
-		title: `Nothing is ahead of ${NIFTY} right now`,
-		body: `Everything here has done worse than the same money in ${NIFTY}.`,
-	},
-	noneCompared: {
-		title: `Nothing can be compared with ${NIFTY} yet`,
-		body: `${NIFTY}’s prices aren’t in yet. Everything is listed under All.`,
-	},
+	noneBehind: (b: string) => ({
+		title: `Nothing is behind ${b} right now`,
+		body: `Everything here has done better than the same money in ${b}.`,
+	}),
+	noneAhead: (b: string) => ({
+		title: `Nothing is ahead of ${b} right now`,
+		body: `Everything here has done worse than the same money in ${b}.`,
+	}),
+	noneCompared: (b: string) => ({
+		title: `Nothing can be compared with ${b} yet`,
+		body: `${capFirst(b)}’s prices aren’t in yet. Everything is listed under All.`,
+	}),
 	noneOfKind: {
 		title: "Nothing matches",
-		ahead: (kind: AssetClass): string => `No ${KIND_IN_SENTENCE[kind]} here is ahead of ${NIFTY} right now.`,
-		behind: (kind: AssetClass): string => `No ${KIND_IN_SENTENCE[kind]} here is behind ${NIFTY} right now.`,
+		ahead: (kind: AssetClass, b: string): string => `No ${KIND_IN_SENTENCE[kind]} here is ahead of ${b} right now.`,
+		behind: (kind: AssetClass, b: string): string => `No ${KIND_IN_SENTENCE[kind]} here is behind ${b} right now.`,
 	},
 	showAllScripts: "Show all scripts",
 } as const;
@@ -164,31 +165,30 @@ export const SCRIPT = {
 	returns: "Return (XIRR)",
 	noReturn: "Too early for a yearly return.",
 
-	// The same money in NIFTY
+	// The same money in the baseline
 	sameMoneyEyebrow: "Same money, another choice",
-	sameMoneyTitle: `If the same money had gone into ${NIFTY}`,
+	sameMoneyTitle: (b: string): string => `If the same money had gone into ${b}`,
 	sameMoneyBody: "The same buys and sells, on the same dates. Only where the money went changes.",
 	thisScript: "This script",
-	nifty: NIFTY,
 	aYear: "a year",
 	stillWouldBe: {
-		before: `The same money in ${NIFTY} would be `,
+		before: (b: string): string => `The same money in ${b} would be `,
 		more: (amount: string): string => `${amount} more`,
 	},
 	aheadOf: {
 		before: "On the same buys and sells, this is ",
-		ahead: (amount: string): string => `${amount} ahead of ${NIFTY}`,
+		ahead: (amount: string, b: string): string => `${amount} ahead of ${b}`,
 		after: (benchmarkValue: string): string => `, which would be worth ${benchmarkValue}.`,
 	},
 	soldAhead: {
 		before: "You’ve sold all of it. On the same buys and sells you came out ",
-		ahead: (amount: string): string => `${amount} ahead of ${NIFTY}`,
+		ahead: (amount: string, b: string): string => `${amount} ahead of ${b}`,
 	},
 	soldBehind: {
-		before: `You’ve sold all of it. On the same buys and sells, ${NIFTY} would have left you `,
+		before: (b: string): string => `You’ve sold all of it. On the same buys and sells, ${b} would have left you `,
 		more: (amount: string): string => `${amount} more`,
 	},
-	notCompared: `This can’t be compared with ${NIFTY} yet: ${NIFTY}’s prices aren’t in.`,
+	notCompared: (b: string): string => `This can’t be compared with ${b} yet: ${b}’s prices aren’t in.`,
 
 	// Price chart
 	priceTitle: "Price",

@@ -30,6 +30,7 @@ import { MONEY } from "@frontend/copy/money.copy";
 import { NAV, ROUTES } from "@frontend/copy/nav.copy";
 import { useDirectory } from "@frontend/modules/access/people.queries";
 import { errorWords } from "@frontend/modules/access/people.utils";
+import { useBaseline } from "@frontend/modules/money/baseline.queries";
 import { Explain } from "@frontend/modules/money/components/Explain";
 import { useGroupsCompared, useMarketStatus } from "@frontend/modules/money/money.queries";
 import { scopeSearch } from "@frontend/modules/money/scope";
@@ -78,6 +79,7 @@ const TABLE_FROM = 1280;
  */
 export default function GroupsPage() {
 	const theme = useTheme();
+	const baseline = useBaseline();
 	const phone = useMediaQuery(theme.breakpoints.down("md"));
 	// The table's six columns need this much window beside the sidebar; below it the same rows are a list.
 	const roomForColumns = useMediaQuery(theme.breakpoints.up(TABLE_FROM));
@@ -353,7 +355,7 @@ export default function GroupsPage() {
 				) : (
 					// On a phone the button goes under the sentence: beside it, it squeezes the words into a sliver.
 					<Banner title={GROUPS.noFigures.title} action={phone ? undefined : toAccounts}>
-						{GROUPS.noFigures.body}
+						{GROUPS.noFigures.body(baseline.short)}
 						{phone && <Box sx={{ mt: 1.25 }}>{toAccounts}</Box>}
 					</Banner>
 				)}
@@ -403,7 +405,7 @@ export default function GroupsPage() {
 			// The tab, the navigation and the phone's app bar keep the one word.
 			title={NAV.groups}
 			heading={GROUPS.title}
-			subtitle={phone ? GROUPS.introShort : GROUPS.intro}
+			subtitle={phone ? GROUPS.introShort : GROUPS.intro(baseline.short)}
 			// The empty state carries its own "New group"; the header's would be a second one.
 			actions={phone || none ? undefined : newButton}
 			barAction={

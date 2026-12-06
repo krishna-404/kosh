@@ -1,13 +1,10 @@
 import { db } from "@backend/db/db";
 import { NO_ROWS } from "@backend/lib/request-context";
 import {
-	type Benchmark,
 	type CloseSeries,
 	closeOn,
 	closeOnOrAfter,
 	getMarketState,
-	listBenchmarks,
-	loadCloses,
 } from "@backend/modules/market-data/services/prices.market.service";
 import {
 	requireAccess,
@@ -15,12 +12,6 @@ import {
 } from "@backend/modules/portfolio/services/access.portfolio.service";
 import { countQuestions } from "@backend/modules/questions/questions.service";
 import type { Flow } from "@connected-repo/finance-math/flows";
-import {
-	annualizedVolatility,
-	maxDrawdown,
-	sharpeRatio,
-	sortinoRatio,
-} from "@connected-repo/finance-math/risk";
 import { type TwrResult, twr } from "@connected-repo/finance-math/twr";
 import { xirr } from "@connected-repo/finance-math/xirr";
 import type {
@@ -29,15 +20,16 @@ import type {
 	Scope,
 } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { ORPCError } from "@orpc/server";
+import { loadBenchmarks } from "./benchmarks.metrics.service";
 import {
 	addDays,
 	dayRange,
 	daysBetween,
-	isWeekday,
 	money,
 	todayInIndia,
 	yearsBefore,
 } from "./dates.metrics";
+import { riskOf } from "./risk.metrics.service";
 import { getAccountSeries } from "./series.metrics.service";
 import type { AccountSeries, ExternalFlow } from "./series.types.metrics";
 
@@ -46,9 +38,6 @@ import type { AccountSeries, ExternalFlow } from "./series.types.metrics";
 // everything, which is what keeps those views consistent with each other
 // (docs/kosh/03-metrics-spec.md).
 
-/** Used for Sharpe and Sortino until a T-bill series is chosen. */
-const RISK_FREE = 0.065;
-const MIN_RISK_SAMPLES = 60;
 const CHART_POINTS = 140;
 
 const PROXY: Record<string, string> = {
@@ -370,12 +359,12 @@ export function shadowOf(
 interface AccountSummary {
 	value: string | null;
 	xirr: number | null;
-	/** NIFTY's return on the same money. */
+	/** The caller's baseline's return on the same money. */
 	benchmarkXirr: number | null;
 }
 
 /**
- * Value, return and NIFTY's return on the same money for each account on
+ * Value, return and the caller's baseline's return on the same money for each account on
  * its own, since it started — what lists of accounts show beside each row.
  * All null for an account with nothing in it yet.
  */
@@ -384,8 +373,7 @@ export async function summarizeAccounts(
 ): Promise<Map<string, AccountSummary>> {
 	const out = new Map<string, AccountSummary>();
 	if (accountIds.length === 0) return out;
-	const { list, closes } = await loadBenchmarks();
-	const nifty = list.find((b) => b.slug === "nifty50");
+	const { closes, baseline } = await loadBenchmarks();
 	for (const id of accountIds) {
 		const selection = await loadSelection([id]);
 		if (selection.start === null) {
@@ -395,8 +383,8 @@ export async function summarizeAccounts(
 		const w = windowFor(selection, "all");
 		const gross = coreReturns(selection, w);
 		const core = afterFees(selection, gross, w) ?? gross;
-		const shadow = nifty
-			? shadowOf(core, w, closes.get(nifty.instrumentId))
+		const shadow = baseline
+			? shadowOf(core, w, closes.get(baseline.instrumentId))
 			: null;
 		out.set(id, {
 			value: money(core.closing),
@@ -423,14 +411,6 @@ const sampleDates = (w: Window, start: string): string[] => {
 		(_, i) => days[Math.round(i * step)] as string,
 	);
 };
-
-export async function loadBenchmarks(): Promise<{
-	list: Benchmark[];
-	closes: Map<string, CloseSeries>;
-}> {
-	const list = await listBenchmarks();
-	return { list, closes: await loadCloses(list.map((b) => b.instrumentId)) };
-}
 
 /**
  * Whether prices for something held are still on their way for the first
@@ -459,7 +439,7 @@ export async function getReturns(
 	const gross = coreReturns(selection, w);
 	const net = afterFees(selection, gross, w);
 	const core = net ?? gross;
-	const { list, closes } = await loadBenchmarks();
+	const { list, closes, baseline } = await loadBenchmarks();
 	const days = daysBetween(w.from, w.to);
 
 	const shadows = list.map((b) => ({
@@ -467,16 +447,6 @@ export async function getReturns(
 		shadow: shadowOf(core, w, closes.get(b.instrumentId)),
 	}));
 	const chartDates = selection.start ? sampleDates(w, selection.start) : [];
-
-	// Risk is measured on market days: a weekend is not a day of no movement.
-	const marketDays = (core.twr?.dailyReturns ?? []).filter((r) =>
-		isWeekday(r.date),
-	);
-	const values = marketDays.map((r) => r.value);
-	// A selection that never moved (cash only) has no volatility to divide by.
-	const riskValue = (r: { status: string; value?: number }) =>
-		r.status === "ok" && Number.isFinite(r.value) ? (r.value as number) : null;
-	const drawdown = maxDrawdown(marketDays, MIN_RISK_SAMPLES);
 
 	const fees = selection.series.reduce((sum, s) => sum + sumIn(s.fees, w), 0);
 	const interest = selection.series.reduce(
@@ -508,10 +478,10 @@ export async function getReturns(
 		(sum, f) => (f.amount < 0 ? sum - f.amount : sum),
 		0,
 	);
-	const niftyBefore = shadowOf(
+	const baselineBefore = shadowOf(
 		gross,
 		w,
-		closes.get(list.find((b) => b.slug === "nifty50")?.instrumentId ?? ""),
+		closes.get(baseline?.instrumentId ?? ""),
 	);
 	const gains = core.closing - core.opening - putIn + takenOut;
 
@@ -586,19 +556,18 @@ export async function getReturns(
 			fees: money(fees),
 			closing: money(core.closing),
 		},
-		risk: {
-			volatility: riskValue(annualizedVolatility(values, MIN_RISK_SAMPLES)),
-			sharpe: riskValue(sharpeRatio(values, RISK_FREE, MIN_RISK_SAMPLES)),
-			sortino: riskValue(sortinoRatio(values, RISK_FREE, MIN_RISK_SAMPLES)),
-			maxDrawdown:
-				drawdown.status === "ok"
-					? {
-							fall: drawdown.drawdown,
-							peak: drawdown.peakDate,
-							trough: drawdown.troughDate,
-						}
-					: null,
-		},
+		risk: riskOf({
+			daily: core.twr?.dailyReturns ?? [],
+			chartDates,
+			closing: core.closing,
+			xirr: core.xirr,
+			twr: core.twr ? core.twr.annualized : null,
+			benchmarks: list.map((b) => ({
+				slug: b.slug,
+				name: b.name,
+				closes: closes.get(b.instrumentId),
+			})),
+		}),
 		chart: {
 			dates: chartDates,
 			you: chartDates.map((d) => Math.round(valueOn(selection, d))),
@@ -652,8 +621,8 @@ export async function getReturns(
 					),
 					xirrBefore: gross.xirr,
 					aheadPointsBefore:
-						gross.xirr !== null && niftyBefore.xirr !== null
-							? gross.xirr - niftyBefore.xirr
+						gross.xirr !== null && baselineBefore.xirr !== null
+							? gross.xirr - baselineBefore.xirr
 							: null,
 				}
 			: null,

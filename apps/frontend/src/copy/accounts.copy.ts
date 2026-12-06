@@ -1,4 +1,5 @@
 import type { AccessLevel, HolderKind } from "@connected-repo/zod-schemas/enums.zod";
+import { capFirst } from "./baseline.copy";
 
 /**
  * Words for "Accounts and people", "Add a person" and "Add an account" —
@@ -66,7 +67,7 @@ export const ACCOUNTS = {
 	invited: (n: number): string => `${n} invited`,
 	sharedBy: (firstName: string): string => `Shared by ${firstName}`,
 	newTag: "New",
-	nifty: "NIFTY on same money",
+	onSameMoney: (b: string): string => `${capFirst(b)} on same money`,
 
 	markedAsMe: (name: string): string => `${name} is now shown as you`,
 	unmarkedAsMe: (name: string): string => `${name} is no longer shown as you`,

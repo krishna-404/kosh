@@ -4,12 +4,17 @@ import Typography from "@mui/material/Typography";
 import type { ReactNode } from "react";
 
 /**
- * What went in against what came of it — two bars on ONE scale, so the gain
+ * What went in against what came of it — bars on ONE scale, so the gain
  * (or the loss) is simply how much longer (or shorter) the second bar is.
+ * A third bar can set the second against the same money elsewhere (the
+ * same withdrawals, plus what NIFTY would be worth today): the lead is how
+ * much longer the second bar is than the third.
  *
  *   You put in            ████████████████
- *   Back, and worth today ████████████|██████████
- *                                     └─ +₹7.02 L ┘
+ *   Back, and worth today ▒▒▒▒▒▒████████|██████████
+ *                                       └─ +₹7.02 L ┘
+ *   Same money in NIFTY   ▒▒▒▒▒▒████████████   ┆
+ *                                          └ +₹4.6 L ┘
  *
  * The rules it keeps: one scale for both bars; a 2px surface gap between
  * parts; parts never carry text (a legend under the bar names each, with
@@ -19,8 +24,12 @@ import type { ReactNode } from "react";
  * Presentational: words and figures arrive ready to show.
  */
 
-/** Which token colours a part. Fixed per meaning, never by position. */
-export type BalanceTone = "start" | "in" | "back" | "today";
+/**
+ * Which token colours a part. Fixed per meaning, never by position: each
+ * is its own hue, so "taken out" never reads as part of "worth today", and
+ * the same money in a benchmark wears that benchmark's chart colour.
+ */
+export type BalanceTone = "start" | "in" | "back" | "today" | "nifty" | "gold";
 
 export interface BalancePart {
 	key: string;
@@ -33,6 +42,8 @@ export interface BalancePart {
 	tone: BalanceTone;
 	/** An ⓘ or similar after its legend entry. */
 	info?: ReactNode;
+	/** Left out of the legend when a bar above already names it (the same withdrawals). */
+	inLegend?: boolean;
 }
 
 export interface BalanceRow {
@@ -42,11 +53,19 @@ export interface BalanceRow {
 	parts: readonly BalancePart[];
 }
 
+/** One bar's lead over another, said ("+₹7.02 L"), in the colour of good or bad news. */
+export interface BalanceDifference {
+	label: ReactNode;
+	tone: "pos" | "neg";
+}
+
 interface BalanceBarsProps {
 	/** What went in, then what came of it. */
 	rows: readonly [BalanceRow, BalanceRow];
-	/** The second row's lead over the first, said ("+₹7.02 L"); null when level. */
-	difference: { label: ReactNode; tone: "pos" | "neg" } | null;
+	/** The second row's lead over the first; null when level. */
+	difference: BalanceDifference | null;
+	/** The same money elsewhere, set against the second row; its difference is the second row's lead over it. */
+	versus?: { row: BalanceRow; difference: BalanceDifference | null };
 	sx?: SxProps<Theme>;
 }
 
@@ -55,7 +74,14 @@ const GAP = 2;
 
 const toneColor = (theme: Theme, tone: BalanceTone): string => {
 	const k = theme.vars.palette.kosh;
-	return { start: k.line2, in: k.ink3, back: k.seriesBack, today: k.accent }[tone];
+	return {
+		start: k.line2,
+		in: k.ink3,
+		back: k.seriesAlt,
+		today: k.accent,
+		nifty: k.seriesNifty,
+		gold: k.seriesGold,
+	}[tone];
 };
 
 const sizeOf = (row: BalanceRow) => row.parts.reduce((sum, p) => sum + Math.max(0, p.value), 0);
@@ -119,7 +145,9 @@ const Legend = ({ row }: { row: BalanceRow }) => (
 		component="ul"
 		sx={{ listStyle: "none", m: 0, p: 0, mt: 0.75, display: "flex", flexWrap: "wrap", columnGap: 2, rowGap: 0.5 }}
 	>
-		{row.parts.map((part) => (
+		{row.parts
+			.filter((part) => part.inLegend !== false)
+			.map((part) => (
 			<Box component="li" key={part.key} sx={{ display: "flex", alignItems: "center", gap: 0.75, minWidth: 0 }}>
 				<Swatch tone={part.tone} />
 				<Typography variant="body2" component="span">
@@ -130,7 +158,7 @@ const Legend = ({ row }: { row: BalanceRow }) => (
 				</Typography>
 				{part.info}
 			</Box>
-		))}
+			))}
 	</Box>
 );
 
@@ -145,15 +173,99 @@ const Heading = ({ row }: { row: BalanceRow }) => (
 	</Box>
 );
 
-export const BalanceBars = ({ rows, difference, sx }: BalanceBarsProps) => {
-	const [first, second] = rows;
-	const a = sizeOf(first);
-	const b = sizeOf(second);
-	const scale = Math.max(a, b) || 1;
-	const lo = (Math.min(a, b) / scale) * 100;
-	const hi = (Math.max(a, b) / scale) * 100;
-	const showDifference = difference !== null && hi - lo > 0;
+const tint = (theme: Theme, tone: BalanceDifference["tone"]) =>
+	tone === "pos" ? theme.vars.palette.kosh.pos : theme.vars.palette.kosh.neg;
 
+/**
+ * On a bar of length `to`, where the bar above it ended (`from`), marked:
+ * a dashed line where this bar runs past it, or a dashed outline of the
+ * stretch this bar falls short by. Both in percent of the scale.
+ */
+const Carried = ({ from, to, tone }: { from: number; to: number; tone: BalanceDifference["tone"] }) =>
+	from < to ? (
+		<Box
+			sx={(theme) => ({
+				position: "absolute",
+				top: -5,
+				bottom: -5,
+				left: `calc(${from}% - 1px)`,
+				width: 0,
+				borderLeft: `2px dashed ${theme.vars.palette.kosh.ink}`,
+			})}
+		/>
+	) : (
+		<Box
+			sx={(theme) => ({
+				position: "absolute",
+				top: 0,
+				bottom: 0,
+				left: `${to}%`,
+				width: `${from - to}%`,
+				borderRadius: "0 6px 6px 0",
+				border: `2px dashed ${tint(theme, tone)}`,
+			})}
+		/>
+	);
+
+/** Under a bar: a bracket across the gap between two lengths, and what it comes to. */
+const Bracket = ({ lo, hi, difference }: { lo: number; hi: number; difference: BalanceDifference }) => (
+	<>
+		<Box sx={{ position: "relative", height: 10, mt: 0.5 }} aria-hidden>
+			<Box
+				sx={(theme) => ({
+					position: "absolute",
+					left: `${lo}%`,
+					width: `${hi - lo}%`,
+					top: 0,
+					height: 8,
+					minWidth: 6,
+					border: `2px solid ${tint(theme, difference.tone)}`,
+					borderTop: "none",
+					borderRadius: "0 0 4px 4px",
+				})}
+			/>
+		</Box>
+		<Typography
+			variant="subtitle2"
+			component="p"
+			sx={(theme) => ({ m: 0, mt: 0.25, textAlign: "right", color: tint(theme, difference.tone) })}
+		>
+			{difference.label}
+		</Typography>
+	</>
+);
+
+/** A bar under the one before it: heading, bar, where the one before ended, and the gap between them. */
+const Compared = ({
+	row,
+	from,
+	scale,
+	difference,
+}: {
+	row: BalanceRow;
+	/** The bar above's length, in the same units. */
+	from: number;
+	scale: number;
+	difference: BalanceDifference | null;
+}) => {
+	const at = (sizeOf(row) / scale) * 100;
+	const before = (from / scale) * 100;
+	const shown = difference !== null && Math.abs(at - before) > 0;
+	return (
+		<Box>
+			<Heading row={row} />
+			<Bar row={row} scale={scale}>
+				{shown && <Carried from={before} to={at} tone={difference.tone} />}
+			</Bar>
+			{shown && <Bracket lo={Math.min(at, before)} hi={Math.max(at, before)} difference={difference} />}
+			{row.parts.length > 1 && <Legend row={row} />}
+		</Box>
+	);
+};
+
+export const BalanceBars = ({ rows, difference, versus, sx }: BalanceBarsProps) => {
+	const [first, second] = rows;
+	const scale = Math.max(sizeOf(first), sizeOf(second), versus ? sizeOf(versus.row) : 0) || 1;
 	return (
 		<Box sx={[{ display: "flex", flexDirection: "column", gap: 2 }, ...(Array.isArray(sx) ? sx : [sx])]}>
 			<Box>
@@ -161,73 +273,10 @@ export const BalanceBars = ({ rows, difference, sx }: BalanceBarsProps) => {
 				<Bar row={first} scale={scale} />
 				{first.parts.length > 1 && <Legend row={first} />}
 			</Box>
-			<Box>
-				<Heading row={second} />
-				<Bar row={second} scale={scale}>
-					{/* Where the first bar ends, carried down onto this one. */}
-					{showDifference && a < b && (
-						<Box
-							sx={(theme) => ({
-								position: "absolute",
-								top: -5,
-								bottom: -5,
-								left: `calc(${(a / scale) * 100}% - 1px)`,
-								width: 0,
-								borderLeft: `2px dashed ${theme.vars.palette.kosh.ink}`,
-							})}
-						/>
-					)}
-					{/* A loss: the part of the first bar's length nothing came back for. */}
-					{showDifference && a > b && (
-						<Box
-							sx={(theme) => ({
-								position: "absolute",
-								top: 0,
-								bottom: 0,
-								left: `${lo}%`,
-								right: 0,
-								borderRadius: "0 6px 6px 0",
-								border: `2px dashed ${theme.vars.palette.kosh.neg}`,
-							})}
-						/>
-					)}
-				</Bar>
-				{showDifference && (
-					<Box sx={{ position: "relative", height: 10, mt: 0.5 }} aria-hidden>
-						<Box
-							sx={(theme) => {
-								const color = difference.tone === "pos" ? theme.vars.palette.kosh.pos : theme.vars.palette.kosh.neg;
-								return {
-									position: "absolute",
-									left: `${lo}%`,
-									width: `${hi - lo}%`,
-									top: 0,
-									height: 8,
-									minWidth: 6,
-									border: `2px solid ${color}`,
-									borderTop: "none",
-									borderRadius: "0 0 4px 4px",
-								};
-							}}
-						/>
-					</Box>
-				)}
-				{showDifference && (
-					<Typography
-						variant="subtitle2"
-						component="p"
-						sx={(theme) => ({
-							m: 0,
-							mt: 0.25,
-							textAlign: "right",
-							color: difference.tone === "pos" ? theme.vars.palette.kosh.pos : theme.vars.palette.kosh.neg,
-						})}
-					>
-						{difference.label}
-					</Typography>
-				)}
-				{second.parts.length > 1 && <Legend row={second} />}
-			</Box>
+			<Compared row={second} from={sizeOf(first)} scale={scale} difference={difference} />
+			{versus && (
+				<Compared row={versus.row} from={sizeOf(second)} scale={scale} difference={versus.difference} />
+			)}
 		</Box>
 	);
 };

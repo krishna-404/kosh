@@ -183,7 +183,7 @@ export const feeEffectZod = z.object({
 	total: z.string(),
 	/** The return before those fees. */
 	xirrBefore: z.number().nullable(),
-	/** Percentage points a year ahead of NIFTY on the same money, before fees (after fees is the headline). */
+	/** Percentage points a year ahead of the person's baseline on the same money, before fees (after fees is the headline). */
 	aheadPointsBefore: z.number().nullable(),
 });
 export type FeeEffect = z.infer<typeof feeEffectZod>;

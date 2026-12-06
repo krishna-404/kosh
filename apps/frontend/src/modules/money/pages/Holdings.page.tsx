@@ -48,12 +48,13 @@ import { useHoldings } from "@frontend/modules/money/money.queries";
 import { EVERYTHING, useScope } from "@frontend/modules/money/scope";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
+import { useBaseline } from "../baseline.queries";
 
 const SORT_KEYS: readonly SortKey[] = ["effect", "value", "return"];
 
 /**
  * Holdings: every script in the accounts being looked at, each judged on its
- * own buys and sells against the same money in NIFTY on the same dates —
+ * own buys and sells against the same money in the baseline on the same dates —
  * so it is plain which ones carried the selection and which held it back.
  */
 export default function HoldingsPage() {
@@ -70,6 +71,7 @@ export default function HoldingsPage() {
 	const [kindChoice, setKindChoice] = useState<AssetClass | "all">("all");
 	const [sortAnchor, setSortAnchor] = useState<HTMLElement | null>(null);
 	const [scopeGone, setScopeGone] = useState(false);
+	const baseline = useBaseline();
 
 	const holdings = useHoldings(scope, includeSold);
 	const directory = useDirectory();
@@ -128,7 +130,7 @@ export default function HoldingsPage() {
 	return (
 		<Page
 			title={NAV.holdings}
-			subtitle={count ? (phone ? count : `${count} ${HOLDINGS.judged}`) : HOLDINGS.fallbackSubtitle}
+			subtitle={count ? (phone ? count : `${count} ${HOLDINGS.judged(baseline.short)}`) : HOLDINGS.fallbackSubtitle}
 			actions={<ScopePicker value={scope} onChange={pickScope} />}
 			barAction={
 				phone && listed ? (
@@ -231,7 +233,7 @@ export default function HoldingsPage() {
 					{phone ? (
 						<>
 							<Segmented<StandingFilter>
-								ariaLabel={HOLDINGS.filterLabel}
+								ariaLabel={HOLDINGS.filterLabel(baseline.short)}
 								value={filter}
 								onChange={setFilter}
 								fullWidth
@@ -251,7 +253,7 @@ export default function HoldingsPage() {
 						</>
 					) : (
 						<FilterChips<StandingFilter>
-							ariaLabel={HOLDINGS.filterLabel}
+							ariaLabel={HOLDINGS.filterLabel(baseline.short)}
 							value={filter}
 							onChange={setFilter}
 							options={standingOptions}
@@ -296,8 +298,8 @@ export default function HoldingsPage() {
 						{/* On a wide screen the column headings carry these ⓘ; a phone's list has no headings. */}
 						{phone && (
 							<Typography variant="caption" sx={{ color: "text.secondary" }}>
-								{HOLDINGS.judged}
-								<Explain {...INFO.effect} />
+								{HOLDINGS.judged(baseline.short)}
+								<Explain {...INFO.effect(baseline.words)} />
 							</Typography>
 						)}
 						<Caveats flags={{}} pricesAsOf={data.pricesAsOf} />
@@ -350,13 +352,14 @@ export default function HoldingsPage() {
 interface NothingMatchesProps {
 	filter: StandingFilter;
 	kind: AssetClass | "all";
-	/** Whether any script could be compared with NIFTY at all. */
+	/** Whether any script could be compared with the baseline at all. */
 	anyCompared: boolean;
 	onShowAll: () => void;
 }
 
 /** A filter that leaves no rows says what that means, and offers the way back. */
 const NothingMatches = ({ filter, kind, anyCompared, onShowAll }: NothingMatchesProps) => {
+	const b = useBaseline().short;
 	const back = (
 		<Button variant="outlined" onClick={onShowAll}>
 			{HOLDINGS.showAllScripts}
@@ -364,17 +367,17 @@ const NothingMatches = ({ filter, kind, anyCompared, onShowAll }: NothingMatches
 	);
 	if (!anyCompared)
 		return (
-			<EmptyState icon={<IconFilter />} title={HOLDINGS.noneCompared.title} actions={back}>
-				{HOLDINGS.noneCompared.body}
+			<EmptyState icon={<IconFilter />} title={HOLDINGS.noneCompared(b).title} actions={back}>
+				{HOLDINGS.noneCompared(b).body}
 			</EmptyState>
 		);
 	if (kind !== "all" && filter !== "all")
 		return (
 			<EmptyState icon={<IconFilter />} title={HOLDINGS.noneOfKind.title} actions={back}>
-				{HOLDINGS.noneOfKind[filter](kind)}
+				{HOLDINGS.noneOfKind[filter](kind, b)}
 			</EmptyState>
 		);
-	const words = filter === "ahead" ? HOLDINGS.noneAhead : HOLDINGS.noneBehind;
+	const words = filter === "ahead" ? HOLDINGS.noneAhead(b) : HOLDINGS.noneBehind(b);
 	return (
 		<EmptyState icon={filter === "ahead" ? <IconFilter /> : <IconTrend />} title={words.title} actions={back}>
 			{words.body}

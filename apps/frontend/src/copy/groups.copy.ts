@@ -1,3 +1,4 @@
+import { capFirst } from "./baseline.copy";
 /**
  * Words for Groups — the comparison, "What if", year by year, the new/edit
  * dialog and delete — from the design's wording board. A group is a person's
@@ -24,8 +25,8 @@ const andList = list("and");
 export const GROUPS = {
 	/** The page's heading; the tab and the navigation keep the one word, "Groups". */
 	title: "Your groups, compared",
-	intro:
-		"A group is any set of accounts — a family’s, a fund manager’s, your own. Each is compared with the same money in NIFTY.",
+	intro: (b: string): string =>
+		`A group is any set of accounts — a family’s, a fund manager’s, your own. Each is compared with the same money in ${b}.`,
 	/** The same, for a phone's width. */
 	introShort: "Compared on the same money. Only you see your groups.",
 
@@ -55,11 +56,11 @@ export const GROUPS = {
 
 	// The comparison
 	table: {
-		label: "Your groups, compared with NIFTY on the same money",
+		label: (b: string): string => `Your groups, compared with ${b} on the same money`,
 		group: "Group",
 		moneyNow: "Money now",
 		return: "Return",
-		nifty: "NIFTY",
+		baseline: (b: string): string => capFirst(b),
 		aheadOrBehind: "Ahead or behind, same money",
 		yearsAhead: "Years ahead",
 		more: "More",
@@ -70,10 +71,9 @@ export const GROUPS = {
 	ahead: MONEY.ahead,
 	behind: MONEY.behind,
 	level: "level",
-	levelWith: "level with NIFTY",
+	levelWith: (b: string): string => `level with ${b}`,
 	aYear: MONEY.aYear,
-	niftyAt: "NIFTY",
-	/** "2 of 3" — full calendar years ahead of NIFTY. */
+	/** "2 of 3" — full calendar years ahead of the baseline. */
 	yearsOf: (ahead: number, counted: number) => `${ahead} of ${counted}`,
 	yearsOfShort: (ahead: number, counted: number) =>
 		`${ahead} of ${counted} ${plural(counted, "year", "years")} ahead`,
@@ -97,7 +97,8 @@ export const GROUPS = {
 	// When no group has figures
 	noFigures: {
 		title: "Nothing to compare yet",
-		body: "None of the accounts in your groups has a statement yet. Upload one, and each group is compared with NIFTY on the same money.",
+		body: (b: string): string =>
+			`None of the accounts in your groups has a statement yet. Upload one, and each group is compared with ${b} on the same money.`,
 		action: "Go to Accounts and people",
 	},
 	figuresFailed: "Couldn’t load the comparison. Your groups are still here.",
@@ -135,7 +136,7 @@ export const GROUPS = {
 
 	// Year by year
 	years: {
-		title: "Year by year, ahead or behind NIFTY (percentage points)",
+		title: (b: string): string => `Year by year, ahead or behind ${b} (percentage points)`,
 		soFar: "so far",
 		partYear: "part of the year",
 		notThere: "not there yet",

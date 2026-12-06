@@ -3,8 +3,10 @@ import { Money, Percent } from "@connected-repo/ui-mui/kosh/Money";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import type { DirectoryAccount } from "@connected-repo/zod-schemas/kosh/people.zod";
 import { ACCOUNTS } from "@frontend/copy/accounts.copy";
+import { capFirst } from "@frontend/copy/baseline.copy";
 import { INFO } from "@frontend/copy/info.copy";
 import { accountPath } from "@frontend/copy/nav.copy";
+import { useBaseline } from "@frontend/modules/money/baseline.queries";
 import { Explain } from "@frontend/modules/money/components/Explain";
 import type { ReactNode } from "react";
 import { Link as RouterLink } from "react-router";
@@ -147,7 +149,9 @@ export const AccountRows = ({ children }: { children: ReactNode }) => (
 );
 
 /** The value and return cells (desktop). */
-export const MoneyCells = ({ account }: { account: DirectoryAccount }) => (
+export const MoneyCells = ({ account }: { account: DirectoryAccount }) => {
+	const b = useBaseline().short;
+	return (
 	<>
 		<Box sx={{ display: { xs: "none", md: "block" }, textAlign: "right", fontWeight: 700 }}>
 			<Money value={account.value} />
@@ -158,14 +162,15 @@ export const MoneyCells = ({ account }: { account: DirectoryAccount }) => (
 			</Box>
 			{account.benchmarkXirr !== null && (
 				<Typography variant="caption" component="div" noWrap>
-					{ACCOUNTS.nifty} <Percent value={account.benchmarkXirr} />
+					{ACCOUNTS.onSameMoney(b)} <Percent value={account.benchmarkXirr} />
 				</Typography>
 			)}
 		</Box>
 	</>
-);
+	);
+};
 
-/** The return, green when it is ahead of the same money in NIFTY. */
+/** The return, green when it is ahead of the same money in the baseline. */
 const ReturnFigure = ({ account }: { account: DirectoryAccount }) => (
 	<Percent
 		value={account.xirr}
@@ -179,8 +184,8 @@ const ReturnFigure = ({ account }: { account: DirectoryAccount }) => (
 	/>
 );
 
-/** Phone: the return and NIFTY, in the quiet second line. Null when there is none. */
-export const phoneReturn = (account: DirectoryAccount): ReactNode =>
+/** Phone: the return and the baseline's (`b`: "NIFTY", "gold"), in the quiet second line. Null when there is none. */
+export const phoneReturn = (account: DirectoryAccount, b: string): ReactNode =>
 	account.xirr === null ? null : (
 		<>
 			<Box component="span" sx={{ fontWeight: 700 }}>
@@ -188,7 +193,7 @@ export const phoneReturn = (account: DirectoryAccount): ReactNode =>
 			</Box>
 			{account.benchmarkXirr !== null && (
 				<>
-					{" · NIFTY "}
+					{` · ${capFirst(b)} `}
 					<Percent value={account.benchmarkXirr} />
 				</>
 			)}

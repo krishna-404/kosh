@@ -24,6 +24,12 @@ export interface Note {
 	how?: string;
 }
 
+/** A benchmark named in a note: as a title ("Gold") and mid-sentence ("gold"). */
+export interface BaselineWords {
+	name: string;
+	mid: string;
+}
+
 /** The headings inside a note. */
 export const NOTE_PARTS = {
 	example: "For example",
@@ -77,36 +83,37 @@ export const INFO = {
 				.filter(Boolean)
 				.join(" "),
 	},
-	sameMoney: {
-		title: "Same money in NIFTY 50",
+	/** `b`: the baseline's name for a title ("NIFTY 50", "Gold") and mid-sentence ("NIFTY 50", "gold"). */
+	sameMoney: (b: BaselineWords): Note => ({
+		title: `Same money in ${b.name}`,
 		ask: "What is this comparison?",
-		body: "What you’d have if every rupee had gone into NIFTY 50 instead, on the same days, and come out on the same days. Only where the money went changes.",
+		body: `What you’d have if every rupee had gone into ${b.mid} instead, on the same days, and come out on the same days. Only where the money went changes.`,
 		example: [
 			"You put in ₹1,00,000 on 1 Jan and took out ₹20,000 on 1 Jun. Today it’s worth ₹1,10,000.",
-			"Kosh puts ₹1,00,000 into NIFTY 50 on 1 Jan and takes ₹20,000 out on 1 Jun. That is worth ₹1,05,000 today.",
-			"You are ₹5,000 ahead of NIFTY 50.",
+			`Kosh puts ₹1,00,000 into ${b.mid} on 1 Jan and takes ₹20,000 out on 1 Jun. That is worth ₹1,05,000 today.`,
+			`You are ₹5,000 ahead of ${b.mid}.`,
 		],
-		how: "NIFTY 50 is measured with the NAV of a NIFTY 50 index fund, and gold with a gold fund’s. NAV (net asset value) is a fund’s price for one unit, with dividends kept in, so it is what you could really have earned.",
-	},
-	vsNifty: {
-		title: "vs NIFTY 50",
-		body: "The gap between two yearly returns (XIRR): this investment’s, and the same money’s in NIFTY 50. It is in percentage points (pts).",
+		how: "NIFTY 50 is measured with the NAV of a NIFTY 50 index fund, and gold with a gold fund’s. NAV (net asset value) is a fund’s price for one unit, with dividends kept in, so it is what you could really have earned. What you compare with first is yours to choose, in Profile or beside the comparison on the Overview.",
+	}),
+	vsBaseline: (b: BaselineWords): Note => ({
+		title: `vs ${b.name}`,
+		body: `The gap between two yearly returns (XIRR): this investment’s, and the same money’s in ${b.mid}. It is in percentage points (pts).`,
 		example: [
 			"Your XIRR on a share is 14% a year.",
-			"The same buys and sells in NIFTY 50 would have made 11% a year.",
-			"vs NIFTY 50: +3 pts, so 3% a year better.",
+			`The same buys and sells in ${b.mid} would have made 11% a year.`,
+			`vs ${b.name}: +3 pts, so 3% a year better.`,
 		],
-	},
-	effect: {
+	}),
+	effect: (b: BaselineWords): Note => ({
 		title: "Effect",
 		ask: "What is Effect?",
-		body: "How many rupees more (or less) you have than if the same money had gone into NIFTY 50 on the same days.",
+		body: `How many rupees more (or less) you have than if the same money had gone into ${b.mid} on the same days.`,
 		example: [
 			"Your shares in a company are worth ₹1,20,000 today.",
-			"The same buys and sells in NIFTY 50 would be worth ₹1,05,000.",
+			`The same buys and sells in ${b.mid} would be worth ₹1,05,000.`,
 			"Effect: +₹15,000.",
 		],
-	},
+	}),
 	fundFee: {
 		title: "After the fund manager’s fee",
 		ask: "What does after the fund manager’s fee mean?",

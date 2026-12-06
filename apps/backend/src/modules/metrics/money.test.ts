@@ -6,6 +6,7 @@ import { clearSeriesCache } from "@backend/modules/metrics/services/series.metri
 import { accessRouter } from "@backend/modules/portfolio/access.router";
 import { portfolioRouter } from "@backend/modules/portfolio/portfolio.router";
 import { questionsRouter } from "@backend/modules/questions/questions.router";
+import { meRouter } from "@backend/modules/users/me.user_app.router";
 import { defaultContext } from "@backend/test/setup";
 import { createUserAndLogin } from "@backend/test/utils/user-auth.utils";
 import { xirr } from "@connected-repo/finance-math/xirr";
@@ -30,6 +31,7 @@ const as = (context: Session) => ({
 	imports: createRouterClient(importsRouter, { context }),
 	questions: createRouterClient(questionsRouter, { context }),
 	money: createRouterClient(moneyRouter, { context }),
+	me: createRouterClient(meRouter, { context }),
 });
 type Person = ReturnType<typeof as>;
 
@@ -247,6 +249,71 @@ describe("Money", () => {
 			xirr: null,
 			ahead: null,
 		});
+	});
+
+	it("compares everything with the benchmark the person chose, once, in one place", async () => {
+		await prices(await benchmark("gold"), [
+			["2023-12-29", 100],
+			["2024-01-02", 100],
+			["2024-07-01", 105],
+			["2024-12-31", 140],
+		]);
+		expect((await anil.me.baseline()).chosen.slug).toBe("nifty50");
+		await expect(anil.me.setBaseline({ slug: "bitcoin" })).rejects.toThrow();
+
+		const state = await anil.me.setBaseline({ slug: "gold" });
+		expect(state.chosen).toMatchObject({ slug: "gold" });
+		expect(state.options.map((o) => o.slug)).toEqual(["nifty50", "gold"]);
+
+		// The hero, the money card and the risk notes lead with gold now.
+		const r = await anil.money.returns(account(anilAccount));
+		expect(r.benchmarks.map((b) => b.slug)).toEqual(["gold", "nifty50"]);
+		expect(r.risk.detail?.benchmarks[0]?.slug).toBe("gold");
+		// Each script: ₹50,000 of gold at 100 is 500 units; at 140, ₹70,000.
+		const h = await anil.money.holdings(account(anilAccount));
+		expect(h.holdings[0]).toMatchObject({
+			benchmarkValue: "70000.00",
+			effect: "-10000.00",
+		});
+		// Each account's row.
+		const listed = (await anil.portfolio.directory()).accounts.find(
+			(a) => a.id === anilAccount,
+		);
+		expect(listed?.benchmarkXirr).toBeCloseTo(
+			r.benchmarks[0]?.xirr as number,
+			9,
+		);
+	});
+
+	it("says what stands behind the ride figures, in the account's own money", async () => {
+		const r = await anil.money.returns(account(anilAccount));
+		const d = r.risk.detail;
+		expect(d).toBeTruthy();
+		if (!d) return;
+		const { volatility, sharpe, sortino, maxDrawdown } = r.risk;
+		expect(d.safeRate).toBe(0.065);
+		// Sharpe and Sortino are the extra over a safe deposit, per unit of swing.
+		expect(d.excess).toBeCloseTo(d.yearly - d.safeRate, 12);
+		expect(sharpe).toBeCloseTo(d.excess / (volatility as number), 9);
+		expect(d.typicalYear?.high).toBeCloseTo(
+			d.yearly + (volatility as number),
+			12,
+		);
+		expect(sortino).toBeCloseTo(
+			(d.yearly - d.safeRate) / (d.downside as number),
+			9,
+		);
+		// The drawings line up with the value chart, and ₹100 ends where the time-weighted growth says.
+		expect(d.growth).toHaveLength(r.chart.dates.length);
+		expect(d.underwater).toHaveLength(r.chart.dates.length);
+		expect(d.growth.at(-1)).toBeCloseTo(100 * (1 + (r.growth as number)), 6);
+		// The deepest point drawn is the biggest fall.
+		expect(Math.min(...d.underwater)).toBeCloseTo(-(maxDrawdown?.fall ?? 0), 9);
+		expect(d.upMonths + d.downMonths).toBeLessThanOrEqual(d.months.length);
+		expect(d.timing).toBeCloseTo((r.xirr as number) - (r.twr as number), 9);
+		// NIFTY over the very same days, beside it.
+		expect(d.benchmarks[0]).toMatchObject({ slug: "nifty50" });
+		expect(d.benchmarks[0]?.volatility).toBeGreaterThan(0);
 	});
 
 	it("does not count a share twice between the day it is bought and the day it is paid for", async () => {

@@ -3,6 +3,7 @@ import { formatPercent } from "@connected-repo/ui-mui/format/percent";
 import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { GROUPS } from "@frontend/copy/groups.copy";
+import { useBaseline } from "@frontend/modules/money/baseline.queries";
 import { useCallback } from "react";
 import { leaningOf, type YearCell, type YearGrid } from "../groups.utils";
 
@@ -91,6 +92,7 @@ interface YearGridCardProps {
  * its card and the group names stay put.
  */
 export const YearGridCard = ({ grid, names, thisYear }: YearGridCardProps) => {
+	const b = useBaseline().short;
 	// Where the years do not all fit, it opens on the latest ones.
 	const showLatest = useCallback((scroller: HTMLDivElement | null) => {
 		if (scroller) scroller.scrollLeft = scroller.scrollWidth;
@@ -98,7 +100,7 @@ export const YearGridCard = ({ grid, names, thisYear }: YearGridCardProps) => {
 	if (grid.rows.length === 0) return null;
 	const anyPartYear = grid.rows.some((row) => row.cells.some((cell) => cell.partYear));
 	return (
-		<SectionCard title={GROUPS.years.title}>
+		<SectionCard title={GROUPS.years.title(b)}>
 			{/* Positioned, so the read-out-only words in the cells scroll with them instead of widening the page. */}
 			<Box ref={showLatest} sx={{ position: "relative", overflowX: "auto" }}>
 				<Box

@@ -1,20 +1,24 @@
 import { Typography } from "@connected-repo/ui-mui/data-display/Typography";
 import { formatDate } from "@connected-repo/ui-mui/format/date";
-import { formatMoney } from "@connected-repo/ui-mui/format/money";
-import { BalanceBars, type BalancePart } from "@connected-repo/ui-mui/kosh/BalanceBars";
+import { formatMoney, toNumber } from "@connected-repo/ui-mui/format/money";
+import { BalanceBars, type BalanceDifference, type BalancePart, type BalanceRow } from "@connected-repo/ui-mui/kosh/BalanceBars";
 import { Money } from "@connected-repo/ui-mui/kosh/Money";
 import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { Link } from "@connected-repo/ui-mui/navigation/Link";
 import type { Returns } from "@connected-repo/zod-schemas/kosh/money.zod";
+import { baselineWords } from "@frontend/copy/baseline.copy";
 import { INFO, type Note } from "@frontend/copy/info.copy";
 import { OVERVIEW } from "@frontend/copy/overview.copy";
+import { benchmarkTone } from "@frontend/modules/account/account.utils";
 import { Link as RouterLink } from "react-router";
 import { Explain } from "../components/Explain";
-import { type GainSource, moneyStory, roundsToZero } from "./overview.utils";
+import { type GainSource, hasFigure, moneyStory, roundsToZero, shortName } from "./overview.utils";
 
 interface MoneyMovedProps {
 	moved: Returns["moved"];
+	/** The person's baseline (the server lists it first): its bar shows how far ahead or behind the money is. */
+	baseline: Returns["benchmarks"][number] | undefined;
 	/** The day the period starts — named when there was already money in by then. */
 	from: string;
 	/** Where every deposit and withdrawal is listed; null when the selection is not one account. */
@@ -34,13 +38,65 @@ const SOURCE_INFO: Record<GainSource, Note> = {
 };
 
 /**
- * "How the money moved", answered first: what the money made. Then two bars
- * on one scale — what went in, and what came of it (taken out, plus worth
- * today) — so the gain is simply how much longer the second bar is. Then
- * where the gain came from, in one line. Short forms on the card; the exact
+ * The third bar: the same withdrawals, plus what the same money would be
+ * worth in the baseline today — so the lead over it is how much longer the
+ * second bar is. In the baseline's own chart colour.
+ */
+const versusRow = (
+	baseline: Returns["benchmarks"][number],
+	takenOut: number,
+): { row: BalanceRow; difference: BalanceDifference | null } => {
+	const worth = toNumber(baseline.value ?? 0);
+	const ahead = toNumber(baseline.ahead ?? 0);
+	const b = shortName(baseline);
+	return {
+		row: {
+			label: (
+				<>
+					{W.versusRow(baseline.name)}
+					<Explain {...INFO.sameMoney(baselineWords(baseline))} />
+				</>
+			),
+			total: <Money value={takenOut + worth} notation="compact" />,
+			parts: [
+				...(roundsToZero(takenOut)
+					? []
+					: [
+							{
+								key: "takenOut",
+								label: W.takenOut,
+								value: takenOut,
+								figure: <Money value={takenOut} notation="compact" />,
+								tone: "back" as const,
+								inLegend: false,
+							},
+						]),
+				{
+					key: "baseline",
+					label: W.versusToday(baseline.name),
+					value: worth,
+					figure: <Money value={worth} notation="compact" />,
+					tone: benchmarkTone(baseline.slug) === "gold" ? "gold" : "nifty",
+				},
+			],
+		},
+		difference: roundsToZero(ahead)
+			? null
+			: ahead > 0
+				? { label: W.aheadOf(short(ahead), b), tone: "pos" }
+				: { label: W.behindOf(short(-ahead), b), tone: "neg" },
+	};
+};
+
+/**
+ * "How the money moved", answered first: what the money made. Then bars on
+ * one scale — what went in, what came of it (taken out, plus worth today),
+ * and the same money in the person's baseline — so the gain is how much
+ * longer the second bar is than the first, and the lead over the baseline
+ * how much longer it is than the third. Then where the gain came from, in one line. Short forms on the card; the exact
  * rupees are on hover and in the ⓘ beside the answer.
  */
-export const MoneyMoved = ({ moved, from, cashFlowsPath }: MoneyMovedProps) => {
+export const MoneyMoved = ({ moved, baseline, from, cashFlowsPath }: MoneyMovedProps) => {
 	const story = moneyStory(moved);
 	const link = cashFlowsPath && (
 		<Link
@@ -124,6 +180,8 @@ export const MoneyMoved = ({ moved, from, cashFlowsPath }: MoneyMovedProps) => {
 		},
 	];
 
+	const versus = baseline && hasFigure(baseline) ? versusRow(baseline, story.takenOut) : undefined;
+
 	return (
 		<SectionCard title={W.title} action={link}>
 			<Box sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
@@ -179,6 +237,7 @@ export const MoneyMoved = ({ moved, from, cashFlowsPath }: MoneyMovedProps) => {
 								? { label: W.gained(`+${short(story.made)}`), tone: "pos" }
 								: { label: W.short(`−${short(-story.made)}`), tone: "neg" }
 					}
+					versus={versus}
 				/>
 
 				<Box

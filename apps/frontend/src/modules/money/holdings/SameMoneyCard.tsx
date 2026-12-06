@@ -9,7 +9,9 @@ import { Stat } from "@connected-repo/ui-mui/kosh/Stat";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import type { Holding } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { SCRIPT } from "@frontend/copy/holdings.copy";
+import { benchmarkTone } from "@frontend/modules/account/account.utils";
 import type { ReactNode } from "react";
+import { useBaseline } from "../baseline.queries";
 
 interface SameMoneyCardProps {
 	holding: Holding;
@@ -37,12 +39,14 @@ const Figure = ({ value, rate, strong }: { value: string; rate: number | null; s
 );
 
 /**
- * The script against the same buys and sells put in NIFTY: what each would
+ * The script against the same buys and sells put in the baseline: what each would
  * be worth today, each one's return a year, and the gap in rupees in a
  * sentence. A script that is sold out has no value to draw, so there the
  * two returns stand side by side instead of bars.
  */
 export const SameMoneyCard = ({ holding }: SameMoneyCardProps) => {
+	const baseline = useBaseline();
+	const b = baseline.short;
 	const { value, benchmarkValue, effect } = holding;
 	const compared = benchmarkValue !== null && effect !== null;
 	const ahead = compared && Number(effect) >= 0;
@@ -55,11 +59,11 @@ export const SameMoneyCard = ({ holding }: SameMoneyCardProps) => {
 		sentence = ahead ? (
 			<>
 				{SCRIPT.soldAhead.before}
-				<b>{SCRIPT.soldAhead.ahead(gap)}</b>.
+				<b>{SCRIPT.soldAhead.ahead(gap, b)}</b>.
 			</>
 		) : (
 			<>
-				{SCRIPT.soldBehind.before}
+				{SCRIPT.soldBehind.before(b)}
 				<b>{SCRIPT.soldBehind.more(gap)}</b>.
 			</>
 		);
@@ -67,12 +71,12 @@ export const SameMoneyCard = ({ holding }: SameMoneyCardProps) => {
 		sentence = ahead ? (
 			<>
 				{SCRIPT.aheadOf.before}
-				<b>{SCRIPT.aheadOf.ahead(gap)}</b>
+				<b>{SCRIPT.aheadOf.ahead(gap, b)}</b>
 				{SCRIPT.aheadOf.after(formatMoney(benchmarkValue))}
 			</>
 		) : (
 			<>
-				{SCRIPT.stillWouldBe.before}
+				{SCRIPT.stillWouldBe.before(b)}
 				<b>{formatMoney(benchmarkValue)}</b>
 				{" — "}
 				<b>{SCRIPT.stillWouldBe.more(gap)}</b>.
@@ -87,7 +91,7 @@ export const SameMoneyCard = ({ holding }: SameMoneyCardProps) => {
 						{SCRIPT.sameMoneyEyebrow}
 					</Typography>
 					<Typography variant="h2" sx={{ mt: 0.5 }}>
-						{SCRIPT.sameMoneyTitle}
+						{SCRIPT.sameMoneyTitle(b)}
 					</Typography>
 					<Typography variant="body2" sx={{ mt: 0.5, color: "text.secondary" }}>
 						{SCRIPT.sameMoneyBody}
@@ -95,13 +99,13 @@ export const SameMoneyCard = ({ holding }: SameMoneyCardProps) => {
 				</Box>
 
 				{!compared ? (
-					<Banner>{SCRIPT.notCompared}</Banner>
+					<Banner>{SCRIPT.notCompared(b)}</Banner>
 				) : (
 					<>
 						{holding.sold ? (
 							<Box sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 2 }}>
 								<Stat label={SCRIPT.thisScript} value={<Percent value={holding.xirr} />} hint={SCRIPT.aYear} />
-								<Stat label={SCRIPT.nifty} value={<Percent value={holding.benchmarkXirr} />} hint={SCRIPT.aYear} />
+								<Stat label={baseline.name} value={<Percent value={holding.benchmarkXirr} />} hint={SCRIPT.aYear} />
 							</Box>
 						) : (
 							<Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
@@ -112,10 +116,10 @@ export const SameMoneyCard = ({ holding }: SameMoneyCardProps) => {
 									emphasis
 								/>
 								<CompareBar
-									label={SCRIPT.nifty}
+									label={baseline.name}
 									value={share(benchmarkValue)}
 									figure={<Figure value={benchmarkValue} rate={holding.benchmarkXirr} />}
-									color="nifty"
+									color={benchmarkTone(baseline.slug)}
 								/>
 							</Box>
 						)}

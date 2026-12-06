@@ -9,6 +9,7 @@ import type { Holding } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { HOLDINGS, KIND_OF_ONE } from "@frontend/copy/holdings.copy";
 import { INFO } from "@frontend/copy/info.copy";
 import { scriptPath } from "@frontend/copy/nav.copy";
+import { useBaseline } from "@frontend/modules/money/baseline.queries";
 import type { ReactNode } from "react";
 import { Explain } from "../components/Explain";
 import { heldInWords, pointsOf, pointsWords, type Sort, type SortKey, standingOf } from "./holdings.utils";
@@ -35,7 +36,7 @@ const right = { textAlign: "right" } as const;
 interface HoldingsTableProps {
 	/** The rows to draw, already filtered, ordered and cut to length. */
 	rows: readonly Holding[];
-	/** The biggest gap against NIFTY among all the rows — the longest bar. */
+	/** The biggest gap against the baseline among all the rows — the longest bar. */
 	largestGap: number;
 	sort: Sort;
 	onSort: (key: SortKey) => void;
@@ -47,13 +48,15 @@ interface HoldingsTableProps {
 
 /**
  * Desktop: one row per script — where it is held, what it is worth, its
- * return, and how it stands against the same money in NIFTY. Laid out on a
+ * return, and how it stands against the same money in the baseline. Laid out on a
  * grid with table roles, so the whole row can be one link and it still reads
  * row by row, column by column.
  */
-export const HoldingsTable = ({ rows, largestGap, sort, onSort, search, footer }: HoldingsTableProps) => (
+export const HoldingsTable = ({ rows, largestGap, sort, onSort, search, footer }: HoldingsTableProps) => {
+	const baseline = useBaseline();
+	return (
 	<Box>
-		<Box role="table" aria-label={HOLDINGS.tableLabel}>
+		<Box role="table" aria-label={HOLDINGS.tableLabel(baseline.short)}>
 			<Box role="rowgroup">
 				<Box
 					role="row"
@@ -86,15 +89,15 @@ export const HoldingsTable = ({ rows, largestGap, sort, onSort, search, footer }
 						info={<Explain {...INFO.xirr} />}
 					/>
 					<Box role="columnheader" sx={{ textAlign: { md: "right", lg: "left" } }}>
-						{HOLDINGS.columns.vs}
-						<Explain {...INFO.vsNifty} />
+						{HOLDINGS.columns.vs(baseline.short)}
+						<Explain {...INFO.vsBaseline(baseline.words)} />
 					</Box>
 					<SortHeader
 						column="effect"
 						label={HOLDINGS.columns.effect}
 						sort={sort}
 						onSort={onSort}
-						info={<Explain {...INFO.effect} />}
+						info={<Explain {...INFO.effect(baseline.words)} />}
 					/>
 				</Box>
 			</Box>
@@ -106,7 +109,8 @@ export const HoldingsTable = ({ rows, largestGap, sort, onSort, search, footer }
 		</Box>
 		{footer}
 	</Box>
-);
+	);
+};
 
 interface SortHeaderProps {
 	column: SortKey;
@@ -164,6 +168,7 @@ interface HoldingRowProps {
 }
 
 const HoldingRow = ({ holding, largestGap, search }: HoldingRowProps) => {
+	const b = useBaseline().short;
 	const heldIn = heldInWords(holding.heldIn) ?? HOLDINGS.notHeldNow;
 	const points = pointsOf(holding);
 	const standing = standingOf(holding);
@@ -201,7 +206,7 @@ const HoldingRow = ({ holding, largestGap, search }: HoldingRowProps) => {
 				<Money value={holding.value} sx={{ fontWeight: 700 }} />
 			</Box>
 			<Box role="cell" sx={right}>
-				{/* Green only when it beat the same money in NIFTY; a loss is red whatever NIFTY did. */}
+				{/* Green only when it beat the same money in the baseline; a loss is red whatever the baseline did. */}
 				<Percent
 					value={holding.xirr}
 					tone={holding.xirr !== null && holding.xirr < 0 ? "neg" : standing === "ahead" ? "pos" : "plain"}
@@ -211,7 +216,7 @@ const HoldingRow = ({ holding, largestGap, search }: HoldingRowProps) => {
 			<Box role="cell" sx={{ minWidth: 0 }}>
 				{points === null ? (
 					<Typography variant="caption" component="div" sx={{ color: "text.secondary" }}>
-						{standing === null ? HOLDINGS.notComparedYet : HOLDINGS.noYearlyRate}
+						{standing === null ? HOLDINGS.notComparedYet(b) : HOLDINGS.noYearlyRate}
 					</Typography>
 				) : (
 					<Box sx={{ display: "flex", alignItems: "center", gap: 1.25, justifyContent: { md: "flex-end", lg: "flex-start" } }}>

@@ -2,11 +2,16 @@ import { db } from "@backend/db/db";
 import { rpcProtectedProcedure } from "@backend/procedures/protected.procedure";
 import { userSelectAllZod } from "@connected-repo/zod-schemas/user.zod";
 import {
+	baselineStateZod,
+	setBaselineInputZod,
+} from "@connected-repo/zod-schemas/users/baseline.zod";
+import {
 	deletionRequestInputZod,
 	deletionStateZod,
 } from "@connected-repo/zod-schemas/users/deletion.zod";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
+import { baselineState, setBaseline } from "./services/baseline.users.service";
 import {
 	deletionState,
 	requestDeletion,
@@ -45,8 +50,21 @@ const deleteAccount = rpcProtectedProcedure
 		return { ok: true as const };
 	});
 
+// What every "ahead of / behind" is against, and the ones that could be chosen instead.
+const baseline = rpcProtectedProcedure
+	.output(baselineStateZod)
+	.handler(({ context: { user } }) => baselineState(user.id));
+
+// Compare with another benchmark from now on, everywhere.
+const setBaselineProcedure = rpcProtectedProcedure
+	.input(setBaselineInputZod)
+	.output(baselineStateZod)
+	.handler(({ input, context: { user } }) => setBaseline(user.id, input.slug));
+
 export const meRouter = {
 	profile,
 	deletion,
 	deleteAccount,
+	baseline,
+	setBaseline: setBaselineProcedure,
 };

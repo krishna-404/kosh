@@ -1,6 +1,6 @@
 /**
  * Words for the Overview — the greeting, the hero, "how the money moved",
- * the scripts ahead of and behind NIFTY, the groups card and the states
+ * the scripts ahead of and behind the baseline, the groups card and the states
  * before there is anything to show. From the design's Overview and wording
  * boards; words every money page shares are in `money.copy.ts`.
  */
@@ -42,7 +42,13 @@ export const OVERVIEW = {
 	/** The phone's one line: "NIFTY on same money 12.8%". */
 	onSameMoney: (name: string): string => `${name} on same money`,
 
-	// The ahead banner. Amounts are set in bold by the screen.
+	// Ahead of or behind each benchmark, drawn: one row each, the baseline first.
+	standing: {
+		title: "Same deposits and withdrawals, put in",
+		level: "level",
+	},
+
+	// The ahead sentence (read out with the drawing). Amounts are set in bold by the screen.
 	aheadOf: (name: string): string => ` of ${name}`,
 	behindOf: (name: string): string => ` ${name}`,
 	levelWith: (name: string): string => `Level with ${name}`,
@@ -56,8 +62,6 @@ export const OVERVIEW = {
 	noFigureLoading: (name: string): string => `Prices for ${name} are still coming in.`,
 	noFigure: (name: string): string => `No ${name} prices yet, so it isn’t compared.`,
 	pricesStart: (date: string): string => `its prices start ${date}`,
-	/** How a benchmark is called mid-sentence; anything else keeps the name the server gives. */
-	benchmarkShort: { nifty50: "NIFTY", gold: "gold" } as Record<string, string>,
 
 	// ─── How the money moved ──────────────────────────────────────────────
 	moved: {
@@ -83,6 +87,12 @@ export const OVERVIEW = {
 		/** The difference between the two bars, under them. */
 		gained: (amount: string): string => `${amount} made`,
 		short: (amount: string): string => `${amount} lost`,
+		/** The third bar: the same deposits and withdrawals in the baseline. */
+		versusRow: (name: string): string => `The same money in ${name}: taken out, plus worth today`,
+		versusToday: (name: string): string => `${name} worth today`,
+		/** Its lead: "+₹4.61 L ahead of NIFTY". */
+		aheadOf: (amount: string, b: string): string => `${amount} ahead of ${b}`,
+		behindOf: (amount: string, b: string): string => `${amount} behind ${b}`,
 		/** The parts of the gain, in one line. */
 		madeOf: "Made up of",
 		sources: {
@@ -145,25 +155,25 @@ export const OVERVIEW = {
 		loadFailed: "Couldn’t load what trading cost.",
 	},
 
-	// ─── Scripts ahead of and behind NIFTY ────────────────────────────────
+	// ─── Scripts ahead of and behind the baseline (`b`: "NIFTY", "gold") ──
 	scripts: {
-		aheadTitle: "Ahead of NIFTY",
-		behindTitle: "Behind NIFTY",
+		aheadTitle: (b: string): string => `Ahead of ${b}`,
+		behindTitle: (b: string): string => `Behind ${b}`,
 		needsALook: "Needs a look",
 		sameMoney: "same money, same dates",
 		all: (count: number): string => plural(count, "The 1 script", `All ${count} scripts`),
 		accounts: (count: number): string => plural(count, "1 account", `${count} accounts`),
-		nothingBehind: "Nothing is behind NIFTY right now",
-		nothingBehindAll: "Everything here has done better than the same money in NIFTY.",
-		nothingAhead: "Nothing is ahead of NIFTY right now",
-		nothingAheadAll: "Everything here has done worse than the same money in NIFTY.",
-		notCompared: (count: number): string =>
+		nothingBehind: (b: string): string => `Nothing is behind ${b} right now`,
+		nothingBehindAll: (b: string): string => `Everything here has done better than the same money in ${b}.`,
+		nothingAhead: (b: string): string => `Nothing is ahead of ${b} right now`,
+		nothingAheadAll: (b: string): string => `Everything here has done worse than the same money in ${b}.`,
+		notCompared: (count: number, b: string): string =>
 			plural(
 				count,
-				"1 script can’t be compared with NIFTY yet.",
-				`${count} scripts can’t be compared with NIFTY yet.`,
+				`1 script can’t be compared with ${b} yet.`,
+				`${count} scripts can’t be compared with ${b} yet.`,
 			),
-		noneCompared: "Nothing here can be compared with NIFTY yet.",
+		noneCompared: (b: string): string => `Nothing here can be compared with ${b} yet.`,
 		loadFailed: "Couldn’t load the scripts.",
 	},
 
@@ -174,7 +184,7 @@ export const OVERVIEW = {
 		colGroup: "Group",
 		colMoney: "Money",
 		colReturn: "Return",
-		colVs: "vs NIFTY, same money",
+		colVs: (b: string): string => `vs ${b}, same money`,
 		colKind: "Kind",
 		notEnoughHistory: "Not enough history yet",
 		loadFailed: "Couldn’t load your groups.",

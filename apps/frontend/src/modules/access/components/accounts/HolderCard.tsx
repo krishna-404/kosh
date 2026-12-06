@@ -26,6 +26,7 @@ import { connectionWords } from "@frontend/copy/connections.copy";
 import { accountPath } from "@frontend/copy/nav.copy";
 import { brokerNameOf, firstNameOf } from "@frontend/modules/access/people.utils";
 import { canConnect } from "@frontend/modules/account/connections/connections.utils";
+import { useBaseline } from "@frontend/modules/money/baseline.queries";
 import { useState } from "react";
 import { Link as RouterLink, useNavigate } from "react-router";
 import { ActionMenu, type MenuAction } from "../ActionMenu";
@@ -115,7 +116,7 @@ const OwnedAccountRow = ({
 }) => {
 	const [anchor, setAnchor] = useState<HTMLElement | null>(null);
 	const { access } = account;
-	const returns = phoneReturn(account);
+	const returns = phoneReturn(account, useBaseline().short);
 	const navigate = useNavigate();
 	const connectWords =
 		canConnect(account) && isConnectableBroker(account.broker)

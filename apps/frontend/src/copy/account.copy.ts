@@ -1,5 +1,6 @@
 import type { AccessLevel, CashFlowClassification } from "@connected-repo/zod-schemas/enums.zod";
 import type { Holding } from "@connected-repo/zod-schemas/kosh/money.zod";
+import { capFirst } from "./baseline.copy";
 
 /**
  * Words for one account's page — its header, its tabs, and the Returns,
@@ -148,11 +149,11 @@ export const ACCOUNT = {
 
 	// ─── Holdings ────────────────────────────────────────────────────────
 	holdings: {
-		caption: "What this account holds, each against NIFTY on the same money",
+		caption: (b: string): string => `What this account holds, each against ${b} on the same money`,
 		summary: (n: number): string => count(n, "holding", "holdings"),
 		worth: "worth",
-		aheadBehind: (ahead: number, behind: number): string =>
-			`${ahead} ahead of NIFTY on the same money, ${behind} behind`,
+		aheadBehind: (ahead: number, behind: number, b: string): string =>
+			`${ahead} ahead of ${b} on the same money, ${behind} behind`,
 		includeSold: "Include scripts you’ve sold",
 		filterLabel: "Which scripts to list",
 		columns: {
@@ -162,7 +163,7 @@ export const ACCOUNT = {
 			value: "Value",
 			share: "Share of holdings",
 			returns: "Return (XIRR)",
-			vsNifty: "vs NIFTY on the same money",
+			vsBaseline: (b: string): string => `vs ${b} on the same money`,
 		},
 		ofHoldings: "of holdings",
 		noPriceShort: "no market price yet",
@@ -173,8 +174,8 @@ export const ACCOUNT = {
 		aYear: "a year",
 		ahead: "ahead",
 		behind: "behind",
-		level: "level with NIFTY",
-		niftyRate: (rate: string): string => `NIFTY ${rate} a year`,
+		level: (b: string): string => `level with ${b}`,
+		baselineRate: (rate: string, b: string): string => `${capFirst(b)} ${rate} a year`,
 		noCompare: "Can’t be compared yet",
 		open: (name: string): string => `Open ${name}`,
 		noneNow: {
