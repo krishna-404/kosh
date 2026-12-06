@@ -19,8 +19,8 @@ notice of the scheme (the old share's record date or trading suspension for it, 
 company's allotment under it; `packages/corporate-actions/schemes.ts`) falls when the old share
 stopped trading. The ratio comes from the counts alone, and only when they fit one ratio
 (`swapTerms(...).exact`; a few shares fit many: 1 → 11 is 11:1 or 23:2); otherwise a reviewer sets
-it. Prices never set or confirm a ratio: the two shares' closes that day only hold one back when they
-contradict it (`ratioVerdict`: over 20% below it — the wrong company — or over 5% above, worth more
+it. Prices never set a ratio and are not needed to count one: the two shares' closes that day only
+hold one back when they contradict it (`ratioVerdict`: over 20% below it — the wrong company — or over 5% above, worth more
 than its new shares: cash or another security came on top).
 Announcements are read only under the share's own ISINs, never by symbol alone. Dividends: see
 `modules/dividends`.

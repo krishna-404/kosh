@@ -52,7 +52,7 @@ export const HOLDING_KIND: Record<HoldingAction, { label: string; hint: string }
 export const SOURCE_IN_WORDS: Record<ConfirmationSource, string> = {
 	nse_feed: "NSE’s announcement",
 	nse_prices: "NSE’s prices",
-	nse_isin_change: "the share’s new ISIN",
+	nse_isin_change: "the share’s new code on NSE",
 	broker_credit: "a broker’s share credit",
 	holdings: "a broker’s holdings statement",
 	nse_announcement: "NSE’s notice of the merger",

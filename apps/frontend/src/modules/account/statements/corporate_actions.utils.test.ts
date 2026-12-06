@@ -64,7 +64,7 @@ describe("where an action was confirmed", () => {
 			"Confirmed by NSE’s prices and a broker’s share credit",
 		);
 		expect(sourcesWords(["holdings", "nse_isin_change", "superadmin"])).toBe(
-			"Confirmed by the share’s new ISIN, a broker’s holdings statement and Kosh’s team",
+			"Confirmed by the share’s new code on NSE, a broker’s holdings statement and Kosh’s team",
 		);
 	});
 
