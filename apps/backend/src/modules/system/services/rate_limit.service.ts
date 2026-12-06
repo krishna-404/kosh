@@ -75,6 +75,8 @@ export const checkAndRecordRateLimit = async (
 	const rate = limit / windowSeconds; // tokens per second
 
 	// Take a token if there is one. A row comes back only when the take happened.
+	// raw-sql: refill-and-take in one atomic statement under the row's lock (ADR-010): the new count
+	// is computed from the old row and the database clock, which no ORM update can express.
 	const taken = await db.$query<{ tokens: number }>`
 		INSERT INTO "rate_limits" ("id", "key", "tokens", "last_updated_at")
 		VALUES (${ulid()}, ${key}, ${limit - 1}::float8, clock_timestamp())

@@ -82,6 +82,11 @@ jobs:
       - name: Design-system guard
         run: yarn lint:design
 
+      # Blocking: queries are written with Orchid ORM's methods; raw SQL only
+      # where the ORM cannot say it, each use with its `raw-sql:` reason.
+      - name: Raw-SQL guard
+        run: yarn lint:sql
+
       # Backend tests run against NODE_ENV=test using the committed
       # apps/backend/.env.test (placeholder values, DB pointed at localhost).
       # The postgres service above matches its postgres/postgres credentials;

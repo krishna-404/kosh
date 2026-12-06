@@ -1,9 +1,14 @@
 #!/bin/sh
-# Before anything leaves this machine (ported from MyPropInfo): no dead code and
-# a clean typecheck. knip finds unused files, exports, types and dependencies
-# across every workspace (knip.jsonc); check-types is the whole monorepo's tsc.
-# CI runs both again.
+# Before anything leaves this machine (ported from MyPropInfo): no raw SQL
+# without its reason, no dead code and a clean typecheck. knip finds unused
+# files, exports, types and dependencies across every workspace (knip.jsonc);
+# check-types is the whole monorepo's tsc. CI runs all three again.
 set -e
+echo "pre-push: raw SQL (every use carries its reason)"
+if ! yarn -s lint:sql; then
+	echo "pre-push: write it with Orchid ORM's methods, or say why it cannot be (// raw-sql: <why>)."
+	exit 1
+fi
 echo "pre-push: knip (unused files, exports, dependencies)"
 if ! yarn -s knip; then
 	echo "pre-push: knip found dead code. Remove it (or, if it is truly used, teach knip.jsonc why)."

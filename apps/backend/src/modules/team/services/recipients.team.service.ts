@@ -8,6 +8,13 @@ import { superAdminEmailList } from "@backend/procedures/super_admin.procedure";
 export async function teamUserIds(): Promise<string[]> {
 	const emails = superAdminEmailList();
 	if (emails.length === 0) return [];
-	return db.users.where({ emailVerified: true })
-		.whereSql`lower("email") = ANY(${emails})`.pluck("id");
+	return db.users
+		.where({ emailVerified: true })
+		.where((q) =>
+			q
+				.fn("lower", ["email"])
+				.type((t) => t.text())
+				.in(emails),
+		)
+		.pluck("id");
 }

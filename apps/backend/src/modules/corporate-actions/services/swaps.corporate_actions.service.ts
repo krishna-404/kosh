@@ -35,14 +35,17 @@ interface Arrival {
 
 /** Returns how many mergers were proposed for review. */
 export async function proposeSwaps(): Promise<number> {
-	const latest = await db.$query<{ account_id: string; as_of: string }>`
-		SELECT account_id, max(as_of)::text AS as_of FROM raw_holdings_snapshots
-		WHERE is_live GROUP BY 1`;
-	if (latest.rows.length === 0) return 0;
-	const books = await loadBooks(latest.rows.map((r) => r.account_id));
+	const latest = await db.rawHoldingsSnapshots
+		.unscope("default")
+		.where({ isLive: true })
+		.select("accountId", { asOf: (q) => q.max("asOf") })
+		.group("accountId");
+	if (latest.length === 0) return 0;
+	const books = await loadBooks(latest.map((r) => r.accountId));
 
 	let made = 0;
-	for (const { account_id: accountId, as_of: asOf } of latest.rows) {
+	for (const { accountId, asOf } of latest) {
+		if (!asOf) continue;
 		const reported = await db.rawHoldingsSnapshots
 			.unscope("default")
 			.where({ accountId, isLive: true, asOf })
@@ -79,10 +82,11 @@ export async function proposeSwaps(): Promise<number> {
 		// A share that still trades and is gone was sold or moved out; one whose prices stopped ceased to be.
 		const lastBar = new Map(
 			(
-				await db.$query<{ instrument_id: string; last: string }>`
-					SELECT instrument_id, max(bar_date)::text AS last FROM price_bars
-					WHERE instrument_id = ANY(${left.map(([id]) => id)}) GROUP BY 1`
-			).rows.map((r) => [r.instrument_id, r.last]),
+				await db.priceBars
+					.where({ instrumentId: { in: left.map(([id]) => id) } })
+					.select("instrumentId", { last: (q) => q.max("barDate") })
+					.group("instrumentId")
+			).map((r) => [r.instrumentId, r.last]),
 		);
 		const stopped = left.filter(([id]) => {
 			const last = lastBar.get(id);

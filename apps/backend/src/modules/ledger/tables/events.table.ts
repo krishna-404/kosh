@@ -40,6 +40,7 @@ export class EventTable extends BaseTable {
 				.nullable(),
 			// Domain time (e.g. trade date, ex-date) — distinct from recordedAt.
 			occurredAt: t.timestampNumber(),
+			// raw-sql: the database's clock as the column default, so a row's record time is the database's own.
 			recordedAt: t.timestampNumber().default(t.sql`now()`),
 			// Set iff kind='retraction': the event this one retracts.
 			retractsEventId: t

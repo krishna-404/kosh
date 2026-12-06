@@ -2,7 +2,6 @@ import { db } from "@backend/db/db";
 import { userDeletedEventDef } from "@backend/events/events.schema";
 import { tbus } from "@backend/events/tbus";
 import { requestContext } from "@backend/lib/request-context";
-import { bumpLedger } from "@backend/modules/metrics/services/series.metrics.service";
 import { notify } from "@backend/modules/notifications/services/notify.notifications.service";
 import { announceQuietly } from "@backend/modules/realtime/services/realtime.service";
 import { logger } from "@backend/utils/logger.utils";
@@ -11,6 +10,7 @@ import {
 	type DeletionState,
 	type SoleAccount,
 } from "@connected-repo/zod-schemas/users/deletion.zod";
+import { eraseAccounts } from "./erase.users.service";
 
 /**
  * Deleting a login (ported from MyPropInfo, with Kosh's ledger in mind).
@@ -26,33 +26,85 @@ import {
 
 const ERASED_NAME = "Deleted user";
 
+interface Grant {
+	userId: string | null;
+	level: string;
+	accountId: string | null;
+	personId: string | null;
+}
+interface Account {
+	id: string;
+	label: string;
+	personId: string;
+}
+
+/** A grant on the account itself, or on its holder (all their accounts). */
+const covers = (g: Grant, a: Account): boolean =>
+	g.accountId === a.id || (g.accountId === null && g.personId === a.personId);
+
+/**
+ * Accounts this person owns and nobody else does, with everyone else's live
+ * grants on them. Reads past the caller's access: it is about this person.
+ */
+async function soleAccountsWithGrants(
+	userId: string,
+): Promise<{ account: Account; holderName: string; others: Grant[] }[]> {
+	const owned = await db.accessGrants
+		.where({ userId, revokedAt: null, level: "owner" })
+		.select("accountId", "personId");
+	const accounts = await db.brokerAccounts
+		.unscope("default")
+		.whereOneOf(
+			{ id: { in: owned.flatMap((g) => (g.accountId ? [g.accountId] : [])) } },
+			{
+				personId: {
+					in: owned.flatMap((g) =>
+						!g.accountId && g.personId ? [g.personId] : [],
+					),
+				},
+			},
+		)
+		.select("id", "label", "personId");
+	if (accounts.length === 0) return [];
+	const personIds = [...new Set(accounts.map((a) => a.personId))];
+	const [grants, holders] = await Promise.all([
+		db.accessGrants
+			.where({ revokedAt: null, userId: { not: userId } })
+			.whereOneOf(
+				{ accountId: { in: accounts.map((a) => a.id) } },
+				{ accountId: null, personId: { in: personIds } },
+			)
+			.select("userId", "level", "accountId", "personId"),
+		db.persons
+			.unscope("default")
+			.where({ id: { in: personIds } })
+			.select("id", "displayName"),
+	]);
+	const holderName = new Map(holders.map((h) => [h.id, h.displayName]));
+	return accounts
+		.map((account) => ({
+			account,
+			holderName: holderName.get(account.personId) ?? "",
+			others: grants.filter((g) => covers(g, account)),
+		}))
+		.filter(({ others }) => !others.some((g) => g.level === "owner"))
+		.sort(
+			(a, b) =>
+				a.holderName.localeCompare(b.holderName) ||
+				a.account.label.localeCompare(b.account.label),
+		);
+}
+
 /** Accounts this person owns and nobody else does. */
 async function soleAccountsOf(userId: string): Promise<SoleAccount[]> {
-	const { rows } = await db.$query<{
-		id: string;
-		label: string;
-		holder_name: string;
-		others: string;
-	}>`
-		WITH live AS (
-			SELECT g.user_id, g.level, a.id AS account_id
-			FROM access_grants g
-			JOIN broker_accounts a ON a.id = g.account_id OR (g.account_id IS NULL AND a.person_id = g.person_id)
-			WHERE g.revoked_at IS NULL AND g.user_id IS NOT NULL
-		)
-		SELECT a.id, a.label, p.display_name AS holder_name,
-			(SELECT count(DISTINCT o.user_id) FROM live o WHERE o.account_id = a.id AND o.user_id <> ${userId}) AS others
-		FROM broker_accounts a
-		JOIN persons p ON p.id = a.person_id
-		WHERE EXISTS (SELECT 1 FROM live m WHERE m.account_id = a.id AND m.user_id = ${userId} AND m.level = 'owner')
-			AND NOT EXISTS (SELECT 1 FROM live o WHERE o.account_id = a.id AND o.user_id <> ${userId} AND o.level = 'owner')
-		ORDER BY p.display_name, a.label`;
-	return rows.map((row) => ({
-		id: row.id,
-		label: row.label,
-		holderName: row.holder_name,
-		others: Number(row.others),
-	}));
+	return (await soleAccountsWithGrants(userId)).map(
+		({ account, holderName, others }) => ({
+			id: account.id,
+			label: account.label,
+			holderName,
+			others: new Set(others.map((g) => g.userId)).size,
+		}),
+	);
 }
 
 export async function deletionState(userId: string): Promise<DeletionState> {
@@ -87,60 +139,6 @@ export async function cancelDeletionOnSignIn(userId: string): Promise<void> {
 }
 
 /**
- * Remove accounts and everything recorded against them. The ledger's tables
- * refuse deletes while anything points at a row, so rows go from the leaves
- * in; links from these rows to each other are cleared first.
- */
-async function eraseAccounts(accountIds: string[]): Promise<void> {
-	if (accountIds.length === 0) return;
-	const ids = accountIds;
-	// A transfer can pair a flow here with one in an account that stays.
-	const paired = await db.$query<{ account_id: string }>`
-		SELECT DISTINCT o.account_id FROM cash_flows o
-		JOIN cash_flows f ON o.transfer_pair_id = f.id OR f.transfer_pair_id = o.id
-		WHERE f.account_id = ANY(${ids}) AND NOT (o.account_id = ANY(${ids}))
-		UNION
-		SELECT DISTINCT CASE WHEN t.in_account_id = ANY(${ids}) THEN t.out_account_id ELSE t.in_account_id END
-		FROM transfer_links t
-		WHERE (t.in_account_id = ANY(${ids})) <> (t.out_account_id = ANY(${ids}))`;
-	const files = await db.$query<{ file_id: string }>`
-		SELECT DISTINCT file_id FROM import_batches WHERE account_id = ANY(${ids}) AND file_id IS NOT NULL`;
-
-	await db.$query`DELETE FROM transfer_links WHERE in_account_id = ANY(${ids}) OR out_account_id = ANY(${ids})`;
-	await db.$query`
-		UPDATE cash_flows SET transfer_pair_id = NULL
-		WHERE transfer_pair_id IN (SELECT id FROM cash_flows WHERE account_id = ANY(${ids}))
-			OR account_id = ANY(${ids})`;
-	await db.$query`UPDATE events SET retracts_event_id = NULL, superseded_by_event_id = NULL WHERE account_id = ANY(${ids})`;
-	await db.$query`UPDATE import_batches SET superseded_by_batch_id = NULL, retraction_event_id = NULL WHERE account_id = ANY(${ids})`;
-	await db.$query`DELETE FROM corporate_action_applications WHERE account_id = ANY(${ids})`;
-	await db.$query`DELETE FROM dividends WHERE account_id = ANY(${ids})`;
-	await db.$query`DELETE FROM fee_payments WHERE account_id = ANY(${ids})`;
-	await db.$query`DELETE FROM fee_arrangements WHERE account_id = ANY(${ids})`;
-	await db.$query`DELETE FROM trade_charge_units WHERE account_id = ANY(${ids})`;
-	await db.$query`DELETE FROM trades WHERE account_id = ANY(${ids})`;
-	await db.$query`DELETE FROM cash_flows WHERE account_id = ANY(${ids})`;
-	await db.$query`DELETE FROM raw_trades WHERE account_id = ANY(${ids})`;
-	await db.$query`DELETE FROM raw_ledger_lines WHERE account_id = ANY(${ids})`;
-	await db.$query`DELETE FROM raw_holdings_snapshots WHERE account_id = ANY(${ids})`;
-	await db.$query`DELETE FROM import_batches WHERE account_id = ANY(${ids})`;
-	await db.$query`DELETE FROM events WHERE account_id = ANY(${ids})`;
-	await db.$query`DELETE FROM import_files WHERE account_id = ANY(${ids})`;
-	// A broker API link holds sealed credentials: it goes before the account.
-	await db.$query`DELETE FROM broker_connections WHERE account_id = ANY(${ids})`;
-	// Grants, group memberships and account-level corporate actions go with the account (CASCADE).
-	await db.$query`DELETE FROM broker_accounts WHERE id = ANY(${ids})`;
-	const fileIds = files.rows.map((row) => row.file_id);
-	if (fileIds.length > 0)
-		await db.$query`
-			DELETE FROM files WHERE id = ANY(${fileIds})
-				AND NOT EXISTS (SELECT 1 FROM import_batches b WHERE b.file_id = files.id)`;
-	for (const accountId of paired.rows.map((row) => row.account_id)) {
-		if (accountId) await bumpLedger(accountId);
-	}
-}
-
-/**
  * Carry out a deletion: erase the login and the accounts only it owned.
  * Whoever could see one of those accounts is told it is gone.
  */
@@ -148,27 +146,43 @@ export async function purgeUser(userId: string): Promise<{ accounts: number }> {
 	return requestContext.exit(async () => {
 		const user = await db.users.find(userId).select("name", "deletedAt");
 		if (user.deletedAt !== null) return { accounts: 0 };
-		const sole = await soleAccountsOf(userId);
-		const soleIds = sole.map((account) => account.id);
+		const sole = await soleAccountsWithGrants(userId);
+		const soleIds = sole.map(({ account }) => account.id);
 		// Told after the fact, from what was there before.
-		const told = soleIds.length
-			? await db.$query<{ user_id: string; label: string }>`
-				SELECT DISTINCT g.user_id, a.label FROM access_grants g
-				JOIN broker_accounts a ON a.id = g.account_id OR (g.account_id IS NULL AND a.person_id = g.person_id)
-				WHERE g.revoked_at IS NULL AND g.user_id IS NOT NULL AND g.user_id <> ${userId}
-					AND a.id = ANY(${soleIds})`
-			: { rows: [] };
-		const touched = await db.$query<{ user_id: string }>`
-			SELECT DISTINCT o.user_id FROM access_grants m
-			JOIN access_grants o ON (o.account_id = m.account_id OR o.person_id = m.person_id)
-			WHERE m.user_id = ${userId} AND m.revoked_at IS NULL AND o.revoked_at IS NULL
-				AND o.user_id IS NOT NULL AND o.user_id <> ${userId}`;
-
-		const holders = await db.$query<{ id: string }>`
-			SELECT person_id AS id FROM broker_accounts WHERE id = ANY(${soleIds})
-			UNION SELECT person_id FROM access_grants
-			WHERE user_id = ${userId} AND revoked_at IS NULL AND person_id IS NOT NULL`;
-		const holderIds = holders.rows.map((row) => row.id);
+		const told = sole.flatMap(({ account, others }) =>
+			[...new Set(others.flatMap((g) => (g.userId ? [g.userId] : [])))].map(
+				(id) => ({
+					userId: id,
+					label: account.label,
+				}),
+			),
+		);
+		const mine = await db.accessGrants
+			.where({ userId, revokedAt: null })
+			.select("accountId", "personId");
+		// Everyone who shares an account or a holder with this person.
+		const touched = await db.accessGrants
+			.where({ revokedAt: null, userId: { not: userId } })
+			.whereOneOf(
+				{
+					accountId: {
+						in: mine.flatMap((g) => (g.accountId ? [g.accountId] : [])),
+					},
+				},
+				{
+					personId: {
+						in: mine.flatMap((g) => (g.personId ? [g.personId] : [])),
+					},
+				},
+			)
+			.distinct()
+			.pluck("userId");
+		const holderIds = [
+			...new Set([
+				...sole.map(({ account }) => account.personId),
+				...mine.flatMap((g) => (g.personId ? [g.personId] : [])),
+			]),
+		];
 
 		await db.$transaction(async () => {
 			await eraseAccounts(soleIds);
@@ -180,12 +194,23 @@ export async function purgeUser(userId: string): Promise<{ accounts: number }> {
 			});
 			// Holders this person kept that no longer have an account or anyone else
 			// looking after them go too (their ended grants go with them).
-			await db.$query`
-				DELETE FROM persons p
-				WHERE p.id = ANY(${holderIds})
-					AND NOT EXISTS (SELECT 1 FROM broker_accounts a WHERE a.person_id = p.id)
-					AND NOT EXISTS (SELECT 1 FROM access_grants g WHERE g.person_id = p.id AND g.revoked_at IS NULL)`;
-			await db.$query`UPDATE persons SET linked_user_id = NULL WHERE linked_user_id = ${userId}`;
+			const persons = db.persons.unscope("default");
+			await persons
+				.where({ id: { in: holderIds } })
+				.whereNotExists(
+					db.brokerAccounts.unscope("default"),
+					"broker_accounts.personId",
+					"persons.id",
+				)
+				.whereNotExists(
+					db.accessGrants.where({ revokedAt: null }),
+					"access_grants.personId",
+					"persons.id",
+				)
+				.delete();
+			await persons
+				.where({ linkedUserId: userId })
+				.update({ linkedUserId: null });
 			await db.sessions.where({ userId }).delete();
 			await db.accounts.where({ userId }).delete();
 			await db.devices.where({ userId }).delete();
@@ -209,9 +234,9 @@ export async function purgeUser(userId: string): Promise<{ accounts: number }> {
 		});
 
 		const byPerson = new Map<string, string[]>();
-		for (const row of told.rows)
-			byPerson.set(row.user_id, [
-				...(byPerson.get(row.user_id) ?? []),
+		for (const row of told)
+			byPerson.set(row.userId, [
+				...(byPerson.get(row.userId) ?? []),
 				row.label,
 			]);
 		const who = user.name.split(/\s+/)[0] || "Someone";
@@ -226,7 +251,7 @@ export async function purgeUser(userId: string): Promise<{ accounts: number }> {
 		}
 		const everyone = [
 			...new Set([
-				...touched.rows.map((row) => row.user_id),
+				...touched.flatMap((id) => (id ? [id] : [])),
 				...byPerson.keys(),
 			]),
 		];

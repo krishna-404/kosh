@@ -39,16 +39,28 @@ async function shareRefs(
 	);
 }
 
+/** A share whose symbol or name contains the text, or whose ISIN it is. */
+const shareMatching = (text: string) => [
+	{ symbolCanonical: { contains: text } },
+	{ name: { contains: text } },
+	{ isin: text.toUpperCase() },
+];
+
 /** How many accounts held the share going into each action's ex-date. */
 async function holdersOf(
 	actions: { instrumentId: string; exDate: string; id: string }[],
 ): Promise<Map<string, number>> {
 	const counts = new Map<string, number>();
 	if (actions.length === 0) return counts;
-	const accounts = await db.$query<{ account_id: string }>`
-		SELECT DISTINCT account_id FROM trades
-		WHERE is_live AND instrument_id = ANY(${[...new Set(actions.map((a) => a.instrumentId))]}::text[])`;
-	const books = await loadBooks(accounts.rows.map((r) => r.account_id));
+	const accounts = await db.trades
+		.unscope("default")
+		.where({
+			isLive: true,
+			instrumentId: { in: [...new Set(actions.map((a) => a.instrumentId))] },
+		})
+		.distinct()
+		.pluck("accountId");
+	const books = await loadBooks(accounts);
 	for (const a of actions) {
 		let n = 0;
 		for (const book of books.values())
@@ -65,10 +77,7 @@ export async function listForReview(input: {
 }): Promise<ReviewItem[]> {
 	const text = input.search?.trim();
 	const matching = text
-		? await db.instruments
-				.whereSql`"symbol_canonical" ILIKE ${`%${text}%`} OR "name" ILIKE ${`%${text}%`} OR "isin" = ${text.toUpperCase()}`.pluck(
-				"id",
-			)
+		? await db.instruments.whereOneOf(...shareMatching(text)).pluck("id")
 		: null;
 	if (matching && matching.length === 0) return [];
 	const rows = await db.corporateActions
@@ -281,8 +290,9 @@ export async function createAction(
  * once the exchange's file has listed it, or once a broker named it.
  */
 export async function searchShares(text: string): Promise<ShareRef[]> {
-	const rows = await db.instruments.where({ slug: null })
-		.whereSql`"symbol_canonical" ILIKE ${`%${text}%`} OR "name" ILIKE ${`%${text}%`} OR "isin" = ${text.toUpperCase()}`
+	const rows = await db.instruments
+		.where({ slug: null })
+		.whereOneOf(...shareMatching(text))
 		.order({ symbolCanonical: "ASC" })
 		.limit(20)
 		.select("id", "symbolCanonical", "name", "isin");

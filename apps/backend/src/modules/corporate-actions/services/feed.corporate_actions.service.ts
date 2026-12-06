@@ -3,9 +3,9 @@ import { findInstrumentsByIsin } from "@backend/modules/instruments/services/isi
 import { fetchMarketFile } from "@backend/modules/market-data/services/fetcher.market";
 import {
 	type FeedRow,
+	type ReadAction,
 	readAnnouncement,
 } from "@connected-repo/corporate-actions/announcement";
-import { ulid } from "ulid";
 
 // NSE's corporate-actions feed, a month at a time for every listed company.
 // Each row carries the share's ISIN, so an announcement is matched to a
@@ -54,9 +54,9 @@ export async function syncCorporateActionFeed(
 		monthsRemaining: 0,
 		stored: 0,
 	};
-	const earliest = await db.$query<{ since: string | null }>`
-		SELECT min(tracked_since)::text AS since FROM instruments WHERE tracked_since IS NOT NULL AND slug IS NULL`;
-	const since = earliest.rows[0]?.since;
+	const since = await db.instruments
+		.where({ trackedSince: { not: null }, slug: null })
+		.min("trackedSince");
 	if (!since) return report;
 
 	// Announcements come up to a few weeks ahead of the ex-date.
@@ -133,17 +133,23 @@ let readFor = "";
  * the same row).
  */
 async function storeAnnouncements(): Promise<number> {
-	const marker = await db.$query<{ files: string; shares: string }>`
-		SELECT
-			(SELECT coalesce(max(fetched_at)::text, '') || ':' || count(*) FROM provider_payloads WHERE source = ${SOURCE}) AS files,
-			(SELECT count(*) || ':' || coalesce(max(updated_at)::text, '') FROM instruments WHERE slug IS NULL) AS shares`;
-	const key = `${marker.rows[0]?.files}|${marker.rows[0]?.shares}`;
+	const [files, shares] = await Promise.all([
+		db.providerPayloads
+			.where({ source: SOURCE })
+			.select({ count: (q) => q.count(), last: (q) => q.max("fetchedAt") })
+			.take(),
+		db.instruments
+			.where({ slug: null })
+			.select({ count: (q) => q.count(), last: (q) => q.max("updatedAt") })
+			.take(),
+	]);
+	const key = `${files.last}:${files.count}|${shares.count}:${shares.last}`;
 	if (key === readFor) return 0;
 
-	const files = await db.providerPayloads
+	const storedFiles = await db.providerPayloads
 		.where({ source: SOURCE, status: "ok" })
 		.select("key", "content");
-	const read = files.flatMap((file) => {
+	const read = storedFiles.flatMap((file) => {
 		if (!file.content) return [];
 		try {
 			const body: unknown = JSON.parse(
@@ -160,51 +166,113 @@ async function storeAnnouncements(): Promise<number> {
 		...new Set(read.flatMap((a) => (a.isin ? [a.isin] : []))),
 	]);
 
-	let stored = 0;
 	const rows = read.flatMap((a) => {
 		const instrumentId = a.isin ? byIsin.get(a.isin) : undefined;
 		return instrumentId ? [{ ...a, instrumentId }] : [];
 	});
-	// The same announcement is the same row. Read again by a better reader, a
-	// row no reviewer has decided takes the new reading (an amount found, a
-	// distribution's parts); a decided one keeps what the reviewer said.
-	for (let i = 0; i < rows.length; i += 200) {
-		const chunk = rows.slice(i, i + 200);
-		const values = chunk.map((a) => [
-			ulid(),
-			a.instrumentId,
-			a.actionType,
-			a.exDate,
-			a.recordDate,
-			a.quantityFactor === null ? null : String(a.quantityFactor),
-			a.amountPerShare,
-			a.rawText,
-			a.confidence,
-			a.parts,
-		]);
-		const result = await db.$query`
-			INSERT INTO corporate_actions
-				(id, instrument_id, action_type, ex_date, record_date, quantity_factor, amount_per_share,
-				 raw_text, confidence, amount_parts, source, state, confirmations)
-			SELECT v->>0, v->>1, v->>2, (v->>3)::date, (v->>4)::date, (v->>5)::numeric, (v->>6)::numeric,
-				v->>7, v->>8, v->9, 'nse', 'review', '[{"source":"nse_feed"}]'::json
-			FROM json_array_elements(${JSON.stringify(values)}::json) AS v
-			ON CONFLICT (instrument_id, ex_date, action_type, md5(raw_text)) WHERE source = 'nse'
-			DO UPDATE SET
-				quantity_factor = EXCLUDED.quantity_factor,
-				amount_per_share = EXCLUDED.amount_per_share,
-				confidence = EXCLUDED.confidence,
-				amount_parts = EXCLUDED.amount_parts
-			WHERE corporate_actions.reviewed_at IS NULL AND (
-				corporate_actions.quantity_factor IS DISTINCT FROM EXCLUDED.quantity_factor OR
-				corporate_actions.amount_per_share IS DISTINCT FROM EXCLUDED.amount_per_share OR
-				corporate_actions.confidence IS DISTINCT FROM EXCLUDED.confidence OR
-				corporate_actions.amount_parts::text IS DISTINCT FROM EXCLUDED.amount_parts::text)`;
-		stored += result.rowCount ?? 0;
-	}
+	let stored = 0;
+	for (let i = 0; i < rows.length; i += 200)
+		stored += await storeChunk(rows.slice(i, i + 200));
 	await forgetUnread(rows);
 	readFor = key;
 	return stored;
+}
+
+type Stored = ReadAction & { instrumentId: string };
+
+const keyOf = (r: {
+	instrumentId: string;
+	exDate: string;
+	actionType: string;
+	rawText: string;
+}) => `${r.instrumentId}|${r.exDate}|${r.actionType}|${r.rawText}`;
+
+/** Equal as numbers ("2.000000000000" is 2); nothing equals only nothing. */
+const sameNumber = (a: string | number | null, b: string | number | null) =>
+	a === null || b === null ? a === b : Number(a) === Number(b);
+/** Equal as JSON, whatever the order of the keys (jsonb keeps its own). */
+const canonical = (value: unknown): string =>
+	JSON.stringify(value, (_key, v: unknown) =>
+		v && typeof v === "object" && !Array.isArray(v)
+			? Object.fromEntries(
+					Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)),
+				)
+			: v,
+	);
+
+/**
+ * The same announcement is the same row. Read again by a better reader, a
+ * row no reviewer has decided takes the new reading (an amount found, a
+ * distribution's parts); a decided one keeps what the reviewer said.
+ * Returns how many rows were added or changed.
+ */
+async function storeChunk(chunk: Stored[]): Promise<number> {
+	const existing = new Map(
+		(
+			await db.corporateActions
+				.where({
+					source: "nse",
+					instrumentId: { in: [...new Set(chunk.map((a) => a.instrumentId))] },
+				})
+				.select(
+					"id",
+					"instrumentId",
+					"exDate",
+					"actionType",
+					"rawText",
+					"quantityFactor",
+					"amountPerShare",
+					"confidence",
+					"amountParts",
+					"reviewedAt",
+				)
+		).map((r) => [keyOf(r), r]),
+	);
+	const fresh = new Map<string, Stored>();
+	const changed: { id: string; a: Stored }[] = [];
+	for (const a of chunk) {
+		const was = existing.get(keyOf(a));
+		if (!was) fresh.set(keyOf(a), a);
+		else if (
+			was.reviewedAt === null &&
+			!(
+				sameNumber(was.quantityFactor, a.quantityFactor) &&
+				sameNumber(was.amountPerShare, a.amountPerShare) &&
+				was.confidence === a.confidence &&
+				canonical(was.amountParts) === canonical(a.parts)
+			)
+		)
+			changed.push({ id: was.id, a });
+	}
+	const reading = (a: Stored) => ({
+		quantityFactor: a.quantityFactor === null ? null : String(a.quantityFactor),
+		amountPerShare: a.amountPerShare,
+		confidence: a.confidence,
+		amountParts: a.parts,
+	});
+	const added =
+		fresh.size === 0
+			? []
+			: await db.corporateActions
+					.createMany(
+						[...fresh.values()].map((a) => ({
+							...reading(a),
+							instrumentId: a.instrumentId,
+							actionType: a.actionType,
+							exDate: a.exDate,
+							recordDate: a.recordDate,
+							rawText: a.rawText,
+							source: "nse",
+							state: "review" as const,
+							confirmations: [{ source: "nse_feed" as const }],
+						})),
+					)
+					// Another run got there first: the row is the same announcement.
+					.onConflictDoNothing()
+					.pluck("id");
+	for (const { id, a } of changed)
+		await db.corporateActions.find(id).update(reading(a));
+	return added.length + changed.length;
 }
 
 /**
@@ -223,26 +291,20 @@ async function forgetUnread(
 ): Promise<void> {
 	const instrumentIds = [...new Set(rows.map((r) => r.instrumentId))];
 	if (instrumentIds.length === 0) return;
-	const keyOf = (r: {
-		instrumentId: string;
-		exDate: string;
-		actionType: string;
-		rawText: string;
-	}) => `${r.instrumentId}|${r.exDate}|${r.actionType}|${r.rawText}`;
 	const read = new Set(rows.map(keyOf));
-	const standing = await db.corporateActions.where({
-		source: "nse",
-		reviewedAt: null,
-		state: { not: "applies" },
-		instrumentId: { in: instrumentIds },
-	})
-		.whereSql`NOT EXISTS (SELECT 1 FROM dividends d WHERE d.corporate_action_id = "corporate_actions"."id")`.select(
-		"id",
-		"instrumentId",
-		"exDate",
-		"actionType",
-		"rawText",
-	);
+	const standing = await db.corporateActions
+		.where({
+			source: "nse",
+			reviewedAt: null,
+			state: { not: "applies" },
+			instrumentId: { in: instrumentIds },
+		})
+		.whereNotExists(
+			db.dividends.unscope("default"),
+			"dividends.corporateActionId",
+			"corporate_actions.id",
+		)
+		.select("id", "instrumentId", "exDate", "actionType", "rawText");
 	const unread = standing.filter((r) => !read.has(keyOf(r))).map((r) => r.id);
 	if (unread.length > 0)
 		await db.corporateActions.where({ id: { in: unread } }).delete();

@@ -139,17 +139,11 @@ async function insertBars(
 	for (let i = 0; i < bars.length; i += 1000) {
 		const chunk = bars.slice(i, i + 1000);
 		// A bar already held is left as it is: published closes do not change.
-		const result = await db.$query`
-			INSERT INTO price_bars (instrument_id, resolution, bar_date, close, source)
-			SELECT t.instrument_id, '1d', t.bar_date, t.close, t.source
-			FROM unnest(
-				${chunk.map((b) => b.instrumentId)}::text[],
-				${chunk.map((b) => b.barDate)}::date[],
-				${chunk.map((b) => b.close)}::numeric[],
-				${chunk.map((b) => b.source)}::text[]
-			) AS t(instrument_id, bar_date, close, source)
-			ON CONFLICT DO NOTHING`;
-		written += result.rowCount ?? 0;
+		const added = await db.priceBars
+			.createMany(chunk.map((b) => ({ ...b, resolution: "1d" })))
+			.onConflictDoNothing()
+			.pluck("barDate");
+		written += added.length;
 	}
 	return written;
 }
@@ -157,47 +151,48 @@ async function insertBars(
 // ── 1. What needs pricing, and since when ───────────────────────────────
 
 async function trackInstruments(): Promise<void> {
-	const held = await db.$query<{ instrument_id: string; since: string }>`
-		SELECT instrument_id, min(trade_date)::text AS since FROM trades WHERE is_live GROUP BY 1`;
 	// When something turns out to have been held earlier than known, its
 	// prices are gone through again from the new start.
-	for (const row of held.rows)
-		await db.instruments.where({ id: row.instrument_id })
-			.whereSql`"tracked_since" IS NULL OR "tracked_since" > ${row.since}::date`.update(
-			{ trackedSince: row.since, pricedFrom: null, pricedThrough: null },
-		);
+	const held = await db.trades
+		.unscope("default")
+		.where({ isLive: true })
+		.select("instrumentId", { since: (q) => q.min("tradeDate") })
+		.group("instrumentId");
+	for (const row of held)
+		if (row.since) await trackFrom({ id: row.instrumentId }, row.since);
 
 	// A merger's or demerger's company is held from the day the action counts.
-	const reached = await db.$query<{ instrument_id: string; since: string }>`
-		SELECT counterpart_instrument_id AS instrument_id, min(ex_date)::text AS since
-		FROM corporate_actions WHERE state = 'applies' AND counterpart_instrument_id IS NOT NULL
-		GROUP BY 1`;
-	for (const row of reached.rows)
-		await db.instruments.where({ id: row.instrument_id })
-			.whereSql`"tracked_since" IS NULL OR "tracked_since" > ${addDays(row.since, -7)}::date`.update(
-			{
-				trackedSince: addDays(row.since, -7),
-				pricedFrom: null,
-				pricedThrough: null,
-			},
-		);
+	const reached = await db.corporateActions
+		.where({ state: "applies", counterpartInstrumentId: { not: null } })
+		.select("counterpartInstrumentId", { since: (q) => q.min("exDate") })
+		.group("counterpartInstrumentId");
+	for (const row of reached)
+		if (row.counterpartInstrumentId && row.since)
+			await trackFrom(
+				{ id: row.counterpartInstrumentId },
+				addDays(row.since, -7),
+			);
 
 	// The benchmarks are needed from the first day anyone has money in.
-	const first = await db.$query<{ since: string | null }>`
-		SELECT least(
-			(SELECT min(trade_date) FROM trades WHERE is_live),
-			(SELECT min(flow_date) FROM cash_flows WHERE is_live)
-		)::text AS since`;
-	const since = first.rows[0]?.since;
-	if (since)
-		await db.instruments
-			.whereSql`"slug" IS NOT NULL AND ("tracked_since" IS NULL OR "tracked_since" > ${addDays(since, -7)}::date)`.update(
-			{
-				trackedSince: addDays(since, -7),
-				pricedFrom: null,
-				pricedThrough: null,
-			},
-		);
+	const [firstTrade, firstFlow] = await Promise.all([
+		db.trades.unscope("default").where({ isLive: true }).min("tradeDate"),
+		db.cashFlows.unscope("default").where({ isLive: true }).min("flowDate"),
+	]);
+	const since = [firstTrade, firstFlow]
+		.filter((d): d is string => typeof d === "string")
+		.sort()[0];
+	if (since) await trackFrom({ slug: { not: null } }, addDays(since, -7));
+}
+
+/** Track these instruments from `since`, unless already tracked from that day or earlier. */
+async function trackFrom(
+	which: { id: string } | { slug: { not: null } },
+	since: string,
+): Promise<void> {
+	await db.instruments
+		.where(which)
+		.whereOneOf({ trackedSince: null }, { trackedSince: { gt: since } })
+		.update({ trackedSince: since, pricedFrom: null, pricedThrough: null });
 }
 
 // ── 2. Fetch the days that are not held yet ─────────────────────────────
@@ -268,12 +263,17 @@ async function fetchBhavcopies(
 
 // ── 3. Closes for tracked instruments, from the files held ──────────────
 
+/** The shares NSE's daily files price: tracked, with an ISIN, and no other source chosen. */
+const pricedByNse = () =>
+	db.instruments
+		.where({ trackedSince: { not: null }, isin: { not: null } })
+		.whereOneOf({ priceSource: null }, { priceSource: "nse" });
+
 async function applyBhavcopies(
 	today: string,
 	report: SyncReport,
 ): Promise<void> {
-	const instruments = await db.instruments
-		.whereSql`"tracked_since" IS NOT NULL AND "isin" IS NOT NULL AND ("price_source" IS NULL OR "price_source" = 'nse')`.select(
+	const instruments = await pricedByNse().select(
 		"id",
 		"isin",
 		"priceSource",
@@ -432,10 +432,13 @@ async function applyBhavcopies(
 async function resolveFunds(report: SyncReport): Promise<void> {
 	// Fund ISINs (INF…) that NSE's files have been checked for and do not carry.
 	const unknown = await db.instruments
-		.whereSql`"tracked_since" IS NOT NULL AND "price_source" IS NULL AND "isin" LIKE 'INF%' AND "priced_through" IS NOT NULL`.select(
-		"id",
-		"isin",
-	);
+		.where({
+			trackedSince: { not: null },
+			priceSource: null,
+			isin: { startsWithSensitive: "INF" },
+			pricedThrough: { not: null },
+		})
+		.select("id", "isin");
 	if (unknown.length === 0) return;
 
 	const cached = await db.providerPayloads
@@ -478,13 +481,12 @@ async function resolveFunds(report: SyncReport): Promise<void> {
 
 async function syncNavs(today: string, report: SyncReport): Promise<void> {
 	const funds = await db.instruments
-		.whereSql`"tracked_since" IS NOT NULL AND "price_source" = 'amfi' AND "amfi_code" IS NOT NULL`.select(
-		"id",
-		"amfiCode",
-		"trackedSince",
-		"pricedFrom",
-		"pricedThrough",
-	);
+		.where({
+			trackedSince: { not: null },
+			priceSource: "amfi",
+			amfiCode: { not: null },
+		})
+		.select("id", "amfiCode", "trackedSince", "pricedFrom", "pricedThrough");
 	for (const fund of funds) {
 		const code = fund.amfiCode as string;
 		const since = fund.trackedSince as string;
@@ -544,10 +546,15 @@ async function syncNavs(today: string, report: SyncReport): Promise<void> {
 
 async function acquireLease(): Promise<boolean> {
 	const now = Date.now();
-	const taken = await db.marketState.where({ id: 1 })
-		.whereSql`"sync_lease_until" IS NULL OR "sync_lease_until" < now()`.update({
-		syncLeaseUntil: now + LEASE_MS,
-	});
+	const taken = await db.marketState
+		.where({ id: 1 })
+		.whereOneOf(
+			{ syncLeaseUntil: null },
+			{ syncLeaseUntil: { lt: new Date(now) } },
+		)
+		.update({
+			syncLeaseUntil: now + LEASE_MS,
+		});
 	return taken > 0;
 }
 
@@ -572,10 +579,7 @@ async function run(options: SyncOptions): Promise<SyncReport> {
 		if (folded > 0)
 			logger.info({ folded }, "Folded instruments that were one share");
 		await trackInstruments();
-		const earliest = await db.$query<{ since: string | null }>`
-			SELECT min(tracked_since)::text AS since FROM instruments
-			WHERE tracked_since IS NOT NULL AND isin IS NOT NULL AND (price_source IS NULL OR price_source = 'nse')`;
-		const from = earliest.rows[0]?.since;
+		const from = await pricedByNse().min("trackedSince");
 		// Each source's tries are recorded: one failing twice running tells Kosh's team.
 		if (from)
 			await watchSource("nse_prices", report.problems, async () => {

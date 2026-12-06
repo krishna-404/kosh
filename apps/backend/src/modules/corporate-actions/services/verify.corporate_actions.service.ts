@@ -424,16 +424,15 @@ async function judgeEvidence(
 	factor: number | null,
 ): Promise<Verdict> {
 	const credit: Confirmation[] = [{ source: "broker_credit", factor }];
-	const explained = await db.corporateActions.where({
-		instrumentId: row.instrumentId,
-		source: { in: ["nse", "superadmin"] },
-		exDate: { gte: addDays(row.exDate, -45), lte: addDays(row.exDate, 3) },
-		state: { in: ["applies", "review"] },
-	}).whereSql`"quantity_factor" IS NOT NULL`.select(
-		"exDate",
-		"rawText",
-		"quantityFactor",
-	);
+	const explained = await db.corporateActions
+		.where({
+			instrumentId: row.instrumentId,
+			source: { in: ["nse", "superadmin"] },
+			exDate: { gte: addDays(row.exDate, -45), lte: addDays(row.exDate, 3) },
+			state: { in: ["applies", "review"] },
+			quantityFactor: { not: null },
+		})
+		.select("exDate", "rawText", "quantityFactor");
 	const match = explained.find(
 		(a) =>
 			factor !== null && Math.abs(Number(a.quantityFactor) / factor - 1) < 0.02,

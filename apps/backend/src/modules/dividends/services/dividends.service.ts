@@ -48,11 +48,11 @@ export async function settleDividends(accountId?: string): Promise<number> {
 	const today = todayInIndia();
 	const accountIds = accountId
 		? [accountId]
-		: (
-				await db.$query<{
-					account_id: string;
-				}>`SELECT DISTINCT account_id FROM trades WHERE is_live`
-			).rows.map((r) => r.account_id);
+		: await db.trades
+				.unscope("default")
+				.where({ isLive: true })
+				.distinct()
+				.pluck("accountId");
 	// What each account held, through splits, bonuses, mergers and demergers.
 	const books = await loadBooks(accountIds);
 
@@ -85,12 +85,14 @@ export async function settleDividends(accountId?: string): Promise<number> {
 	const actions =
 		everyShare.length === 0
 			? []
-			: await db.corporateActions.where({
-					actionType: "dividend",
-					state: "applies",
-					instrumentId: { in: everyShare },
-					exDate: { lte: today },
-				}).whereSql`"amount_per_share" IS NOT NULL AND "amount_per_share" > 0`
+			: await db.corporateActions
+					.where({
+						actionType: "dividend",
+						state: "applies",
+						instrumentId: { in: everyShare },
+						exDate: { lte: today },
+						amountPerShare: { gt: 0 },
+					})
 					.order({ exDate: "ASC" })
 					.select(
 						"id",

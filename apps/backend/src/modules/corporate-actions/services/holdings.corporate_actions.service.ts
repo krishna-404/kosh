@@ -25,21 +25,27 @@ async function loadHoldingEvents(
 	const found = new Map<string, HoldingEvent>();
 	let frontier = start;
 	while (frontier.length > 0) {
-		const rows = await db.corporateActions.where({
-			state: "applies",
-			actionType: { in: [...HOLDING_ACTIONS] },
-			instrumentId: { in: frontier },
-			...(options.except ? { id: { not: options.except } } : {}),
-		})
-			.whereSql`"quantity_factor" IS NOT NULL AND ("quantity_factor" > 0 OR "action_type" = 'extinguishment')`.select(
-			"id",
-			"instrumentId",
-			"actionType",
-			"exDate",
-			"quantityFactor",
-			"counterpartInstrumentId",
-			"costFraction",
-		);
+		const rows = await db.corporateActions
+			.where({
+				state: "applies",
+				actionType: { in: [...HOLDING_ACTIONS] },
+				instrumentId: { in: frontier },
+				...(options.except ? { id: { not: options.except } } : {}),
+				quantityFactor: { not: null },
+			})
+			.whereOneOf(
+				{ quantityFactor: { gt: 0 } },
+				{ actionType: "extinguishment" },
+			)
+			.select(
+				"id",
+				"instrumentId",
+				"actionType",
+				"exDate",
+				"quantityFactor",
+				"counterpartInstrumentId",
+				"costFraction",
+			);
 		frontier = [];
 		for (const r of rows) {
 			const merging = r.actionType === "merger" || r.actionType === "demerger";
@@ -136,25 +142,39 @@ export const onHoldingsChanged = (
 	listeners.push(listener);
 };
 
+/** These shares, and every share an applied merger or demerger turned into one of them, transitively. */
+async function sharesLeadingTo(
+	instrumentIds: readonly string[],
+): Promise<Set<string>> {
+	const reached = new Set(instrumentIds);
+	let frontier = [...reached];
+	while (frontier.length > 0) {
+		const next = await db.corporateActions
+			.where({ state: "applies", counterpartInstrumentId: { in: frontier } })
+			.pluck("instrumentId");
+		frontier = next.filter((id) => !reached.has(id));
+		for (const id of frontier) reached.add(id);
+	}
+	return reached;
+}
+
 /** An action on these shares started or stopped applying: everyone who held them is worked out again. */
 export async function holdingsChanged(
 	instrumentIds: readonly string[],
 ): Promise<void> {
 	if (instrumentIds.length === 0) return;
 	// Held directly, or through a merger or demerger that led here.
-	const accounts = await db.$query<{ account_id: string }>`
-		WITH RECURSIVE reached(id) AS (
-			SELECT unnest(${[...instrumentIds]}::text[])
-			UNION
-			SELECT c.instrument_id FROM corporate_actions c JOIN reached r ON c.counterpart_instrument_id = r.id
-			WHERE c.state = 'applies'
-		)
-		SELECT DISTINCT account_id FROM trades WHERE is_live AND instrument_id IN (SELECT id FROM reached)`;
-	for (const { account_id } of accounts.rows) await bumpLedger(account_id);
+	const reached = await sharesLeadingTo(instrumentIds);
+	const accounts = await db.trades
+		.unscope("default")
+		.where({ isLive: true, instrumentId: { in: [...reached] } })
+		.distinct()
+		.pluck("accountId");
+	for (const accountId of accounts) await bumpLedger(accountId);
 	for (const listener of listeners) await listener();
 	// Open screens read again once everything resting on the holdings has followed.
-	for (const { account_id } of accounts.rows)
-		announceQuietly({ type: "ledger", accountId: account_id });
+	for (const accountId of accounts)
+		announceQuietly({ type: "ledger", accountId });
 }
 
 // The valuation asks here how holdings changed without a trade.

@@ -24,11 +24,10 @@ async function reconcileFcmTokensTick(): Promise<void> {
 		RECONCILE_LOCK_KEY,
 		"FCM token reconciliation tick",
 		async () => {
-			const usersResult = await db.$query<{ user_id: string }>`
-			SELECT DISTINCT user_id FROM devices
-			WHERE fcm_token IS NOT NULL AND push_off_at IS NULL
-		`;
-			const userIds = usersResult.rows.map((r) => r.user_id);
+			const userIds = await db.devices
+				.where({ fcmToken: { not: null }, pushOffAt: null })
+				.distinct()
+				.pluck("userId");
 			let totalPruned = 0;
 			let failures = 0;
 			for (const userId of userIds) {

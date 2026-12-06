@@ -21,8 +21,8 @@ const healthCheck = openApiPublicProcedure
 			Intl.DateTimeFormat().resolvedOptions().timeZone,
 		);
 		try {
-			// Test database connection by running a simple query
-			await db.$query`SELECT 1`;
+			// Reaching the database and reading its time zone in one go.
+			// raw-sql: a server setting, which no table holds and the ORM has no method for.
 			const dbTimezoneResult =
 				await db.$query`SELECT current_setting('timezone') as timezone`;
 			const dbTimezone = zTimezone.parse(dbTimezoneResult.rows[0]?.timezone);

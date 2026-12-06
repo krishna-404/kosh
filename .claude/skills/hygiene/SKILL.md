@@ -12,6 +12,7 @@ For each changed source file, fix (don't just note) anything that fails:
 - **One job.** Can its purpose be said in one sentence without "and"? If not, or it passed ~400 lines, split it by job (`<job>.<module>.service.ts`).
 - **Right layer.** Parsing/maths pure in `packages/*`; network calls only in a client behind an interface; DB in services; routers only validate and call; contracts in `zod-schemas`; user-facing words in `copy/`.
 - **No forks.** Something added "for X" beside an existing "for Y" shares an interface/registry, not a copy. Names describe the thing, not its first producer.
+- **Queries in Orchid ORM.** No `$query`, `whereSql`, `` sql`…` `` or driver `.query("…")` where the ORM has a method (where operators, `whereOneOf`, `whereExists`, joins, aggregates in select, `onConflict`, subqueries as values). What must stay raw carries `// raw-sql: <why>`; `yarn lint:sql` checks.
 - **No dead ends.** Moved/renamed code leaves no old file, alias or stale import; build outputs (`dist/`) rebuilt if other workspaces import them.
 
 ## 2. Context files (AGENTS.md)
@@ -21,4 +22,4 @@ For each changed source file, fix (don't just note) anything that fails:
 - New ADR-worthy decisions go in the Decision Records table of the right AGENTS.md (one line).
 
 ## 3. Verify
-`yarn lint` on touched workspaces, `tsc --noEmit`, and the tests for touched modules. Report what you changed under each heading in one line each.
+`yarn lint` on touched workspaces, `yarn lint:sql`, `tsc --noEmit`, and the tests for touched modules. Report what you changed under each heading in one line each.

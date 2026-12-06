@@ -104,13 +104,13 @@ const nameOf = (rows: Scrip[]): string | null => {
 export async function nameFromScrips(): Promise<number> {
 	const scrips = await loadScrips();
 	if (scrips.length === 0) return 0;
-	const unnamed = await db.instruments.where({ slug: null })
-		.whereSql`"isin" IS NOT NULL AND ("name" = "symbol_canonical" OR "name" = "isin")`.select(
-		"id",
-		"isin",
-		"name",
-		"symbolCanonical",
-	);
+	const unnamed = await db.instruments
+		.where({ slug: null, isin: { not: null } })
+		.whereOneOf(
+			{ name: (q) => q.ref("symbolCanonical") },
+			{ name: (q) => q.ref("isin") },
+		)
+		.select("id", "isin", "name", "symbolCanonical");
 	const byIsin = new Map<string, Scrip[]>();
 	for (const s of scrips)
 		byIsin.set(s.isin, [...(byIsin.get(s.isin) ?? []), s]);

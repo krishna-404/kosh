@@ -31,6 +31,7 @@
 		"knip": "knip",
 		"lint": "turbo run lint",
 		"lint:design": "node scripts/lint-design.mjs",
+		"lint:sql": "node scripts/lint-raw-sql.mjs",
 		"prepare": "node -e \"try{require('child_process').execSync('git config core.hooksPath .githooks',{stdio:'ignore'})}catch{}\"",
 		"test": "turbo run test",
 		"test:build": "turbo run test:build",

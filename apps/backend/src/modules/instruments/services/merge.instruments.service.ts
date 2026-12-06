@@ -1,6 +1,5 @@
 import { db } from "@backend/db/db";
 import { logger } from "@backend/utils/logger.utils";
-import { ulid } from "ulid";
 
 /**
  * Repair: instruments that are one share, folded into one.
@@ -17,20 +16,14 @@ import { ulid } from "ulid";
  * Returns how many instruments were folded away.
  */
 export async function mergeDuplicateInstruments(): Promise<number> {
-	const groups = await db.$query<{ ids: string[] }>`
-		SELECT array_agg(id ORDER BY substring(isin, 10, 2) DESC, created_at) AS ids
-		FROM instruments
-		WHERE isin ~ '^INE[A-Z0-9]{4}01[0-9]{3}$' AND slug IS NULL
-		GROUP BY left(isin, 9) HAVING count(*) > 1
-		UNION ALL
-		SELECT array_agg(DISTINCT a.instrument_id) AS ids
-		FROM instrument_aliases a JOIN instruments i ON i.id = a.instrument_id AND i.slug IS NULL
-		WHERE a.alias_kind = 'broker_security_id'
-		GROUP BY a.alias HAVING count(DISTINCT a.instrument_id) > 1`;
+	const groups = [
+		...(await onOneShareLine()),
+		...(await underOneSecurityNumber()),
+	];
 
 	let folded = 0;
 	const gone = new Set<string>();
-	for (const { ids } of groups.rows) {
+	for (const ids of groups) {
 		const live = ids.filter((id) => !gone.has(id));
 		const [survivor, ...others] = live;
 		if (!survivor) continue;
@@ -43,6 +36,57 @@ export async function mergeDuplicateInstruments(): Promise<number> {
 	return folded;
 }
 
+/** An Indian equity ISIN: issuer, `01` for equity shares, then a serial and the check digit. */
+const EQUITY_ISIN = /^INE[A-Z0-9]{4}01[0-9]{3}$/;
+
+/**
+ * Instruments on one share line (the first nine characters: issuer and
+ * kind); each group newest serial first, then oldest record first.
+ */
+async function onOneShareLine(): Promise<string[][]> {
+	const shares = await db.instruments
+		.where({ slug: null, isin: { startsWithSensitive: "INE" } })
+		.select("id", "isin", "createdAt");
+	const lines = new Map<string, typeof shares>();
+	for (const share of shares) {
+		if (!share.isin || !EQUITY_ISIN.test(share.isin)) continue;
+		const line = share.isin.slice(0, 9);
+		lines.set(line, [...(lines.get(line) ?? []), share]);
+	}
+	return [...lines.values()]
+		.filter((line) => line.length > 1)
+		.map((line) =>
+			line
+				.sort(
+					(a, b) =>
+						(b.isin ?? "")
+							.slice(9, 11)
+							.localeCompare((a.isin ?? "").slice(9, 11)) ||
+						a.createdAt - b.createdAt,
+				)
+				.map((share) => share.id),
+		);
+}
+
+/** Instruments a broker files under one security number; each group oldest id first. */
+async function underOneSecurityNumber(): Promise<string[][]> {
+	const aliases = await db.instrumentAliases
+		.where({
+			aliasKind: "broker_security_id",
+			instrumentId: { in: db.instruments.where({ slug: null }).select("id") },
+		})
+		.select("alias", "instrumentId");
+	const byNumber = new Map<string, Set<string>>();
+	for (const a of aliases)
+		byNumber.set(
+			a.alias,
+			(byNumber.get(a.alias) ?? new Set()).add(a.instrumentId),
+		);
+	return [...byNumber.values()]
+		.filter((ids) => ids.size > 1)
+		.map((ids) => [...ids].sort());
+}
+
 async function fold(survivorId: string, otherId: string): Promise<void> {
 	await db.$transaction(async () => {
 		const [survivor, other] = await Promise.all([
@@ -51,59 +95,75 @@ async function fold(survivorId: string, otherId: string): Promise<void> {
 				.find(otherId)
 				.select("id", "isin", "trackedSince", "symbolCanonical"),
 		]);
-		const accounts = (
-			await db.$query<{ account_id: string }>`
-				SELECT DISTINCT account_id FROM trades WHERE instrument_id IN (${survivorId}, ${otherId})`
-		).rows.map((r) => r.account_id);
+		// A system job: every account's rows, whoever's request this runs in.
+		const trades = db.trades.unscope("default");
+		const dividends = db.dividends.unscope("default");
+		const applications = db.corporateActionApplications.unscope("default");
+		const moved = { instrumentId: survivorId };
 
-		await db.$query`UPDATE trades SET instrument_id = ${survivorId} WHERE instrument_id = ${otherId}`;
+		const accounts = await trades
+			.where({ instrumentId: { in: [survivorId, otherId] } })
+			.distinct()
+			.pluck("accountId");
+		await trades.where({ instrumentId: otherId }).update(moved);
 
 		// The same announcement fetched for both: keep the survivor's, move what rested on the other's.
-		const twins = await db.$query<{ other_id: string; survivor_id: string }>`
-			SELECT o.id AS other_id, s.id AS survivor_id
-			FROM corporate_actions o JOIN corporate_actions s
-				ON s.instrument_id = ${survivorId} AND s.ex_date = o.ex_date AND s.action_type = o.action_type
-				AND md5(s.raw_text) = md5(o.raw_text) AND s.source = o.source
-			WHERE o.instrument_id = ${otherId}`;
-		for (const { other_id, survivor_id } of twins.rows) {
+		for (const [otherActionId, survivorActionId] of await twinActions(
+			survivorId,
+			otherId,
+		)) {
+			const onOther = dividends.where({ corporateActionId: otherActionId });
+			const toSurvivor = { corporateActionId: survivorActionId };
 			// Kosh's own working is redone from the merged holding; a person's answer moves where it can.
-			await db.$query`UPDATE dividends SET is_live = false WHERE corporate_action_id = ${other_id} AND state = 'expected'`;
-			await db.$query`
-				UPDATE dividends d SET corporate_action_id = ${survivor_id}
-				WHERE d.corporate_action_id = ${other_id}
-					AND (NOT d.is_live OR NOT EXISTS (
-						SELECT 1 FROM dividends x WHERE x.corporate_action_id = ${survivor_id} AND x.account_id = d.account_id AND x.is_live))`;
-			const stuck =
-				await db.$query`UPDATE dividends SET is_live = false WHERE corporate_action_id = ${other_id} AND is_live`;
-			if ((stuck.rowCount ?? 0) > 0)
+			await onOther.where({ state: "expected" }).update({ isLive: false });
+			const answered = await dividends
+				.where({ corporateActionId: survivorActionId, isLive: true })
+				.pluck("accountId");
+			await onOther
+				.whereOneOf({ isLive: false }, { accountId: { notIn: answered } })
+				.update(toSurvivor);
+			const stuck = await onOther
+				.where({ isLive: true })
+				.update({ isLive: false });
+			if (stuck > 0)
 				logger.warn(
-					{ other_id, survivor_id, count: stuck.rowCount },
+					{ otherActionId, survivorActionId, count: stuck },
 					"Folding instruments: answered dividends on both halves; kept the survivor's",
 				);
-			await db.$query`UPDATE dividends SET corporate_action_id = ${survivor_id} WHERE corporate_action_id = ${other_id}`;
-			await db.$query`
-				UPDATE corporate_action_applications SET corporate_action_id = ${survivor_id}
-				WHERE corporate_action_id = ${other_id}`;
-			await db.$query`DELETE FROM corporate_actions WHERE id = ${other_id}`;
+			await onOther.update(toSurvivor);
+			await applications
+				.where({ corporateActionId: otherActionId })
+				.update(toSurvivor);
+			await db.corporateActions.find(otherActionId).delete();
 		}
-		await db.$query`UPDATE corporate_actions SET instrument_id = ${survivorId} WHERE instrument_id = ${otherId}`;
-		await db.$query`UPDATE corporate_actions SET counterpart_instrument_id = ${survivorId} WHERE counterpart_instrument_id = ${otherId}`;
-		await db.$query`UPDATE corporate_action_applications SET instrument_id = ${survivorId} WHERE instrument_id = ${otherId}`;
-		await db.$query`UPDATE dividends SET instrument_id = ${survivorId} WHERE instrument_id = ${otherId}`;
+		await db.corporateActions.where({ instrumentId: otherId }).update(moved);
+		await db.corporateActions
+			.where({ counterpartInstrumentId: otherId })
+			.update({ counterpartInstrumentId: survivorId });
+		await applications.where({ instrumentId: otherId }).update(moved);
+		await dividends.where({ instrumentId: otherId }).update(moved);
 
-		await db.$query`
-			INSERT INTO price_bars (instrument_id, resolution, bar_date, close, source)
-			SELECT ${survivorId}, resolution, bar_date, close, source FROM price_bars WHERE instrument_id = ${otherId}
-			ON CONFLICT DO NOTHING`;
-		await db.$query`DELETE FROM price_bars WHERE instrument_id = ${otherId}`;
+		// Closes the survivor lacks come from the other; the same day's close is the same close.
+		const bars = await db.priceBars
+			.where({ instrumentId: otherId })
+			.select("resolution", "barDate", "close", "source");
+		for (let i = 0; i < bars.length; i += 1000)
+			await db.priceBars
+				.createMany(bars.slice(i, i + 1000).map((b) => ({ ...b, ...moved })))
+				.onConflictDoNothing()
+				.pluck("barDate");
+		await db.priceBars.where({ instrumentId: otherId }).delete();
 
-		await db.$query`UPDATE instrument_aliases SET instrument_id = ${survivorId} WHERE instrument_id = ${otherId}`;
-		if (other.isin && other.isin !== survivor.isin)
-			await db.$query`
-				INSERT INTO instrument_aliases (id, instrument_id, alias, alias_kind, valid_from, valid_to, created_at, updated_at)
-				SELECT ${ulid()}, ${survivorId}, ${other.isin}, 'old_isin', NULL, NULL, now(), now()
-				WHERE NOT EXISTS (
-					SELECT 1 FROM instrument_aliases WHERE instrument_id = ${survivorId} AND alias_kind = 'old_isin' AND alias = ${other.isin})`;
+		await db.instrumentAliases.where({ instrumentId: otherId }).update(moved);
+		if (other.isin && other.isin !== survivor.isin) {
+			const oldIsin = {
+				instrumentId: survivorId,
+				alias: other.isin,
+				aliasKind: "old_isin" as const,
+			};
+			if (!(await db.instrumentAliases.where(oldIsin).exists()))
+				await db.instrumentAliases.create(oldIsin);
+		}
 
 		// Prices are gone through again from the earlier start; the files are already held.
 		const since =
@@ -128,5 +188,27 @@ async function fold(survivorId: string, otherId: string): Promise<void> {
 			},
 			"Folded two instruments that are one share",
 		);
+	});
+}
+
+/** The other's corporate actions that are the survivor's too (same day, kind, text and source), as [other's id, survivor's id]. */
+async function twinActions(
+	survivorId: string,
+	otherId: string,
+): Promise<[string, string][]> {
+	const actions = await db.corporateActions
+		.where({ instrumentId: { in: [survivorId, otherId] } })
+		.select("id", "instrumentId", "exDate", "actionType", "rawText", "source");
+	const keyOf = (a: (typeof actions)[number]) =>
+		`${a.exDate}|${a.actionType}|${a.source}|${a.rawText}`;
+	const survivors = new Map(
+		actions
+			.filter((a) => a.instrumentId === survivorId)
+			.map((a) => [keyOf(a), a.id]),
+	);
+	return actions.flatMap((a) => {
+		const twin =
+			a.instrumentId === otherId ? survivors.get(keyOf(a)) : undefined;
+		return twin ? [[a.id, twin] as [string, string]] : [];
 	});
 }

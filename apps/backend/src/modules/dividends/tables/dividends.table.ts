@@ -44,6 +44,7 @@ export class DividendTable extends BaseTable {
 			amountPerShare: t.decimal(20, 6),
 			amount: t.decimal(20, 2),
 			/** The part of `amount` that is capital coming back (a REIT's or InvIT's repayment): not income. */
+			// raw-sql: a column default the database applies, written into the table by the migrations.
 			capitalAmount: t.decimal(20, 2).default(t.sql`0`),
 			receivedAmount: t.decimal(20, 2).nullable(),
 			bankReference: t.text().nullable(),

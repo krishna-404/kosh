@@ -106,16 +106,19 @@ export async function explainCredits(): Promise<number> {
 	if (located.length === 0) return 0;
 
 	const instrumentIds = [...new Set(located.map((c) => c.instrumentId))];
-	const actions = await db.corporateActions.where({
-		instrumentId: { in: instrumentIds },
-		state: { not: "rejected" },
-	}).whereSql`"quantity_factor" IS NOT NULL AND "quantity_factor" > 0`.select(
-		"instrumentId",
-		"exDate",
-		"quantityFactor",
-		"source",
-		"counterpartInstrumentId",
-	);
+	const actions = await db.corporateActions
+		.where({
+			instrumentId: { in: instrumentIds },
+			state: { not: "rejected" },
+			quantityFactor: { gt: 0 },
+		})
+		.select(
+			"instrumentId",
+			"exDate",
+			"quantityFactor",
+			"source",
+			"counterpartInstrumentId",
+		);
 	const books = await loadBooks([...new Set(located.map((c) => c.accountId))]);
 	// Company events that can land shares of another company in an account, and rights issues.
 	const restructurings = await db.corporateActions

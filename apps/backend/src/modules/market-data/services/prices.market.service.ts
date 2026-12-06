@@ -83,11 +83,9 @@ export interface Benchmark {
 
 /** What "the same money" is compared with, in display order. */
 export async function listBenchmarks(): Promise<Benchmark[]> {
-	const rows = await db.instruments.whereSql`"slug" IS NOT NULL`.select(
-		"id",
-		"slug",
-		"name",
-	);
+	const rows = await db.instruments
+		.where({ slug: { not: null } })
+		.select("id", "slug", "name");
 	const order = ["nifty50", "gold"];
 	return rows
 		.map((r) => ({ slug: r.slug as string, instrumentId: r.id, name: r.name }))

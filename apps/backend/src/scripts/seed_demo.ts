@@ -322,7 +322,13 @@ async function main(): Promise<void> {
 	if (!email)
 		throw new Error("Say whose family this is: --email you@example.com");
 	const user = await db.users
-		.whereSql`lower("email") = ${email.toLowerCase()}`.takeOptional();
+		.where((q) =>
+			q
+				.fn("lower", ["email"])
+				.type((t) => t.text())
+				.equals(email.toLowerCase()),
+		)
+		.takeOptional();
 	if (!user)
 		throw new Error(
 			`No login with ${email}. Sign in to Kosh once with it, then run this again.`,

@@ -80,11 +80,14 @@ const market = rpcPortfolioProcedure
 			.select("barDate")
 			.takeOptional();
 		// Something is held that the price files have never been gone through for.
-		const waiting = await db.$query<{ n: string }>`
-		SELECT count(*)::text AS n FROM instruments i
-		WHERE i.priced_through IS NULL AND i.slug IS NULL
-			AND EXISTS (SELECT 1 FROM trades t WHERE t.instrument_id = i.id AND t.is_live)`;
-		const loading = Number(waiting.rows[0]?.n ?? 0) > 0;
+		const loading = await db.instruments
+			.where({ pricedThrough: null, slug: null })
+			.whereExists(
+				db.trades.unscope("default").where({ isLive: true }),
+				"trades.instrumentId",
+				"instruments.id",
+			)
+			.exists();
 		if (loading && marketSyncEnabled()) requestMarketSync();
 		return {
 			pricesAsOf: newest?.barDate ?? null,

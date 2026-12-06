@@ -12,6 +12,7 @@ export class UserTable extends BaseTable {
 	readonly table = "users";
 
 	columns = this.setColumns((t) => ({
+		// raw-sql: a column default the database applies (Better Auth inserts users without an id).
 		id: t.uuid().primaryKey().default(t.sql`gen_random_uuid()`),
 		email: t.string().unique().nullable(),
 		emailVerified: t.boolean().default(false),

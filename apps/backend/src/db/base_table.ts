@@ -110,5 +110,3 @@ export const BaseTable = createBaseTable({
 		}),
 	}),
 });
-
-export const { sql } = BaseTable;

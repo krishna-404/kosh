@@ -61,6 +61,7 @@ export class CorporateActionTable extends BaseTable {
 			state: t.string(12).default("review"),
 			/** Why it waits, in words for the reviewer. */
 			stateReason: t.text().nullable(),
+			// raw-sql: a column default the database applies, written into the table by the migrations.
 			confirmations: t.json<Confirmation[]>().default(t.sql`'[]'::json`),
 			/** Merger: the company the holding becomes. Demerger: the company spun off. */
 			counterpartInstrumentId: t

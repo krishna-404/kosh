@@ -1,4 +1,3 @@
-import { sql } from "@backend/db/base_table";
 import type { Db } from "@backend/db/db";
 import { applyJoins } from "@backend/modules/auth/orchid-adapter/join_query_builder.orchid_adapter";
 import {
@@ -163,7 +162,7 @@ export const createCustomAdapterOrchid =
 			);
 			if (model === "sessions") {
 				return await query.update({
-					markedInvalidAt: sql`CURRENT_TIMESTAMP`,
+					markedInvalidAt: Date.now(),
 				});
 			}
 			return await query.delete();

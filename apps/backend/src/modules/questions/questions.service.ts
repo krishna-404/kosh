@@ -59,12 +59,16 @@ export async function listQuestions(input: {
 	const questions: Question[] = [];
 
 	// Ledger lines Kosh did not recognise.
-	const lines = await db.rawLedgerLines.where({
-		accountId: { in: inList(wanted) },
-		isLive: true,
-	}).whereSql`NOT EXISTS (
-			SELECT 1 FROM cash_flows c
-			WHERE c.source_ledger_line_id = "raw_ledger_lines"."id" AND c.is_live)`
+	const lines = await db.rawLedgerLines
+		.where({
+			accountId: { in: inList(wanted) },
+			isLive: true,
+		})
+		.whereNotExists(
+			db.cashFlows.where({ isLive: true }),
+			"cash_flows.sourceLedgerLineId",
+			"raw_ledger_lines.id",
+		)
 		.order({ postedDate: "DESC" })
 		.select("id", "accountId", "postedDate", "narration", "debit", "credit");
 	for (const l of lines) {
@@ -105,12 +109,17 @@ export async function listQuestions(input: {
 	}
 
 	// Trades the broker listed without an ISIN.
-	const orphans = await db.rawTrades.where({
-		accountId: { in: inList(wanted) },
-		isLive: true,
-		isin: null,
-	}).whereSql`NOT EXISTS (
-			SELECT 1 FROM trades t WHERE t.raw_trade_id = "raw_trades"."id" AND t.is_live)`
+	const orphans = await db.rawTrades
+		.where({
+			accountId: { in: inList(wanted) },
+			isLive: true,
+			isin: null,
+		})
+		.whereNotExists(
+			db.trades.where({ isLive: true }),
+			"trades.rawTradeId",
+			"raw_trades.id",
+		)
 		.order({ tradeDate: "DESC" })
 		.select(
 			"id",

@@ -533,8 +533,14 @@ export async function grantAccess(input: {
 			data: { code: "SELF" },
 		});
 
-	const user = await db.users.where({ emailVerified: true })
-		.whereSql`lower("email") = ${email}`
+	const user = await db.users
+		.where({ emailVerified: true })
+		.where((q) =>
+			q
+				.fn("lower", ["email"])
+				.type((t) => t.text())
+				.equals(email),
+		)
 		.select("id")
 		.takeOptional();
 	const grantee = user

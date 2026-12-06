@@ -60,6 +60,7 @@ src/
 - **Auto-Gen**: `yarn db g <name>` is MANDATORY.
 - **Descriptive IDs**: `userId`, `accountId` (PascalCase class, snake_case columns).
 - **Account-scoped tables**: carry `accountId` and the `scopes.default` filter on `ctx.accountIds` (copy `cash_flows.table.ts`). A table without an `accountId` is not protected by the safety net.
+- **Queries in Orchid ORM** (ADR-028): no raw SQL without a `// raw-sql: <why>` beside it (`yarn lint:sql`). A system job that must see every account (sync, merge, deletion) says so with `.unscope("default")` on scoped tables, since it may run inside someone's request. `insertMany(...).onConflictDoNothing()` returns nothing: to know what was added use `createMany(...).onConflictDoNothing().pluck(<column>)`. Operators take a column as `db.<table>.column("x")`; `where({ a: (q) => q.ref("b") })` compares two columns.
 
 ### oRPC Endpoints
 ```typescript

@@ -1,4 +1,3 @@
-import { env } from "@backend/configs/env.config";
 import { db } from "@backend/db/db";
 import { addDays } from "@backend/modules/metrics/services/dates.metrics";
 import { notify } from "@backend/modules/notifications/services/notify.notifications.service";
@@ -7,8 +6,7 @@ import { teamUserIds } from "./recipients.team.service";
 
 // Once a day, everything that waits on Kosh's team, in one message: actions
 // to decide, sources and jobs that are failing, prices that stopped arriving,
-// held shares Kosh has no price for, and the superadmin MCP's SQL tool being
-// off. Nothing waiting, nothing sent. No amounts and no one's name: shares,
+// and held shares Kosh has no price for. Nothing waiting, nothing sent. No amounts and no one's name: shares,
 // kinds and counts only.
 
 /** Prices older than this many days, with the market open in between, have stopped arriving. */
@@ -36,6 +34,32 @@ interface TeamDigest {
 	count: number;
 }
 
+/** Symbols of shares someone holds (bought more than sold) that have no price at all. */
+async function heldWithoutPrices(): Promise<string[]> {
+	const live = db.trades.unscope("default").where({ isLive: true });
+	const unpriced = await db.instruments
+		.where({ slug: null })
+		.whereNotExists(db.priceBars, "price_bars.instrumentId", "instruments.id")
+		.whereExists(live, "trades.instrumentId", "instruments.id")
+		.select("id", "symbolCanonical")
+		.order("symbolCanonical");
+	if (unpriced.length === 0) return [];
+	const net = new Map(
+		(
+			await live
+				.where({ instrumentId: { in: unpriced.map((i) => i.id) } })
+				.select("instrumentId", {
+					bought: (q) => q.sum("quantity", { filter: { side: "buy" } }),
+					sold: (q) => q.sum("quantity", { filter: { side: "sell" } }),
+				})
+				.group("instrumentId")
+		).map((t) => [t.instrumentId, Number(t.bought ?? 0) - Number(t.sold ?? 0)]),
+	);
+	return unpriced
+		.filter((i) => (net.get(i.id) ?? 0) > 0)
+		.map((i) => i.symbolCanonical);
+}
+
 /** What waits on the team today; null when nothing does. */
 export async function buildTeamDigest(
 	today: string,
@@ -44,22 +68,18 @@ export async function buildTeamDigest(
 	let count = 0;
 
 	// 1. Corporate actions only a superadmin can decide (those already in effect).
-	const waiting = await db.$query<{
-		symbol: string;
-		kind: string;
-		why: string | null;
-	}>`
-		SELECT i.symbol_canonical AS symbol, a.action_type AS kind, a.state_reason AS why
-		FROM corporate_actions a JOIN instruments i ON i.id = a.instrument_id
-		WHERE a.state = 'review' AND a.ex_date <= ${today}::date
-		ORDER BY a.ex_date DESC`;
-	if (waiting.rows.length > 0) {
-		count += waiting.rows.length;
-		const words = waiting.rows.map(
-			(r) => `${r.symbol} ${r.kind.replace(/_/g, " ")}`,
+	const waiting = await db.corporateActions
+		.join(db.instruments, "id", "corporate_actions.instrumentId")
+		.where({ state: "review", exDate: { lte: today } })
+		.select("actionType", { symbol: "instruments.symbolCanonical" })
+		.order({ exDate: "DESC" });
+	if (waiting.length > 0) {
+		count += waiting.length;
+		const words = waiting.map(
+			(r) => `${r.symbol} ${r.actionType.replace(/_/g, " ")}`,
 		);
 		lines.push(
-			`${waiting.rows.length} corporate ${waiting.rows.length === 1 ? "action" : "actions"} to decide: ${listed(words)}.`,
+			`${waiting.length} corporate ${waiting.length === 1 ? "action" : "actions"} to decide: ${listed(words)}.`,
 		);
 	}
 
@@ -75,39 +95,19 @@ export async function buildTeamDigest(
 	}
 
 	// 3. Prices that stopped arriving without any source saying it failed.
-	const newest = await db.$query<{ last: string | null }>`
-		SELECT max(bar_date)::text AS last FROM price_bars WHERE source = 'nse'`;
-	const last = newest.rows[0]?.last;
+	const last = await db.priceBars.where({ source: "nse" }).max("barDate");
 	if (last && last < addDays(today, -STALE_AFTER_DAYS)) {
 		count++;
 		lines.push(`No new NSE prices since ${day(last)}.`);
 	}
 
 	// 4. Shares someone holds that Kosh has no price for at all (valued at their last trade).
-	const unpriced = await db.$query<{ symbol: string }>`
-		SELECT i.symbol_canonical AS symbol FROM instruments i
-		WHERE i.slug IS NULL
-			AND NOT EXISTS (SELECT 1 FROM price_bars b WHERE b.instrument_id = i.id)
-			AND (SELECT coalesce(sum(CASE WHEN t.side = 'buy' THEN t.quantity ELSE -t.quantity END), 0)
-				FROM trades t WHERE t.instrument_id = i.id AND t.is_live) > 0
-		ORDER BY 1`;
-	if (unpriced.rows.length > 0) {
-		count += unpriced.rows.length;
+	const unpriced = await heldWithoutPrices();
+	if (unpriced.length > 0) {
+		count += unpriced.length;
 		lines.push(
-			`${unpriced.rows.length} held ${unpriced.rows.length === 1 ? "share has" : "shares have"} no price source: ${listed(unpriced.rows.map((r) => r.symbol))}.`,
+			`${unpriced.length} held ${unpriced.length === 1 ? "share has" : "shares have"} no price source: ${listed(unpriced)}.`,
 		);
-	}
-
-	// 5. The superadmin MCP's SQL tool is off: the database user could not create its read-only role.
-	if (env.SUPERADMIN_MCP_TOKEN) {
-		const role = await db.$query<{ found: boolean }>`
-			SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'kosh_superadmin_reader') AS found`;
-		if (!role.rows[0]?.found) {
-			count++;
-			lines.push(
-				"The superadmin MCP’s SQL tool is off: the database user cannot create the kosh_superadmin_reader role. Create it once as a database owner, then run the migrations again.",
-			);
-		}
 	}
 
 	if (count === 0) return null;
@@ -125,10 +125,12 @@ export async function buildTeamDigest(
 export async function sendTeamDigest(today: string): Promise<number> {
 	const digest = await buildTeamDigest(today);
 	if (!digest) return 0;
-	const claimed = await db.$query`
-		INSERT INTO team_digests (day, items) VALUES (${today}::date, ${digest.count})
-		ON CONFLICT (day) DO NOTHING`;
-	if (claimed.rowCount === 0) return 0;
+	// Another server sent today's already.
+	const claimed = await db.teamDigests
+		.createMany([{ day: today, items: digest.count }])
+		.onConflictDoNothing()
+		.pluck("day");
+	if (claimed.length === 0) return 0;
 	await notify(await teamUserIds(), "team_digest", {
 		title: digest.title,
 		body: digest.body,

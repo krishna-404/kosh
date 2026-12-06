@@ -59,22 +59,28 @@ export async function undoUpload(input: {
 		});
 		// Everything this batch produced carries its id in the event payload —
 		// including answers people gave about its lines.
-		await db.events.where({
-			kind: {
-				in: ["trade_recognized", "cash_flow_classified", "user_resolution"],
-			},
-			supersededByEventId: null,
-		}).whereSql`payload->>'batchId' = ${batch.id}`.update({
-			supersededByEventId: retraction.id,
-		});
+		await db.events
+			.where({
+				kind: {
+					in: ["trade_recognized", "cash_flow_classified", "user_resolution"],
+				},
+				supersededByEventId: null,
+				payload: { jsonSupersetOf: { batchId: batch.id } },
+			})
+			.update({
+				supersededByEventId: retraction.id,
+			});
 
 		// Whatever those events produced is no longer part of the ledger.
-		await db.$query`
-			UPDATE trades SET is_live = false
-			WHERE recognized_event_id IN (SELECT id FROM events WHERE superseded_by_event_id = ${retraction.id})`;
-		await db.$query`
-			UPDATE cash_flows SET is_live = false
-			WHERE classified_event_id IN (SELECT id FROM events WHERE superseded_by_event_id = ${retraction.id})`;
+		const retracted = db.events
+			.where({ supersededByEventId: retraction.id })
+			.select("id");
+		await db.trades
+			.where({ recognizedEventId: { in: retracted } })
+			.update({ isLive: false });
+		await db.cashFlows
+			.where({ classifiedEventId: { in: retracted } })
+			.update({ isLive: false });
 		await db.rawTrades.where({ batchId: batch.id }).update({ isLive: false });
 		await db.rawLedgerLines
 			.where({ batchId: batch.id })

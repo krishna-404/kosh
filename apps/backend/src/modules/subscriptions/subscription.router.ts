@@ -1,4 +1,3 @@
-import { sql } from "@backend/db/base_table";
 import { db } from "@backend/db/db";
 import { openApiAuthProcedure } from "@backend/procedures/open_api_auth.procedure";
 import { calculateSubscriptionParams } from "@backend/utils/calculate_subscription_params.utils";
@@ -8,6 +7,8 @@ import {
 	subscriptionSelectAllZod,
 } from "@connected-repo/zod-schemas/subscription.zod";
 import { z } from "zod";
+
+const DAY_MS = 86_400_000;
 
 const createSubscription = openApiAuthProcedure
 	.route({ method: "POST", tags: ["Subscriptions"] })
@@ -30,7 +31,7 @@ const createSubscription = openApiAuthProcedure
 			return await db.subscriptions.create({
 				apiProductQuantity,
 				apiProductSku,
-				expiresAt: () => sql`NOW() + ${validityDays} * INTERVAL '1 day'`,
+				expiresAt: Date.now() + validityDays * DAY_MS,
 				maxRequests,
 				requestsConsumed: 0,
 				teamApiId: teamApi.teamApiId,
@@ -48,21 +49,17 @@ const getActiveSubscriptions = openApiAuthProcedure
 			input: { apiProductSku, teamUserReferenceId },
 			context: { teamApi },
 		}) => {
-			const query = db.subscriptions
+			return await db.subscriptions
 				.selectAll()
 				.where({
 					teamApiId: teamApi.teamApiId,
 					teamUserReferenceId,
-					expiresAt: { gt: sql`NOW()` },
-					requestsConsumed: { lt: sql`max_requests` },
+					expiresAt: { gt: new Date() },
+					requestsConsumed: { lt: db.subscriptions.column("maxRequests") },
+					// Left out when not asked for (Orchid ignores an undefined condition).
+					apiProductSku: apiProductSku || undefined,
 				})
 				.order({ createdAt: "DESC" });
-
-			if (apiProductSku) {
-				query.where({ apiProductSku });
-			}
-
-			return await query;
 		},
 	);
 

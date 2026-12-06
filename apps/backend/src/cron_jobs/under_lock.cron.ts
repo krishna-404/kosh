@@ -25,6 +25,7 @@ export const underLock = async (
 			{ name: label, op: "cron", forceTransaction: true },
 			() =>
 				db.$transaction(async () => {
+					// raw-sql: a transaction-scoped advisory lock (ADR-B02); the ORM has no method for one.
 					const lock = await db.$query<{ acquired: boolean }>`
 					SELECT pg_try_advisory_xact_lock(${key}::bigint) AS acquired
 				`;

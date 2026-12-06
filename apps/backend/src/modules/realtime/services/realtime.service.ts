@@ -24,6 +24,7 @@ const RECONNECT_MS = 5_000;
 
 /** Tell every server that something changed. Inside a transaction: told on commit. */
 export async function announce(change: RealtimeChange): Promise<void> {
+	// raw-sql: NOTIFY (ADR-022), sent inside the caller's transaction; the ORM has no method for it.
 	await db.$query`SELECT pg_notify(${CHANNEL}, ${JSON.stringify(change)})`;
 }
 
@@ -72,6 +73,7 @@ async function listen(): Promise<void> {
 			}
 		});
 		await next.connect();
+		// raw-sql: LISTEN on this process's own connection (ADR-022); a constant channel name, no values.
 		await next.query(`LISTEN ${CHANNEL}`);
 		client = next;
 	})()

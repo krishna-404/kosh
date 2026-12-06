@@ -151,10 +151,9 @@ export async function listHoldingMismatches(
 									{ instrumentId: { in: named } },
 									{ counterpartInstrumentId: { in: named } },
 								],
-							}).whereSql`"action_type" <> 'dividend'`.select(
-							"instrumentId",
-							"counterpartInstrumentId",
-						)
+							})
+							.where({ actionType: { not: "dividend" } })
+							.select("instrumentId", "counterpartInstrumentId")
 					).flatMap((a) =>
 						a.counterpartInstrumentId
 							? [a.instrumentId, a.counterpartInstrumentId]
@@ -164,14 +163,19 @@ export async function listHoldingMismatches(
 		);
 		const dismissed = new Set(
 			(
-				await db.events.where({
-					accountId: account.id,
-					kind: "user_resolution",
-					supersededByEventId: null,
-				})
-					.whereSql`payload->>'question' = 'holding_mismatch' AND payload->>'asOf' = ${latest.asOf}`.select(
-					"payload",
-				)
+				await db.events
+					.where({
+						accountId: account.id,
+						kind: "user_resolution",
+						supersededByEventId: null,
+						payload: {
+							jsonSupersetOf: {
+								question: "holding_mismatch",
+								asOf: latest.asOf,
+							},
+						},
+					})
+					.select("payload")
 			).map((e) => (e.payload as { symbol?: string }).symbol),
 		);
 

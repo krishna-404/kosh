@@ -1,4 +1,4 @@
-import { BaseTable, sql } from "@backend/db/base_table";
+import { BaseTable } from "@backend/db/base_table";
 import { UserTable } from "@backend/modules/users/tables/users.table";
 import type { Selectable } from "orchid-orm";
 import { ulid } from "ulid";
@@ -45,9 +45,7 @@ export class SessionTable extends BaseTable {
 	scopes = this.setScopes({
 		default: (q) =>
 			q.where({
-				expiresAt: {
-					gt: sql`NOW()`,
-				},
+				expiresAt: { gt: new Date() },
 				markedInvalidAt: null,
 			}),
 	});

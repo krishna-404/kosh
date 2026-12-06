@@ -157,10 +157,10 @@ describe("deleting a login", () => {
 	});
 
 	it("erases the login and its own accounts once the grace is over, and keeps shared ones", async () => {
-		const trades = await db.$query<{
-			n: string;
-		}>`SELECT count(*) AS n FROM trades WHERE account_id = ${mine}`;
-		expect(Number(trades.rows[0]?.n)).toBeGreaterThan(0);
+		const inMine = { accountId: mine };
+		expect(
+			await db.trades.unscope("default").where(inMine).count(),
+		).toBeGreaterThan(0);
 		await db.users
 			.find(anil.id)
 			.update({ deletionRequestedAt: Date.now() - DELETION_GRACE_MS - 1 });
@@ -172,13 +172,14 @@ describe("deleting a login", () => {
 		expect(
 			await db.brokerAccounts.unscope("default").where({ id: mine }).count(),
 		).toBe(0);
-		const ledger = await db.$query<{ n: string }>`
-			SELECT (SELECT count(*) FROM trades WHERE account_id = ${mine})
-				+ (SELECT count(*) FROM raw_trades WHERE account_id = ${mine})
-				+ (SELECT count(*) FROM import_batches WHERE account_id = ${mine})
-				+ (SELECT count(*) FROM events WHERE account_id = ${mine})
-				+ (SELECT count(*) FROM import_files WHERE account_id = ${mine}) AS n`;
-		expect(Number(ledger.rows[0]?.n)).toBe(0);
+		const left = await Promise.all([
+			db.trades.unscope("default").where(inMine).count(),
+			db.rawTrades.unscope("default").where(inMine).count(),
+			db.importBatches.unscope("default").where(inMine).count(),
+			db.events.unscope("default").where(inMine).count(),
+			db.importFiles.unscope("default").where(inMine).count(),
+		]);
+		expect(left).toEqual([0, 0, 0, 0, 0]);
 
 		// The one Ravi also owns stays, with its holder; Ravi still owns it.
 		expect(
