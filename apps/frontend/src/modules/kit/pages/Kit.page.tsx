@@ -34,6 +34,7 @@ import { RowItem, RowList } from "@connected-repo/ui-mui/kosh/RowItem";
 import { HeroCard, SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { Segmented } from "@connected-repo/ui-mui/kosh/Segmented";
 import { useSnack } from "@connected-repo/ui-mui/kosh/SnackProvider";
+import { SplitBar } from "@connected-repo/ui-mui/kosh/SplitBar";
 import { Stat } from "@connected-repo/ui-mui/kosh/Stat";
 import { Tag } from "@connected-repo/ui-mui/kosh/Tag";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
@@ -397,6 +398,19 @@ export default function KitPage() {
 						<ProgressTrack value={0.6} ariaLabel="History complete" sx={{ width: 200 }} />
 						<BeforeAfter before="100 shares" after="200 shares" joiner="became" />
 					</Box>
+					<SplitBar
+						parts={[
+							{
+								key: "law",
+								label: "Set by law",
+								value: 5881,
+								figure: <Money value="5881" />,
+								color: "alt",
+								note: "STT, stamp duty, GST, exchange and SEBI fees",
+							},
+							{ key: "cut", label: "Yours to cut", value: 917, figure: <Money value="917" />, color: "sun" },
+						]}
+					/>
 				</Box>
 			</SectionCard>
 

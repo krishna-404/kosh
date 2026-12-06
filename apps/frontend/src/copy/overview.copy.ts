@@ -117,8 +117,26 @@ export const OVERVIEW = {
 			amc: "Demat AMC",
 			other: "Other charges",
 		},
+		// The card shows what is set by law against what is the person's to cut.
+		lawTitle: "Set by law",
+		lawNote: "STT, stamp duty, GST, exchange and SEBI fees: the same at every broker",
+		cutTitle: "Yours to cut",
+		cutNote: "Brokerage, DP charges and the demat fee: they depend on your broker and how you trade",
+		/** One honest line on each charge a person can do something about. */
+		tips: {
+			brokerage: "Many brokers charge ₹0 on shares bought to hold. Worth comparing your broker’s plan.",
+			dp_charge:
+				"Paid once for each script on each day you sell it. Selling a script in one go, not bit by bit, pays it once.",
+			amc: "A Basic Services Demat Account, or a plan free for life, costs little or nothing a year on smaller holdings.",
+			other: "See what these were on your broker’s bills. Some, like orders placed over the phone, can be avoided.",
+		},
+		nothingToCut: "All of it is taxes and exchange fees: nothing on these bills is yours to cut.",
+		/** Opens the full breakdown: every kind, each financial year, each share. */
+		seeEvery: "See every charge",
+		everyTitle: "Every charge",
 		/** Said once under the list when a part was estimated; its ⓘ says how. */
 		worked: "≈ estimated",
+		kindsTitle: "By kind",
 		yearsTitle: "By financial year",
 		year: (year: string): string => `FY ${year}`,
 		sharesTitle: "On which shares",

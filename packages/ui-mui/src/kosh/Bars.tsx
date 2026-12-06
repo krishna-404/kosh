@@ -7,7 +7,7 @@ import { radii } from "../theme/tokens";
 /** Which token colours a bar. */
 export type BarColor = "accent" | "nifty" | "gold" | "alt" | "sun" | "neutral";
 
-const barColor = (theme: Theme, color: BarColor): string => {
+export const barColor = (theme: Theme, color: BarColor): string => {
 	const k = theme.vars.palette.kosh;
 	return {
 		accent: k.accent,

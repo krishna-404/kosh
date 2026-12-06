@@ -4,19 +4,19 @@ import { Button } from "@connected-repo/ui-mui/form/Button";
 import { formatMoney } from "@connected-repo/ui-mui/format/money";
 import { formatPercent } from "@connected-repo/ui-mui/format/percent";
 import { Banner } from "@connected-repo/ui-mui/kosh/Banner";
-import { CompareBar } from "@connected-repo/ui-mui/kosh/Bars";
 import { Money } from "@connected-repo/ui-mui/kosh/Money";
+import { ResponsiveDialog } from "@connected-repo/ui-mui/kosh/ResponsiveDialog";
 import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
+import { SplitBar } from "@connected-repo/ui-mui/kosh/SplitBar";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
-import type { KoshTheme } from "@connected-repo/ui-mui/theme/ThemeProvider";
 import type { Charges } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { INFO } from "@frontend/copy/info.copy";
 import { MONEY } from "@frontend/copy/money.copy";
-import { scriptPath } from "@frontend/copy/nav.copy";
 import { OVERVIEW } from "@frontend/copy/overview.copy";
-import type { ReactNode } from "react";
+import { useState } from "react";
 import { Explain } from "../components/Explain";
-import { linkedRow, RowLink } from "../holdings/RowLink";
+import { ChargesBreakdown } from "./ChargesBreakdown";
+import { CUT_COLOR, LAW_COLOR, splitCharges } from "./charges.utils";
 import { staleSx } from "./overview.utils";
 
 interface ChargesCardProps {
@@ -29,43 +29,27 @@ interface ChargesCardProps {
 	stale: boolean;
 	/** The scope and period, carried onto a share's page. */
 	search: string;
-	/** Room for the years and shares beside the kinds. */
-	wide: boolean;
 }
 
 const WORDS = OVERVIEW.charges;
-/** How many shares are named before "N more shares". */
-const TOP_SHARES = 5;
 
-/** A list of label · figure lines, the figure at the right. */
-const Lines = ({ title, children }: { title: string; children: ReactNode }) => (
-	<Box sx={{ minWidth: 0 }}>
-		<Typography variant="overline" component="h3" sx={{ display: "block", mb: 0.5 }}>
-			{title}
-		</Typography>
-		<Box component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
-			{children}
-		</Box>
-	</Box>
+/** "≈ ₹917" when some of it was worked out from the rates. */
+const Figure = ({ value, worked }: { value: number | string; worked: boolean }) => (
+	<>
+		{worked && "≈ "}
+		<Money value={value} />
+	</>
 );
 
-const lineSx = (theme: KoshTheme) => ({
-	display: "flex",
-	justifyContent: "space-between",
-	alignItems: "baseline",
-	gap: 1.5,
-	py: 0.75,
-	borderTop: `1px solid ${theme.vars.palette.kosh.line}`,
-});
-
 /**
- * "What trading cost": the brokers' bills over the period, split by kind —
- * brokerage, the taxes and exchange fees on each trade, demat charges — then
- * by financial year and by share. A part estimated from the rates, rather
- * than listed by the broker, is marked ≈; one ⓘ under the list says how.
- * Whole rupees: paise are noise at this size.
+ * "What trading cost", kept to what a person can act on: the total against
+ * what was traded, one bar of what is set by law (taxes, the exchange's and
+ * SEBI's fees) against what is theirs to cut, and each charge they could cut
+ * with one honest line on how. Every kind, financial year and share is one
+ * press away, in "See every charge". Whole rupees: paise are noise here.
  */
-export const ChargesCard = ({ charges, isPending, failed, onRetry, stale, search, wide }: ChargesCardProps) => {
+export const ChargesCard = ({ charges, isPending, failed, onRetry, stale, search }: ChargesCardProps) => {
+	const [everyOpen, setEveryOpen] = useState(false);
 	if (failed)
 		return (
 			<Banner
@@ -97,101 +81,109 @@ export const ChargesCard = ({ charges, isPending, failed, onRetry, stale, search
 					formatPercent(Number(charges.total) / traded, { decimals: 2 }),
 				)
 			: WORDS.total(formatMoney(charges.total));
-	const largest = Math.max(...charges.kinds.map((k) => Number(k.amount)), 0);
-	const anyWorked = charges.kinds.some((k) => k.worked);
-	const shares = charges.shares.slice(0, TOP_SHARES);
-	const rest = charges.shares.slice(TOP_SHARES);
-	const restTotal = rest.reduce((sum, s) => sum + Number(s.amount), 0);
-	const unassigned = Number(charges.unassigned);
+	const { law, cut } = splitCharges(charges.kinds);
+	const anyWorked = law.worked || cut.worked;
 
 	return (
 		<SectionCard title={WORDS.title} subtitle={subtitle}>
-			<Box
-				aria-busy={stale}
-				sx={[
-					{
-						display: "grid",
-						gridTemplateColumns: wide ? "minmax(0, 3fr) minmax(0, 2fr)" : "minmax(0, 1fr)",
-						columnGap: 4,
-						rowGap: 2.5,
-					},
-					staleSx(stale),
-				]}
-			>
-				<Box sx={{ display: "flex", flexDirection: "column", gap: 1.25, minWidth: 0 }}>
-					{charges.kinds.map((k) => (
-						<CompareBar
-							key={k.kind}
-							label={WORDS.kinds[k.kind]}
-							info={<Explain {...INFO.charges[k.kind]} />}
-							value={largest > 0 ? Number(k.amount) / largest : 0}
-							color={k.kind === "brokerage" ? "accent" : "alt"}
-							figure={
-								<>
-									{k.worked && "≈ "}
-									<Money value={k.amount} />
-								</>
-							}
-						/>
-					))}
+			<Box aria-busy={stale} sx={[{ display: "flex", flexDirection: "column", gap: 2.5 }, staleSx(stale)]}>
+				<SplitBar
+					parts={[
+						{
+							key: "law",
+							label: WORDS.lawTitle,
+							value: law.total,
+							figure: <Figure value={law.total} worked={law.worked} />,
+							color: LAW_COLOR,
+							note: WORDS.lawNote,
+						},
+						{
+							key: "cut",
+							label: WORDS.cutTitle,
+							value: cut.total,
+							figure: <Figure value={cut.total} worked={cut.worked} />,
+							color: CUT_COLOR,
+							note: WORDS.cutNote,
+						},
+					]}
+				/>
+				{cut.kinds.length > 0 ? (
+					<Box
+						component="ul"
+						sx={{
+							listStyle: "none",
+							m: 0,
+							p: 0,
+							display: "grid",
+							gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+							gap: 1.5,
+						}}
+					>
+						{cut.kinds.map((k) => (
+							<Box
+								component="li"
+								key={k.kind}
+								sx={(theme) => ({
+									display: "flex",
+									flexDirection: "column",
+									gap: 0.5,
+									p: 1.75,
+									borderRadius: 2,
+									bgcolor: theme.vars.palette.kosh.surface2,
+								})}
+							>
+								<Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1 }}>
+									<Typography
+										variant="body2"
+										component="h3"
+										sx={{ m: 0, fontWeight: 700, color: "text.primary", display: "flex", alignItems: "center" }}
+									>
+										{WORDS.kinds[k.kind]}
+										<Explain {...INFO.charges[k.kind]} />
+									</Typography>
+									<Typography variant="body2" component="span" sx={{ fontWeight: 700, color: "text.primary" }}>
+										<Figure value={k.amount} worked={k.worked} />
+									</Typography>
+								</Box>
+								<Typography variant="body2" sx={{ m: 0 }}>
+									{WORDS.tips[k.kind]}
+								</Typography>
+							</Box>
+						))}
+					</Box>
+				) : (
+					<Typography variant="body2">{WORDS.nothingToCut}</Typography>
+				)}
+				<Box
+					sx={{
+						display: "flex",
+						flexWrap: "wrap",
+						alignItems: "center",
+						justifyContent: anyWorked ? "space-between" : "flex-end",
+						gap: 1,
+						mt: -0.5,
+					}}
+				>
 					{anyWorked && (
-						<Typography variant="caption" sx={{ mt: 0.5 }}>
+						<Typography variant="caption">
 							{WORDS.worked}
 							<Explain {...INFO.estimated} />
 						</Typography>
 					)}
-				</Box>
-				<Box sx={{ display: "flex", flexDirection: "column", gap: 2.5, minWidth: 0 }}>
-					{charges.years.length > 1 && (
-						<Lines title={WORDS.yearsTitle}>
-							{charges.years.map((y) => (
-								<Box component="li" key={y.year} sx={lineSx}>
-									<Typography variant="body2" component="span">
-										{WORDS.year(y.year)}
-									</Typography>
-									<Money value={y.total} decimals={2} sx={{ fontWeight: 700, fontSize: "0.8125rem" }} />
-								</Box>
-							))}
-						</Lines>
-					)}
-					{(shares.length > 0 || unassigned >= 0.005) && (
-						<Lines title={WORDS.sharesTitle}>
-							{shares.map((s) => (
-								<Box
-									component="li"
-									key={s.instrumentId}
-									sx={[
-										linkedRow,
-										lineSx,
-										(theme) => ({ "&:hover": { bgcolor: theme.vars.palette.kosh.surface2 } }),
-									]}
-								>
-									<Typography variant="body2" component="span" noWrap sx={{ minWidth: 0 }} title={s.name}>
-										<RowLink to={`${scriptPath(s.instrumentId)}${search}`}>{s.symbol || s.name}</RowLink>
-									</Typography>
-									<Money value={s.amount} decimals={2} sx={{ fontWeight: 700, fontSize: "0.8125rem" }} />
-								</Box>
-							))}
-							{rest.length > 0 && (
-								<Box component="li" sx={lineSx}>
-									<Typography variant="body2" component="span" sx={{ color: "text.secondary" }}>
-										{WORDS.moreShares(rest.length)}
-									</Typography>
-									<Money value={restTotal} decimals={2} sx={{ fontWeight: 700, fontSize: "0.8125rem" }} />
-								</Box>
-							)}
-							{unassigned >= 0.005 && (
-								<Box component="li" sx={lineSx}>
-									<Typography variant="body2" component="span">
-										{WORDS.unassigned}
-									</Typography>
-									<Money value={charges.unassigned} decimals={2} sx={{ fontWeight: 700, fontSize: "0.8125rem" }} />
-								</Box>
-							)}
-						</Lines>
-					)}
+					<Button variant="text" onClick={() => setEveryOpen(true)} aria-haspopup="dialog">
+						{WORDS.seeEvery}
+					</Button>
 				</Box>
 			</Box>
+			<ResponsiveDialog
+				open={everyOpen}
+				onClose={() => setEveryOpen(false)}
+				title={WORDS.everyTitle}
+				subtitle={subtitle}
+				maxWidth="md"
+			>
+				<ChargesBreakdown charges={charges} search={search} />
+			</ResponsiveDialog>
 		</SectionCard>
 	);
 };

@@ -85,7 +85,15 @@ test('a statement is checked, added, shown, questioned and undone', async ({ bro
   // ── The answer is a charge, and the Overview says what trading cost ──
   await page.goto(`/overview?in=account:${account.id}`);
   await expect(page.getByText('What trading cost', { exact: true })).toBeVisible();
+  // A charge the broker set is one a person can cut: it is on the card, with a tip.
   await expect(page.getByText('Other charges', { exact: true })).toBeVisible();
+  await expect(page.getByText(/See what these were on your broker’s bills/)).toBeVisible();
+  // Every charge, by kind, year and share, is one press away.
+  await page.getByRole('button', { name: 'See every charge' }).click();
+  const every = page.getByRole('dialog', { name: 'Every charge' });
+  await expect(every.getByText('Other charges', { exact: true })).toBeVisible();
+  await every.getByRole('button', { name: 'Close' }).click();
+  await expect(every).toHaveCount(0);
   await page.goto(`/accounts/${account.id}?tab=statements`);
 
   // ── Undo takes the trades back out; nothing is left held ──

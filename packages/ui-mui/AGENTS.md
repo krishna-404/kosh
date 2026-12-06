@@ -29,7 +29,7 @@ src/<mui group>/   Thin MUI re-exports, one component per file
 - **One look per concept**: a level is always a `LevelBadge`, a person a
   `HolderAvatar`, an amount a `Money`, an explanation an `InfoButton` (ⓘ: a
   drawer from the right, from the bottom on a phone; `InfoPart` for its example and working), what went in against what came of it
-  `BalanceBars`, a change `BeforeAfter`. If a second look appears, fix the kit.
+  `BalanceBars`, one whole cut into parts `SplitBar`, a change `BeforeAfter`. If a second look appears, fix the kit.
 - **The hero card re-points tokens** (`Paper variant="hero"`): children use the
   same components as anywhere else and come out lime/pale-green on deep green.
 - **Kit components take content, not data models**: props are names, amounts
