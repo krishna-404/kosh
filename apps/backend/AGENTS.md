@@ -40,7 +40,7 @@
 | [ADR-B04] | Files Merge On Create | Accepted | Use .merge() on create to capture asynchronous metadata. |
 | [ADR-B05] | Backend Hardening | Accepted | Strict SSRF guards on webhooks, dummy hashes for API keys, and server-side access scoping (per account). |
 | [ADR-B06] | No setOnCreate Beside A Runtime Default | Accepted | Never put a `setOnCreate` column on a table whose `id` uses `ulidWithDefault()` — orchid-orm 1.73 swaps the two values on insert. |
-| [ADR-B07] | Traces Over OTLP (Sentry 11) | Accepted | OpenTelemetry owns tracing (`otel.sdk.ts`): our sampler (`utils/trace_sampler.utils.ts`), spans to Sentry over OTLP (`getOtlpTracesEndpoint`) and to `OTEL_TRACE_EXPORTER_URL`. Sentry handles errors only: never set `tracesSampleRate`; `beforeSendSpan` never sees our spans. Privacy is `utils/scrub_span_exporter.utils.ts` (bound SQL values, client addresses, query strings, ids in names) plus `dataCollection` all off; never turn on pg `enhancedDatabaseReporting`. |
+| [ADR-B07] | Traces Over OTLP (Sentry 11) | Accepted | OpenTelemetry owns tracing (`otel.sdk.ts`): our sampler (`utils/trace_sampler.utils.ts`), spans to Sentry over OTLP (`getOtlpTracesEndpoint`) and to `OTEL_TRACE_EXPORTER_URL`. Sentry handles errors only: never set `tracesSampleRate`; `beforeSendSpan` never sees our spans. Privacy is `utils/scrub_span_exporter.utils.ts` (bound SQL values, client addresses, query strings, ids in names) plus `dataCollection` all off; never turn on pg `enhancedDatabaseReporting`. Sentry's OTLP intake takes the environment from the `deployment.environment` resource but the release only from a `sentry.release` span attribute, stamped on each span at start. |
 
 ## Technical Guidelines
 

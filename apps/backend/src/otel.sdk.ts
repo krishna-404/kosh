@@ -27,6 +27,7 @@ import { nodeProfilingIntegration } from "@sentry/profiling-node";
 const routeOf = (request: { url?: string }): string =>
 	normalizeUrlPath(new URL(request.url ?? "/", "http://kosh").pathname);
 
+const release = buildRelease(env.OTEL_SERVICE_NAME);
 const environment = env.SENTRY_ENVIRONMENT || env.NODE_ENV;
 const profileSessionSampleRate = env.SENTRY_PROFILES_SAMPLE_RATE ?? 0;
 
@@ -37,7 +38,7 @@ Sentry.init({
 	enabled: Boolean(env.SENTRY_DSN),
 	environment,
 	// Always the commit the image was built from; not configurable (see build_release.utils).
-	release: buildRelease(env.OTEL_SERVICE_NAME),
+	release,
 	sampleRate: 1.0,
 	integrations: [
 		Sentry.openTelemetryIntegration(),
@@ -99,18 +100,27 @@ const exporters = [
 export const otelNodeSdk = new NodeSDK({
 	resource: resourceFromAttributes({
 		"service.name": env.OTEL_SERVICE_NAME,
+		// Sentry's OTLP intake reads the environment from here…
 		"deployment.environment": environment,
-		"sentry.release": buildRelease(env.OTEL_SERVICE_NAME),
-		"sentry.environment": environment,
 	}),
 	sampler: traceSampler(env.SENTRY_TRACES_SAMPLE_RATE ?? (isProd ? 0.1 : 1.0)),
 	// The default W3C `traceparent` + `baggage` propagator: the browser sends
 	// `traceparent` beside `sentry-trace` (propagateTraceparent), so its trace
 	// continues here.
-	spanProcessors: exporters.map(
-		(exporter) =>
-			new BatchSpanProcessor({ exporter: scrubbingExporter(exporter) }),
-	),
+	spanProcessors: [
+		// …but the release only from a span attribute (not service.version, not
+		// the resource), so every span is stamped with it as it starts.
+		{
+			onStart: (span) => span.setAttribute("sentry.release", release),
+			onEnd: () => {},
+			forceFlush: () => Promise.resolve(),
+			shutdown: () => Promise.resolve(),
+		},
+		...exporters.map(
+			(exporter) =>
+				new BatchSpanProcessor({ exporter: scrubbingExporter(exporter) }),
+		),
+	],
 	instrumentations: [
 		new ORPCInstrumentation(),
 		// No `enhancedDatabaseReporting`: it would attach every bound value.
