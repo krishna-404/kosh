@@ -159,7 +159,6 @@ export const OVERVIEW = {
 	scripts: {
 		aheadTitle: (b: string): string => `Ahead of ${b}`,
 		behindTitle: (b: string): string => `Behind ${b}`,
-		needsALook: "Needs a look",
 		sameMoney: "same money, same dates",
 		all: (count: number): string => plural(count, "The 1 script", `All ${count} scripts`),
 		accounts: (count: number): string => plural(count, "1 account", `${count} accounts`),

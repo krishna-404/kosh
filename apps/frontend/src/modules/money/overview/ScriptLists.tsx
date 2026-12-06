@@ -152,8 +152,8 @@ const Title = ({ icon, children }: { icon: ReactNode; children: ReactNode }) => 
 
 /**
  * The scripts that did most, in rupees, against the same money in the baseline:
- * the three furthest ahead and the three furthest behind. On a phone only
- * the ones behind are listed — "Needs a look".
+ * the three furthest ahead and the three furthest behind — side by side when
+ * there is room, one above the other on a phone, ahead first.
  */
 export const ScriptLists = ({ holdings, isPending, failed, onRetry, stale, search, phone, wide }: ScriptListsProps) => {
 	const b = useBaseline().short;
@@ -174,9 +174,7 @@ export const ScriptLists = ({ holdings, isPending, failed, onRetry, stale, searc
 	const columns = { display: "grid", gridTemplateColumns: wide ? "repeat(2, minmax(0, 1fr))" : "minmax(0, 1fr)", gap: 2.25 };
 
 	if (isPending || !holdings)
-		return phone ? (
-			<Skeleton variant="rounded" height={232} sx={{ borderRadius: 2.5 }} />
-		) : (
+		return (
 			<Box sx={columns}>
 				<Skeleton variant="rounded" height={214} sx={{ borderRadius: 2.5 }} />
 				<Skeleton variant="rounded" height={214} sx={{ borderRadius: 2.5 }} />
@@ -207,19 +205,6 @@ export const ScriptLists = ({ holdings, isPending, failed, onRetry, stale, searc
 			</Rows>
 		) : (
 			<Nothing side={side} movers={movers} b={b} />
-		);
-
-	if (phone)
-		return (
-			<SectionCard
-				padding="none"
-				title={WORDS.needsALook}
-				subtitle={WORDS.behindTitle(b)}
-				action={all}
-				sx={staleSx(stale)}
-			>
-				{list("behind")}
-			</SectionCard>
 		);
 
 	return (
