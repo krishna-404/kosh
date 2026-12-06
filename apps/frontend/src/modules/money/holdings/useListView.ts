@@ -3,13 +3,13 @@ import { useSearchParams } from "react-router";
 import { type ListView, viewFromParams, withView } from "./holdings.utils";
 
 /**
- * The list's filter and "include sold" choice.
+ * The list's tab: all, ahead, behind, or sold.
  *
- * They are written into the address (`?show=behind&sold=1`, beside the
- * scope) so that opening a script and coming back finds the list as it was
- * left, and a filtered list can be bookmarked. The page itself reads them
- * from its own state: the address only catches up once the router has
- * finished its navigation, and a chip or a tick box must answer at once.
+ * It is written into the address (`?show=behind`, beside the scope) so
+ * that opening a script and coming back finds the list as it was left, and
+ * a tab can be bookmarked. The page itself reads it from its own state: the
+ * address only catches up once the router has finished its navigation, and
+ * a chip must answer at once.
  */
 export const useListView = () => {
 	const [params, setParams] = useSearchParams();
@@ -18,7 +18,7 @@ export const useListView = () => {
 	const change = (patch: Partial<ListView>) => {
 		const next = { ...view, ...patch };
 		setView(next);
-		// Both choices are written every time, so a change made while the last one
+		// The whole view is written every time, so a change made while the last one
 		// is still on its way to the address cannot undo it.
 		setParams((current) => withView(current, next), { replace: true });
 	};

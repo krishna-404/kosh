@@ -18,6 +18,10 @@ export const useReturns = (scope: Scope, period: Period = "all") =>
 export const useHoldings = (scope: Scope, includeSold = false) =>
 	useQuery(orpc.money.holdings.queryOptions({ input: { scope, includeSold }, placeholderData: keepPreviousData }));
 
+/** Every script sold, against the same shares kept instead: what selling saved or cost. */
+export const useSold = (scope: Scope) =>
+	useQuery(orpc.money.sold.queryOptions({ input: { scope }, placeholderData: keepPreviousData }));
+
 /** One script: where it is held, its trades, its price. */
 export const useScript = (instrumentId: string | undefined, scope: Scope) =>
 	useQuery(

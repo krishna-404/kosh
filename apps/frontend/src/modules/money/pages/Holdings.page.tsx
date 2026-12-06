@@ -1,16 +1,13 @@
 import { Typography } from "@connected-repo/ui-mui/data-display/Typography";
-import { Skeleton } from "@connected-repo/ui-mui/feedback/Skeleton";
 import { Button } from "@connected-repo/ui-mui/form/Button";
-import { MenuItem } from "@connected-repo/ui-mui/form/MenuItem";
 import { Banner } from "@connected-repo/ui-mui/kosh/Banner";
 import { EmptyState } from "@connected-repo/ui-mui/kosh/EmptyState";
 import { FilterChips } from "@connected-repo/ui-mui/kosh/FilterChips";
-import { IconAlert, IconCheck, IconFilter, IconTrend } from "@connected-repo/ui-mui/kosh/icons";
+import { IconAlert, IconFilter, IconTrend } from "@connected-repo/ui-mui/kosh/icons";
 import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { Segmented } from "@connected-repo/ui-mui/kosh/Segmented";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { IconButton } from "@connected-repo/ui-mui/navigation/IconButton";
-import { Menu } from "@connected-repo/ui-mui/navigation/Menu";
 import { useMediaQuery, useTheme } from "@connected-repo/ui-mui/theme/useTheme";
 import type { Scope } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { Page } from "@frontend/components/layout/Page";
@@ -19,6 +16,7 @@ import { HOLDINGS, KIND_LABEL } from "@frontend/copy/holdings.copy";
 import { INFO } from "@frontend/copy/info.copy";
 import { MONEY } from "@frontend/copy/money.copy";
 import { NAV, ROUTES } from "@frontend/copy/nav.copy";
+import { SOLD } from "@frontend/copy/sold.copy";
 import { useDirectory } from "@frontend/modules/access/people.queries";
 import { errorWords, firstNameOf } from "@frontend/modules/access/people.utils";
 import { Caveats } from "@frontend/modules/money/components/Caveats";
@@ -32,38 +30,43 @@ import {
 	defaultSort,
 	filterHoldings,
 	isNotFound,
+	type ListFilter,
 	largestGap,
 	makeUp,
 	nextSort,
 	type Sort,
-	type SortKey,
 	type StandingFilter,
 	sortHoldings,
 	visibleCount,
 } from "@frontend/modules/money/holdings/holdings.utils";
 import { ListFooter } from "@frontend/modules/money/holdings/ListFooter";
+import { HoldingsSkeleton, NothingMatches } from "@frontend/modules/money/holdings/ListStates";
 import { MakeUpCard } from "@frontend/modules/money/holdings/MakeUpCard";
+import { SoldView } from "@frontend/modules/money/holdings/SoldView";
+import { SortMenu } from "@frontend/modules/money/holdings/SortMenu";
 import { useListView } from "@frontend/modules/money/holdings/useListView";
-import { useHoldings } from "@frontend/modules/money/money.queries";
+import { useHoldings, useSold } from "@frontend/modules/money/money.queries";
 import { EVERYTHING, useScope } from "@frontend/modules/money/scope";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useBaseline } from "../baseline.queries";
 
-const SORT_KEYS: readonly SortKey[] = ["effect", "value", "return"];
-
 /**
  * Holdings: every script in the accounts being looked at, each judged on its
  * own buys and sells against the same money in the baseline on the same dates —
- * so it is plain which ones carried the selection and which held it back.
+ * so it is plain which ones carried the selection and which held it back. The
+ * Sold tab sets every sale against keeping the same shares instead.
  */
 export default function HoldingsPage() {
 	const theme = useTheme();
 	const phone = useMediaQuery(theme.breakpoints.down("md"));
 	const { scope, setScope } = useScope();
-	// The filter and "include sold" ride in the address beside the scope, and go with every
-	// link to a script — so "back" from one returns to this list as it was left.
-	const { filter, includeSold, change, search } = useListView();
+	// The tab rides in the address beside the scope, and goes with every link to a
+	// script — so "back" from one returns to this list as it was left.
+	const { filter, change, search } = useListView();
+	const showSold = filter === "sold";
+	/** The held scripts' filter; the Sold tab keeps them as they were. */
+	const standing: StandingFilter = showSold ? "all" : filter;
 
 	/** Null until the person picks an order; then the default follows the filter. */
 	const [chosenSort, setChosenSort] = useState<Sort | null>(null);
@@ -73,7 +76,8 @@ export default function HoldingsPage() {
 	const [scopeGone, setScopeGone] = useState(false);
 	const baseline = useBaseline();
 
-	const holdings = useHoldings(scope, includeSold);
+	const holdings = useHoldings(scope);
+	const sold = useSold(scope);
 	const directory = useDirectory();
 
 	// A group or account that is not there any more (deleted, no longer shared):
@@ -101,31 +105,44 @@ export default function HoldingsPage() {
 	const parts = data ? makeUp(data.byClass) : [];
 	// The kind chips are the phone board's; a kind nothing is held in any more filters nothing.
 	const kind = phone && parts.some((part) => part.assetClass === kindChoice) ? kindChoice : "all";
-	const sort = chosenSort ?? defaultSort(filter);
-	const filtered = sortHoldings(filterHoldings(all, filter, kind), sort);
+	const sort = chosenSort ?? defaultSort(standing);
+	const filtered = sortHoldings(filterHoldings(all, standing, kind), sort);
 	const rows = filtered.slice(0, visibleCount(filtered.length, expanded));
-	const held = all.filter((holding) => !holding.sold).length;
-	const listed = Boolean(data) && !data?.flags.empty && all.length > 0;
+	const soldScripts = sold.data?.scripts;
+	/** Sold outright: no longer among the held scripts. */
+	const soldOut = soldScripts?.filter((script) => !script.stillHeld).length ?? 0;
+	const listed = Boolean(data) && !data?.flags.empty && (all.length > 0 || showSold);
 
-	const standingOptions = [
-		{ value: "all", label: HOLDINGS.all(counts.all) },
-		{ value: "ahead", label: HOLDINGS.ahead(counts.ahead), icon: <IconTrend /> },
-		{ value: "behind", label: HOLDINGS.behind(counts.behind), icon: <IconAlert /> },
+	const tabs = [
+		{ value: "all", word: HOLDINGS.tabs.all, count: counts.all, label: HOLDINGS.all(counts.all) },
+		{
+			value: "ahead",
+			word: HOLDINGS.tabs.ahead,
+			count: counts.ahead,
+			label: HOLDINGS.ahead(counts.ahead),
+			icon: <IconTrend />,
+		},
+		{
+			value: "behind",
+			word: HOLDINGS.tabs.behind,
+			count: counts.behind,
+			label: HOLDINGS.behind(counts.behind),
+			icon: <IconAlert />,
+		},
+		{ value: "sold", word: SOLD.tabWord, count: soldScripts?.length, label: SOLD.tab(soldScripts?.length) },
 	] as const;
-	const setFilter = (next: StandingFilter) => change({ filter: next });
+	const setFilter = (next: ListFilter) => change({ filter: next });
 
 	const footer = (
 		<ListFooter
 			shown={rows.length}
 			total={filtered.length}
-			sortKey={sort.key}
-			includeSold={includeSold}
-			onIncludeSold={(on) => change({ includeSold: on })}
+			order={HOLDINGS.sortedBy[sort.key]}
 			onShowAll={() => setExpanded(true)}
 		/>
 	);
 
-	const count = data && listed ? HOLDINGS.count(held, data.scope.accounts, all.length - held) : null;
+	const count = data && listed ? HOLDINGS.count(all.length, data.scope.accounts, soldOut) : null;
 
 	return (
 		<Page
@@ -133,7 +150,7 @@ export default function HoldingsPage() {
 			subtitle={count ? (phone ? count : `${count} ${HOLDINGS.judged(baseline.short)}`) : HOLDINGS.fallbackSubtitle}
 			actions={<ScopePicker value={scope} onChange={pickScope} />}
 			barAction={
-				phone && listed ? (
+				phone && listed && !showSold ? (
 					<IconButton
 						aria-label={`${HOLDINGS.sortLabel}: ${HOLDINGS.sortChoice[sort.key]}`}
 						aria-haspopup="menu"
@@ -192,11 +209,11 @@ export default function HoldingsPage() {
 						</EmptyState>
 					)}
 				</SectionCard>
-			) : all.length === 0 ? (
+			) : all.length === 0 && !showSold ? (
 				<>
 					<Caveats flags={data.flags} />
 					<SectionCard>
-						{includeSold ? (
+						{soldScripts?.length === 0 ? (
 							<EmptyState icon={<IconTrend />} title={HOLDINGS.noTrades.title}>
 								{HOLDINGS.noTrades.body}
 							</EmptyState>
@@ -205,8 +222,8 @@ export default function HoldingsPage() {
 								icon={<IconTrend />}
 								title={HOLDINGS.nothingHeldNow.title}
 								actions={
-									<Button variant="contained" onClick={() => change({ includeSold: true })}>
-										{HOLDINGS.includeSold}
+									<Button variant="contained" onClick={() => setFilter("sold")}>
+										{SOLD.seeSold}
 									</Button>
 								}
 							>
@@ -232,14 +249,18 @@ export default function HoldingsPage() {
 
 					{phone ? (
 						<>
-							<Segmented<StandingFilter>
+							<Segmented<ListFilter>
 								ariaLabel={HOLDINGS.filterLabel(baseline.short)}
 								value={filter}
 								onChange={setFilter}
 								fullWidth
-								options={standingOptions.map(({ value, label }) => ({ value, label }))}
+								// Four tabs share a phone's width: the count goes under each word.
+								options={tabs.map(({ value, word, count }) => ({
+									value,
+									label: <TabLabel word={word} count={count} />,
+								}))}
 							/>
-							{parts.length > 1 && (
+							{parts.length > 1 && !showSold && (
 								<FilterChips<AssetClass | "all">
 									ariaLabel={HOLDINGS.kindFilterLabel}
 									value={kind}
@@ -252,18 +273,20 @@ export default function HoldingsPage() {
 							)}
 						</>
 					) : (
-						<FilterChips<StandingFilter>
+						<FilterChips<ListFilter>
 							ariaLabel={HOLDINGS.filterLabel(baseline.short)}
 							value={filter}
 							onChange={setFilter}
-							options={standingOptions}
+							options={tabs}
 						/>
 					)}
 
-					{filtered.length === 0 ? (
+					{showSold ? (
+						<SoldView scope={scope} phone={phone} search={search} />
+					) : filtered.length === 0 ? (
 						<SectionCard>
 							<NothingMatches
-								filter={filter}
+								filter={standing}
 								kind={kind}
 								anyCompared={counts.ahead + counts.behind > 0}
 								onShowAll={() => {
@@ -296,7 +319,7 @@ export default function HoldingsPage() {
 
 					<Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
 						{/* On a wide screen the column headings carry these ⓘ; a phone's list has no headings. */}
-						{phone && (
+						{phone && !showSold && (
 							<Typography variant="caption" sx={{ color: "text.secondary" }}>
 								{HOLDINGS.judged(baseline.short)}
 								<Explain {...INFO.effect(baseline.words)} />
@@ -307,89 +330,26 @@ export default function HoldingsPage() {
 				</Box>
 			)}
 
-			<Menu
-				anchorEl={sortAnchor}
-				open={sortAnchor !== null}
+			<SortMenu
+				anchor={sortAnchor}
+				current={sort.key}
 				onClose={() => setSortAnchor(null)}
-				anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
-				transformOrigin={{ horizontal: "right", vertical: "top" }}
-				slotProps={{ paper: { sx: { minWidth: 220 } } }}
-			>
-				<Typography
-					component="li"
-					role="presentation"
-					variant="eyebrow"
-					sx={{ display: "block", px: 2, pt: 1, pb: 0.5, color: "text.secondary" }}
-				>
-					{HOLDINGS.sortLabel}
-				</Typography>
-				{SORT_KEYS.map((key) => {
-					const on = sort.key === key;
-					return (
-						<MenuItem
-							key={key}
-							role="menuitemradio"
-							aria-checked={on}
-							selected={on}
-							onClick={() => {
-								// "Effect" goes back to following the filter: furthest behind first under Behind.
-								setChosenSort(key === "effect" ? null : { key, dir: "desc" });
-								setSortAnchor(null);
-							}}
-						>
-							<Box component="span" sx={{ flex: 1 }}>
-								{HOLDINGS.sortChoice[key]}
-							</Box>
-							<IconCheck fontSize="small" aria-hidden sx={{ visibility: on ? "visible" : "hidden" }} />
-						</MenuItem>
-					);
-				})}
-			</Menu>
+				onPick={(key) => {
+					// "Effect" goes back to following the filter: furthest behind first under Behind.
+					setChosenSort(key === "effect" ? null : { key, dir: "desc" });
+					setSortAnchor(null);
+				}}
+			/>
 		</Page>
 	);
 }
 
-interface NothingMatchesProps {
-	filter: StandingFilter;
-	kind: AssetClass | "all";
-	/** Whether any script could be compared with the baseline at all. */
-	anyCompared: boolean;
-	onShowAll: () => void;
-}
-
-/** A filter that leaves no rows says what that means, and offers the way back. */
-const NothingMatches = ({ filter, kind, anyCompared, onShowAll }: NothingMatchesProps) => {
-	const b = useBaseline().short;
-	const back = (
-		<Button variant="outlined" onClick={onShowAll}>
-			{HOLDINGS.showAllScripts}
-		</Button>
-	);
-	if (!anyCompared)
-		return (
-			<EmptyState icon={<IconFilter />} title={HOLDINGS.noneCompared(b).title} actions={back}>
-				{HOLDINGS.noneCompared(b).body}
-			</EmptyState>
-		);
-	if (kind !== "all" && filter !== "all")
-		return (
-			<EmptyState icon={<IconFilter />} title={HOLDINGS.noneOfKind.title} actions={back}>
-				{HOLDINGS.noneOfKind[filter](kind, b)}
-			</EmptyState>
-		);
-	const words = filter === "ahead" ? HOLDINGS.noneAhead(b) : HOLDINGS.noneBehind(b);
-	return (
-		<EmptyState icon={filter === "ahead" ? <IconFilter /> : <IconTrend />} title={words.title} actions={back}>
-			{words.body}
-		</EmptyState>
-	);
-};
-
-/** The page's shape while the first figures load. */
-const HoldingsSkeleton = () => (
-	<>
-		<Skeleton variant="rounded" sx={{ height: { xs: 104, md: 96 }, borderRadius: 2.5 }} />
-		<Skeleton variant="rounded" sx={{ height: 44, width: { xs: "100%", md: 320 }, borderRadius: 6 }} />
-		<Skeleton variant="rounded" sx={{ height: { xs: 420, md: 520 }, borderRadius: 2.5 }} />
-	</>
+/** A phone tab: its word, and under it how many (nothing while that loads). */
+const TabLabel = ({ word, count }: { word: string; count: number | undefined }) => (
+	<Box component="span" sx={{ display: "flex", flexDirection: "column", alignItems: "center", lineHeight: 1.2 }}>
+		<span>{word}</span>
+		<Box component="span" sx={{ fontSize: "0.75rem", fontWeight: 500, fontVariantNumeric: "tabular-nums" }}>
+			{count === undefined ? "\u00a0" : ` ${count}`}
+		</Box>
+	</Box>
 );

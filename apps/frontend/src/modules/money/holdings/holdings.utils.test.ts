@@ -86,29 +86,25 @@ describe("ahead or behind NIFTY", () => {
 
 describe("the list's view in the address", () => {
 	it("reads the plain address as the plain list", () => {
-		expect(viewFromParams(new URLSearchParams(""))).toEqual({ filter: "all", includeSold: false });
-		expect(viewFromParams(new URLSearchParams("show=behind&sold=1"))).toEqual({ filter: "behind", includeSold: true });
-		expect(viewFromParams(new URLSearchParams("show=x&sold=yes"))).toEqual({ filter: "all", includeSold: false });
+		expect(viewFromParams(new URLSearchParams(""))).toEqual({ filter: "all" });
+		expect(viewFromParams(new URLSearchParams("show=behind"))).toEqual({ filter: "behind" });
+		expect(viewFromParams(new URLSearchParams("show=sold"))).toEqual({ filter: "sold" });
+		expect(viewFromParams(new URLSearchParams("show=x&sold=1"))).toEqual({ filter: "all" });
 	});
 
-	it("writes both choices, keeps the scope, and leaves nothing behind for the plain list", () => {
+	it("writes the tab, keeps the scope, and leaves nothing behind for the plain list", () => {
 		const scoped = new URLSearchParams("in=group:01H&over=1y");
-		expect(withView(scoped, { filter: "behind", includeSold: true }).toString()).toBe(
-			"in=group%3A01H&over=1y&show=behind&sold=1",
-		);
-		const back = withView(new URLSearchParams("in=group:01H&show=ahead&sold=1"), { filter: "all", includeSold: false });
+		expect(withView(scoped, { filter: "sold" }).toString()).toBe("in=group%3A01H&over=1y&show=sold");
+		// An old bookmark's "include sold" goes with the next change.
+		const back = withView(new URLSearchParams("in=group:01H&show=ahead&sold=1"), { filter: "all" });
 		expect(back.toString()).toBe("in=group%3A01H");
 		// The address handed in is not changed.
 		expect(scoped.toString()).toBe("in=group%3A01H&over=1y");
 	});
 
 	it("round-trips", () => {
-		for (const view of [
-			{ filter: "all", includeSold: false },
-			{ filter: "ahead", includeSold: true },
-			{ filter: "behind", includeSold: false },
-		] as const)
-			expect(viewFromParams(withView(new URLSearchParams("in=account:1"), view))).toEqual(view);
+		for (const filter of ["all", "ahead", "behind", "sold"] as const)
+			expect(viewFromParams(withView(new URLSearchParams("in=account:1"), { filter }))).toEqual({ filter });
 	});
 });
 

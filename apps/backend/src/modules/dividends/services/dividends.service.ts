@@ -7,7 +7,10 @@ import {
 } from "@backend/modules/corporate-actions/services/holdings.corporate_actions.service";
 import { todayInIndia } from "@backend/modules/metrics/services/dates.metrics";
 import { bumpLedger } from "@backend/modules/metrics/services/series.metrics.service";
-import { setDividendSource } from "@backend/modules/metrics/services/series_sources.metrics";
+import {
+	setDividendSource,
+	setPayoutSource,
+} from "@backend/modules/metrics/services/series_sources.metrics";
 import {
 	atLeast,
 	requireAccess,
@@ -193,6 +196,27 @@ setDividendSource(async (accountId) =>
 		capital: Number(d.capitalAmount),
 		confirmed: d.state === "received",
 	})),
+);
+
+// What a share paid per share on each ex-date: what sold shares would have been paid had they been kept.
+setPayoutSource(async (instrumentIds) =>
+	instrumentIds.length === 0
+		? []
+		: (
+				await db.corporateActions
+					.where({
+						actionType: "dividend",
+						state: "applies",
+						instrumentId: { in: [...instrumentIds] },
+						exDate: { lte: todayInIndia() },
+						amountPerShare: { gt: 0 },
+					})
+					.select("instrumentId", "exDate", "amountPerShare")
+			).map((a) => ({
+				instrumentId: a.instrumentId,
+				date: a.exDate,
+				perShare: Number(a.amountPerShare),
+			})),
 );
 
 export async function listDividends(accountId: string): Promise<DividendList> {

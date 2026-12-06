@@ -12,6 +12,7 @@ import {
 } from "@backend/modules/metrics/services/holdings.metrics.service";
 import { marketSyncEnabled } from "@backend/modules/metrics/services/ledger_changed";
 import { getReturns } from "@backend/modules/metrics/services/returns.metrics.service";
+import { getSold } from "@backend/modules/metrics/services/sold.metrics.service";
 import { rpcPortfolioProcedure } from "@backend/procedures/protected.procedure";
 import {
 	chargesZod,
@@ -27,6 +28,10 @@ import {
 	whatIfInputZod,
 	whatIfZod,
 } from "@connected-repo/zod-schemas/kosh/money.zod";
+import {
+	soldInputZod,
+	soldZod,
+} from "@connected-repo/zod-schemas/kosh/sold.zod";
 import { z } from "zod";
 
 // Value, returns and "the same money elsewhere". Every endpoint takes a
@@ -45,6 +50,12 @@ const holdings = rpcPortfolioProcedure
 	.input(holdingsInputZod)
 	.output(holdingsZod)
 	.handler(({ input }) => getHoldings(input.scope, input.includeSold));
+
+// Every script sold, against the same shares kept instead: did selling pay?
+const sold = rpcPortfolioProcedure
+	.input(soldInputZod)
+	.output(soldZod)
+	.handler(({ input }) => getSold(input.scope));
 
 // One share or fund: where it is held, its buys and sells, its price.
 const script = rpcPortfolioProcedure
@@ -106,6 +117,7 @@ const SYNC_TROUBLE =
 export const moneyRouter = {
 	returns,
 	holdings,
+	sold,
 	script,
 	groups,
 	whatIf,

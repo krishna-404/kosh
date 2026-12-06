@@ -44,28 +44,29 @@ export const standingFromParam = (raw: string | null): StandingFilter =>
 
 // ─── The list's view, in the address ────────────────────────────────────
 
-/** What the list is showing: the ahead/behind filter, and whether sold scripts are listed too. */
+/** A tab of the list: the held scripts (all, ahead, behind), or what has been sold. */
+export type ListFilter = StandingFilter | "sold";
+
+/** What the list is showing. */
 export interface ListView {
-	filter: StandingFilter;
-	includeSold: boolean;
+	filter: ListFilter;
 }
 
 const SHOW_PARAM = "show";
-const SOLD_PARAM = "sold";
 
-/** `?show=behind&sold=1` → the view. Anything else reads as the plain list. */
-export const viewFromParams = (params: URLSearchParams): ListView => ({
-	filter: standingFromParam(params.get(SHOW_PARAM)),
-	includeSold: params.get(SOLD_PARAM) === "1",
-});
+/** `?show=behind` → the view. Anything else reads as the plain list. */
+export const viewFromParams = (params: URLSearchParams): ListView => {
+	const raw = params.get(SHOW_PARAM);
+	return { filter: raw === "sold" ? "sold" : standingFromParam(raw) };
+};
 
 /** The same address query with the view written into it; the plain list leaves nothing behind. */
 export const withView = (params: URLSearchParams, view: ListView): URLSearchParams => {
 	const next = new URLSearchParams(params);
 	if (view.filter === "all") next.delete(SHOW_PARAM);
 	else next.set(SHOW_PARAM, view.filter);
-	if (view.includeSold) next.set(SOLD_PARAM, "1");
-	else next.delete(SOLD_PARAM);
+	// The old "include sold" tick box, now the Sold tab.
+	next.delete("sold");
 	return next;
 };
 

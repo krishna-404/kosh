@@ -267,6 +267,22 @@ export const INFO = {
 		example: ["Reliance Industries shares are one script; NIFTY BeES, an ETF that follows NIFTY 50, is another."],
 	},
 
+	keptInstead: {
+		title: "Kept instead",
+		ask: "How is what selling saved or cost worked out?",
+		body: "Each sale is set against keeping the same shares: what they’d be worth today, plus the dividends they’d have paid since. If that comes to more than the sale brought in, selling cost money; if less, selling saved it.",
+		example: [
+			"You sold 100 shares at ₹500 on 1 Mar 2024: ₹50,000.",
+			"Since then they’ve paid ₹8 a share in dividends, and today they close at ₹620.",
+			"Kept, they’d be worth ₹62,000, plus ₹800 in dividends: ₹62,800. Selling cost ₹12,800.",
+			"Had they closed at ₹400 instead, keeping would have come to ₹40,800, and selling would have saved ₹9,200.",
+		],
+		how: "Each sale on its own date. The shares sold are carried through every split, bonus and merger after it (a merger follows them into the company they became), valued at the latest close, and paid every dividend whose ex-date came after the sale. The sale counts at its price, before charges and tax. What the money from a sale went on to do isn’t part of this: that’s in your other holdings, and in your return.",
+		/** The page's own figures, for `here`. */
+		hereFor: (soldFor: string, worth: string, dividends: string, kept: string, verdict: string): string =>
+			`You sold for ${soldFor}. Kept, the same shares would be worth ${worth} today and would have paid ${dividends} in dividends: ${kept} in all. ${verdict}.`,
+	},
+
 	// ─── Splits, bonuses, mergers and dividends ──────────────────────────
 	beingChecked: {
 		title: "Being checked",

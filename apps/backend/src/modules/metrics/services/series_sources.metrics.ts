@@ -1,4 +1,5 @@
 import type { HoldingEvent } from "@connected-repo/corporate-actions/holdings";
+import type { Payout } from "@connected-repo/corporate-actions/kept";
 import type {
 	DividendPoint,
 	ExternalFlow,
@@ -29,6 +30,17 @@ export const setDividendSource = (source: typeof dividends): void => {
 	dividends = source;
 };
 
+/**
+ * What each of these shares paid per share on its ex-dates, as announced —
+ * what shares that were sold would have been paid had they been kept.
+ * Filled in by the dividends module; until it loads there are none.
+ */
+let payouts: (instrumentIds: readonly string[]) => Promise<Payout[]> =
+	async () => [];
+export const setPayoutSource = (source: typeof payouts): void => {
+	payouts = source;
+};
+
 /** Filled in by the fees module; until it loads nobody is charged anything. */
 let managerFees: (
 	accountId: string,
@@ -47,5 +59,7 @@ export const holdingEventsFor: typeof holdingEvents = (instrumentIds) =>
 	holdingEvents(instrumentIds);
 export const dividendsFor: typeof dividends = (accountId) =>
 	dividends(accountId);
+export const payoutsFor: typeof payouts = (instrumentIds) =>
+	payouts(instrumentIds);
 export const managerFeesFor: typeof managerFees = (accountId, account) =>
 	managerFees(accountId, account);

@@ -44,7 +44,7 @@ const KIND_IN_SENTENCE: Record<AssetClass, string> = {
 
 export const HOLDINGS = {
 	fallbackSubtitle: "Every share and fund in the accounts you’re looking at.",
-	/** "41 scripts in 6 accounts." — and, when sold ones are listed too, "…, and 3 more you’ve sold." */
+	/** "41 scripts in 6 accounts." — and, when some have been sold outright, "…, and 3 more you’ve sold." */
 	count: (held: number, accountCount: number, sold = 0): string =>
 		`${scripts(held)} in ${accounts(accountCount)}${sold > 0 ? `, and ${sold} more you’ve sold` : ""}.`,
 	judged: (b: string): string => `Each is compared with the same money in ${b}, on the same dates.`,
@@ -60,6 +60,8 @@ export const HOLDINGS = {
 	all: (count: number): string => `All ${count}`,
 	ahead: (count: number): string => `Ahead · ${count}`,
 	behind: (count: number): string => `Behind · ${count}`,
+	/** The same tabs on a phone, where the count goes under the word. */
+	tabs: { all: "All", ahead: "Ahead", behind: "Behind" },
 	kindFilterLabel: "Kind of asset",
 	allKinds: "All types",
 
@@ -98,7 +100,6 @@ export const HOLDINGS = {
 		value: "sorted by value",
 		return: "sorted by return",
 	},
-	includeSold: "Include scripts you’ve sold",
 	showAll: (count: number): string => `Show all ${count}`,
 
 	// Nothing to show
@@ -109,7 +110,7 @@ export const HOLDINGS = {
 	},
 	nothingHeldNow: {
 		title: "Nothing is held right now",
-		body: "Everything bought in these accounts has been sold. Include the scripts you’ve sold to see how each did.",
+		body: "Everything bought in these accounts has been sold. See what you sold, and what keeping it would have come to.",
 	},
 	noTrades: {
 		title: "No shares or funds yet",
