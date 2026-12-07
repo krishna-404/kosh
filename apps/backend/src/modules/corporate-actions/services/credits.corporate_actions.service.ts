@@ -13,7 +13,8 @@ import {
 // Shares a broker credited that no known action explains. Each becomes a
 // row for a superadmin — the only way to learn of a bonus on a share NSE's
 // feed does not carry (one listed only on BSE), or of a demerger's new
-// company. Never applied by itself: it is one broker's books.
+// company. Never applied on one broker's books alone: on a share only BSE
+// lists, `verify` reads it with BSE's closes (`readCredit`), which can settle it.
 //
 // Not every credit is the company's doing. Shares arriving where none were
 // held — an IPO allotment, a gift, a transfer in, an ESOP — and shares

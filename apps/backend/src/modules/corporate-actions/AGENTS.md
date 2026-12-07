@@ -7,7 +7,7 @@ anything; only a superadmin (`SUPER_ADMIN_EMAILS`) decides, at `/superadmin/acti
 **The two-source rule.** A row's `state` is `applies` (counted), `review` (waiting, not counted),
 `rejected` or `info` (kept for the record). `verify` makes a row `applies` only when
 `SOURCES_NEEDED` (2) independent `confirmations` agree on the factor **and one is the market**
-(`nse_feed`, `nse_prices`, `nse_isin_change`; for a swap, `nse_announcement` and `market_ratio`). `broker_credit` and `holdings` are one voice
+(`nse_feed`, `nse_prices`, `nse_isin_change`; for a share NSE does not list (`priceSource: bse`), `bse_prices` and `bse_isin_change`; for a swap, `nse_announcement` and `market_ratio`). `broker_credit` and `holdings` are one voice
 between them: the announcement plus a broker's records of it done is the double confirmation;
 brokers' records alone never count, whatever the ratio. A holdings statement dated
 `SETTLED_DAYS` (30) or more after the ex-date that shows the count *without* the action holds it
@@ -28,7 +28,7 @@ Announcements are read only under the share's own ISINs, never by symbol alone. 
 **Flow** (each step one file in `services/`, run in this order by the market sync):
 `feed` (NSE's monthly file, stored verbatim) → `verify` (prices, ISIN changes, credits, holdings
 statements) → `credits` (a broker's share credit no announcement explains becomes a
-`share_credit` row with `source: evidence`, for review) → `swaps` (a held share whose prices
+`share_credit` row with `source: evidence`, for review — except on a share only BSE lists, where `verify` reads it with BSE's closes (`readCredit`): one day that moved by the one whole-share ratio the credit fits makes it a bonus, or a split if the ISIN changed that day, on that ex-date, and it is checked like any other from then on) → `swaps` (a held share whose prices
 stopped, gone from the latest holdings statement, with a never-bought share in its place: a
 `merger` row with `source: evidence` and the whole-number ratio the counts imply — NSE's feed
 carries no mergers) → `filings` (NSE's announcements for both companies, ±45 days around the old

@@ -66,6 +66,10 @@ describe("where an action was confirmed", () => {
 		expect(sourcesWords(["holdings", "nse_isin_change", "superadmin"])).toBe(
 			"Confirmed by the share’s new code on NSE, a broker’s holdings statement and Kosh’s team",
 		);
+		// A share only BSE lists: its prices come first, then the broker's credit.
+		expect(sourcesWords(["broker_credit", "bse_prices"])).toBe(
+			"Confirmed by BSE’s prices and a broker’s share credit",
+		);
 	});
 
 	it("says nothing when no source is listed", () => {

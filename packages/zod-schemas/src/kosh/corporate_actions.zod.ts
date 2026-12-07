@@ -14,6 +14,10 @@ export const CONFIRMATION_SOURCES = [
 	"nse_prices",
 	/** NSE's daily price file: the share took a new ISIN on the ex-date (a face-value change). */
 	"nse_isin_change",
+	/** BSE's daily price file, for a share NSE does not list: the close moved by the factor. */
+	"bse_prices",
+	/** BSE's daily price file, for a share NSE does not list: a new ISIN on the ex-date. */
+	"bse_isin_change",
 	/** A broker credited the shares the action creates, without a trade. */
 	"broker_credit",
 	/** A broker's holdings statement after the ex-date shows the changed count. */

@@ -24,7 +24,7 @@ Data feeds, checked from the build machine on 2026-11-15:
 | NIFTY 50 with dividends | NIFTY TRI endpoint | **closed** (redirects to a login) → use the NAV of a NIFTY 50 index fund instead |
 | Gold | — | use the NAV of a gold fund |
 | BSE prices | BSE's daily price file on `www.bseindia.com` (old `EQ_ISINCODE` zip, UDiFF CSV since 2024), asked for as Kosh | works → prices shares NSE does not list (ADR-029) |
-| BSE corporate actions | BSE API (`api.bseindia.com`) | **closed** (403) → mergers of BSE-only shares are read from holdings swaps and NSE's notices of the other company |
+| BSE corporate actions | BSE API (`api.bseindia.com`) | **closed** (403) → mergers of BSE-only shares are read from holdings swaps and NSE's notices of the other company; bonuses and splits from a broker's share credit with BSE's daily closes (owner, ADR-025) |
 | Mergers | NSE's company announcements on `www.nseindia.in` (record date for the scheme, trading suspended for it, allotment under it) | works → a holdings swap counts on NSE's notice (ADR-025) |
 
 ## 1. Rules that hold in every phase

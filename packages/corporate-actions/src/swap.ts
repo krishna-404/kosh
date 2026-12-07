@@ -25,9 +25,12 @@ const MAX_DENOMINATOR = 20;
 export const wholeShares = (held: number, factor: number): number =>
 	Math.floor(held * factor + 1e-6);
 
-export function swapTerms(out: number, arrived: number): SwapTerms | null {
-	if (!(out > 0) || !(arrived > 0)) return null;
-	// Every ratio, in lowest terms, that gives exactly the count; the simplest first.
+/**
+ * Every ratio, in lowest terms, that turns `out` shares into exactly
+ * `arrived` whole ones — the simplest first.
+ */
+export function ratiosGiving(out: number, arrived: number): { factor: number; ratio: string }[] {
+	if (!(out > 0) || !(arrived > 0)) return [];
 	const ratios: { factor: number; ratio: string }[] = [];
 	for (let q = 1; q <= MAX_DENOMINATOR; q++) {
 		const low = Math.max(1, Math.floor((arrived * q) / out));
@@ -40,6 +43,12 @@ export function swapTerms(out: number, arrived: number): SwapTerms | null {
 				if (!ratios.some((r) => r.ratio === ratio)) ratios.push({ factor: p / q, ratio });
 			}
 	}
+	return ratios;
+}
+
+export function swapTerms(out: number, arrived: number): SwapTerms | null {
+	if (!(out > 0) || !(arrived > 0)) return null;
+	const ratios = ratiosGiving(out, arrived);
 	const simplest = ratios[0];
 	return simplest
 		? { ...simplest, exact: ratios.length === 1 }

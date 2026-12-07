@@ -419,6 +419,105 @@ describe("Corporate actions", () => {
 		expect((await holding())?.quantity).toBe("250");
 	});
 
+	it("on a share only BSE lists, counts a broker's credit that BSE's closes agree with", async () => {
+		// No feed carries it: the bonus is first seen as 100 shares credited.
+		announcements = [];
+		await db.instruments.where({ id: alphax }).update({ priceSource: "bse" });
+		await db.priceBars.createMany(
+			(
+				[
+					["2024-05-29", 552],
+					["2024-05-30", 556],
+					["2024-05-31", 560],
+					["2024-06-03", 280],
+					["2024-06-04", 284],
+				] as const
+			).map(([barDate, close]) => ({
+				instrumentId: alphax,
+				barDate,
+				close: String(close),
+				source: "bse",
+			})),
+		);
+		clearSeriesCache();
+		const batch = await db.importBatches
+			.where({ accountId: account })
+			.select("id")
+			.take();
+		await db.rawShareCredits.create({
+			batchId: batch.id,
+			accountId: account,
+			creditDate: "2024-06-07",
+			isin: ALPHAX,
+			brokerSymbol: "ALPHAX",
+			exchange: "BSE",
+			quantity: "100",
+			brokerRef: "c1",
+			rawRow: {},
+		});
+
+		await syncCorporateActions(); // the credit becomes a row to check
+		await syncCorporateActions(); // BSE's closes speak for it
+		const [bonus] = (
+			await anil.actions.forAccount({ accountId: account })
+		).filter((a) => a.actionType === "bonus");
+		expect(bonus).toMatchObject({
+			state: "applies",
+			exDate: "2024-06-03",
+			sources: ["broker_credit", "bse_prices"],
+		});
+		expect((await holding())?.quantity).toBe("250");
+
+		// Checked again like any other action, it stays counted.
+		await syncCorporateActions();
+		expect((await holding())?.quantity).toBe("250");
+	});
+
+	it("on a share only BSE lists, leaves a credit BSE's closes do not settle to a superadmin", async () => {
+		announcements = [];
+		await db.instruments.where({ id: alphax }).update({ priceSource: "bse" });
+		// The close drifts; nothing moved by a ratio.
+		await db.priceBars.createMany(
+			(
+				[
+					["2024-05-31", 560],
+					["2024-06-03", 548],
+					["2024-06-04", 551],
+				] as const
+			).map(([barDate, close]) => ({
+				instrumentId: alphax,
+				barDate,
+				close: String(close),
+				source: "bse",
+			})),
+		);
+		const batch = await db.importBatches
+			.where({ accountId: account })
+			.select("id")
+			.take();
+		await db.rawShareCredits.create({
+			batchId: batch.id,
+			accountId: account,
+			creditDate: "2024-06-07",
+			isin: ALPHAX,
+			brokerSymbol: "ALPHAX",
+			exchange: "BSE",
+			quantity: "100",
+			brokerRef: "c1",
+			rawRow: {},
+		});
+		await syncCorporateActions();
+		await syncCorporateActions();
+		const boss = await signUpSuperadmin("superadmin-actions@kosh.test");
+		expect(await boss.actions.review.list({ state: "review" })).toEqual([
+			expect.objectContaining({
+				actionType: "share_credit",
+				source: "evidence",
+			}),
+		]);
+		expect((await holding())?.quantity).toBe("150");
+	});
+
 	it("takes a holdings statement as the second source, and tells the person when a share is being checked", async () => {
 		await syncCorporateActions();
 		await anil.imports.apply(

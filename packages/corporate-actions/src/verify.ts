@@ -1,3 +1,5 @@
+import { ratiosGiving } from "./swap.js";
+
 // Can a second, independent source confirm an action? Pure checks: each
 // takes what that source shows and says whether it points to the same
 // factor. None of them is trusted alone.
@@ -90,4 +92,60 @@ export function ratioVerdict(
 	const gap = closeOld / (closeNew * factor) - 1;
 	if (gap >= -0.1 && gap <= 0.03) return "agrees";
 	return gap > 0.05 || gap < -0.2 ? "disagrees" : "unclear";
+}
+
+/** What a broker's credit and the exchange's closes say together about a share no feed announces. */
+export interface CreditReading {
+	/** The day the close moved: the ex-date. */
+	exDate: string;
+	/** New shares per share held. */
+	factor: number;
+	/** "1:1" style, new shares for old. */
+	ratio: string;
+	closeBefore: number;
+	closeOnExDate: number;
+}
+
+/**
+ * A share only BSE lists has no announcement Kosh can read, so a bonus or a
+ * split there is first seen as a broker crediting shares. The exchange's
+ * closes can speak for it: among the days around the credit (oldest first),
+ * exactly one must have moved too far to be ordinary trading, and exactly one
+ * whole-share ratio that turns `held` into `after` must match that move. A
+ * small holding fits many ratios and a thin share can jump on its own: then
+ * this says nothing, and a reviewer decides.
+ */
+export function readCredit(
+	held: number,
+	after: number,
+	closes: readonly { date: string; close: number }[],
+): CreditReading | null {
+	if (!(held > 0) || !(after > held)) return null;
+	const jumps: { exDate: string; before: number; on: number }[] = [];
+	let before: number | null = null;
+	for (const on of closes) {
+		if (
+			before !== null &&
+			before > 0 &&
+			on.close > 0 &&
+			Math.abs(on.close / before - 1) > TOLERANCE
+		)
+			jumps.push({ exDate: on.date, before, on: on.close });
+		before = on.close;
+	}
+	const jump = jumps.length === 1 ? jumps[0] : undefined;
+	if (!jump) return null;
+	const fitting = ratiosGiving(held, after).filter((r) =>
+		priceConfirms(r.factor, jump.before, jump.on),
+	);
+	const only = fitting.length === 1 ? fitting[0] : undefined;
+	return only
+		? {
+				exDate: jump.exDate,
+				factor: only.factor,
+				ratio: only.ratio,
+				closeBefore: jump.before,
+				closeOnExDate: jump.on,
+			}
+		: null;
 }

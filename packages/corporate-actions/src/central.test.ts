@@ -6,6 +6,7 @@ import {
 	creditFactor,
 	holdingsConfirm,
 	priceConfirms,
+	readCredit,
 	sameShareLine,
 } from "./verify.js";
 
@@ -163,6 +164,43 @@ describe("second sources", () => {
 		expect(sameShareLine("INE262H01013", "INE262H01021")).toBe(true);
 		expect(sameShareLine("INE262H01013", "INE262H01013")).toBe(false);
 		expect(sameShareLine("INE262H01013", "INE736A01011")).toBe(false);
+	});
+});
+
+describe("a credit on a share only BSE lists, read with BSE's closes", () => {
+	// Made-up closes for a thin share: ordinary days, then a 1:1 bonus halves it.
+	const closes = [
+		{ date: "2025-03-03", close: 412 },
+		{ date: "2025-03-04", close: 405.5 },
+		{ date: "2025-03-05", close: 418 },
+		{ date: "2025-03-06", close: 209.4 },
+		{ date: "2025-03-07", close: 214 },
+	];
+
+	it("finds the day the close moved and the one ratio that gives the credited count", () => {
+		expect(readCredit(36, 72, closes)).toEqual({
+			exDate: "2025-03-06",
+			factor: 2,
+			ratio: "2:1",
+			closeBefore: 418,
+			closeOnExDate: 209.4,
+		});
+		// 3 for 2: 100 shares became 150, and the close fell by a third.
+		const thirdOff = closes.map((c, i) => (i >= 3 ? { ...c, close: 278.7 } : c));
+		expect(readCredit(100, 150, thirdOff)).toMatchObject({ factor: 1.5, ratio: "3:2" });
+	});
+
+	it("says nothing when the closes jump twice, never, or not by a ratio the count fits", () => {
+		const twice = [...closes, { date: "2025-03-10", close: 290 }];
+		expect(readCredit(36, 72, twice)).toBeNull();
+		expect(readCredit(36, 72, closes.slice(0, 3))).toBeNull();
+		// 36 shares that became 54 is 3:2, but the close halved: they disagree.
+		expect(readCredit(36, 54, closes)).toBeNull();
+		// A small holding fits many ratios: 7 shares that became 10 are 3:2, 10:7, 13:9… — all
+		// near the move, so a reviewer decides.
+		const thirdOff = closes.map((c, i) => (i >= 3 ? { ...c, close: 278.7 } : c));
+		expect(readCredit(7, 10, thirdOff)).toBeNull();
+		expect(readCredit(0, 10, closes)).toBeNull();
 	});
 });
 
