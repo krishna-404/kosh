@@ -149,7 +149,10 @@ Rules, enforced by `yarn lint:design` (blocking in CI):
 - The Overview and an account's Returns tab compare with the same money in one card
   (`account/tabs/returns/SameMoneyCard.tsx`): the chart, a line per baseline (would
   be, a year, the gap as a bar and in rupees) and, inside it, how the money moved
-  (`MoneyMoved` with `inside`). The ahead/behind lists follow it, each ending in
+  (`MoneyMoved` with `inside`). A script's price chart (`holdings/PriceCard.tsx`) draws the main
+  baseline from the same price and pins each buy, add and sale (up for money in,
+  down for out) and each split, bonus or merger (a diamond: `ChartPin.event`) from
+  its history (`price_pins.utils.ts`); dividends are not pinned. The ahead/behind lists follow it, each ending in
   "See all N", a link to Holdings' matching tab (`standingSearch`).
 - Comparisons are against the person's main baseline: the server puts it
   first in `benchmarks`; words take its name from `useBaseline()`

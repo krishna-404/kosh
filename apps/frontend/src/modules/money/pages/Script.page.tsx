@@ -106,7 +106,7 @@ export default function ScriptPage() {
 		</>
 	);
 	const sameMoney = <SameMoneyCard holding={holding} when={when} picked={span.range !== null} />;
-	const price = <PriceCard name={holding.name} chart={chart} when={when} />;
+	const price = <PriceCard name={holding.name} chart={chart} history={history} when={when} />;
 	const heldIn = <HeldInCard heldIn={holding.heldIn} />;
 	const about = <AboutScriptCard holding={holding} />;
 	const whatHappened = <HistoryCard history={history} />;

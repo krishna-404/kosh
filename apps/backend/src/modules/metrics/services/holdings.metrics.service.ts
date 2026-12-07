@@ -38,6 +38,8 @@ const trim = (n: number): string => String(Math.round(n * 1e6) / 1e6);
 interface Built {
 	holdings: Holding[];
 	closes: Map<string, CloseSeries>;
+	/** The main baseline's closes, every script was set against. */
+	baselineCloses: CloseSeries | undefined;
 	labels: Map<
 		string,
 		{ label: string; broker: Holding["heldIn"][number]["broker"] }
@@ -85,7 +87,12 @@ export async function buildHoldings(
 	described: FiguresWindow,
 ): Promise<Built> {
 	if (selection.start === null)
-		return { holdings: [], closes: new Map(), labels: new Map() };
+		return {
+			holdings: [],
+			closes: new Map(),
+			baselineCloses: undefined,
+			labels: new Map(),
+		};
 	const today = selection.today;
 	const flowsTo = tradesByShare(selection);
 	const atStart = heldOn(selection, w.from);
@@ -215,7 +222,7 @@ export async function buildHoldings(
 		(a, b) =>
 			Number(b.value) - Number(a.value) || a.symbol.localeCompare(b.symbol),
 	);
-	return { holdings, closes, labels };
+	return { holdings, closes, baselineCloses, labels };
 }
 
 export async function getHoldings(

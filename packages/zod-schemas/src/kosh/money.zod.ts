@@ -361,8 +361,16 @@ export const scriptZod = z.object({
 	window: figuresWindowZod,
 	/** Everything that ever happened to it, newest first, whatever the window. */
 	history: z.array(shareEventZod),
-	/** Its closes over the window, from its first buy when that is later. */
-	chart: z.object({ dates: z.array(z.string()), closes: z.array(z.number()) }),
+	/**
+	 * Its closes over the window, from its first buy when that is later, and
+	 * the main baseline's on the same days (its last close by then; null
+	 * before its first).
+	 */
+	chart: z.object({
+		dates: z.array(z.string()),
+		closes: z.array(z.number()),
+		baseline: z.array(z.number().nullable()),
+	}),
 });
 export type Script = z.infer<typeof scriptZod>;
 

@@ -1,3 +1,4 @@
+import { closeOn } from "@backend/modules/market-data/services/prices.market.service";
 import type {
 	DateRange,
 	Period,
@@ -12,7 +13,7 @@ import { describeWindow, windowFor } from "./window.metrics";
 
 // One script across the accounts in view: its figures over the header's
 // window (as on Holdings), everything that ever happened to it, and its
-// price over the window.
+// price over the window beside the main baseline's on the same days.
 
 /** The most points the price chart gets; longer spans are sampled evenly. */
 const CHART_POINTS = 180;
@@ -27,7 +28,7 @@ export async function getScript(
 	const selection = await loadSelection(scope.accountIds);
 	const w = windowFor(selection, period, range);
 	const window = describeWindow(selection, w);
-	const { holdings, closes, labels } = await buildHoldings(
+	const { holdings, closes, baselineCloses, labels } = await buildHoldings(
 		selection,
 		w,
 		window,
@@ -65,6 +66,10 @@ export async function getScript(
 		holding,
 		window,
 		history,
-		chart: { dates: sampled.map((p) => p.d), closes: sampled.map((p) => p.c) },
+		chart: {
+			dates: sampled.map((p) => p.d),
+			closes: sampled.map((p) => p.c),
+			baseline: sampled.map((p) => closeOn(baselineCloses, p.d)),
+		},
 	};
 }

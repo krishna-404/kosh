@@ -10,7 +10,8 @@ import { useState } from "react";
 /**
  * The value chart's newer states for the gallery: a short window drawn a
  * point a day, pins where money went in or out (one, several on a day, a
- * crowded week grouped into one pin), and a period picked on the chart.
+ * crowded week grouped into one pin, a day with no money moved as a
+ * diamond), and a period picked on the chart.
  */
 
 // Three months, a point a day, with money put in and taken out along the way.
@@ -25,6 +26,8 @@ const SAMPLE = (() => {
 		{ date: "2026-10-21", amount: 10_000, count: 1 },
 		{ date: "2026-10-22", amount: 10_000, count: 1 },
 		{ date: "2026-11-10", amount: -80_000, count: 1 },
+		// No money moved: a bonus, drawn as a diamond.
+		{ date: "2026-11-24", amount: 0, count: 1, event: true },
 	];
 	const added = new Map(pins.map((pin) => [pin.date, pin.amount]));
 	const dates: string[] = [];
@@ -47,7 +50,8 @@ const SAMPLE = (() => {
 
 const pins: ChartPins = {
 	items: SAMPLE.pins,
-	describe: (pin) => MONEY.chartPin(formatMoney(Math.abs(pin.amount)), pin.amount > 0, pin.count),
+	describe: (pin) =>
+		pin.event ? "A 1:1 bonus" : MONEY.chartPin(formatMoney(Math.abs(pin.amount)), pin.amount > 0, pin.count),
 	heading: MONEY.chartPins,
 	more: MONEY.chartPinsMore,
 };

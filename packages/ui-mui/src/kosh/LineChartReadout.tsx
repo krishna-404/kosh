@@ -66,7 +66,7 @@ export const LineChartReadout = ({ date, rows, pins, describePin, formatValue, f
 			{describePin &&
 				pins.map((pin) => (
 					<Box key={pin.date} sx={{ display: "flex", alignItems: "center", gap: 0.75, pt: 0.5 }}>
-						<PinGlyph amount={pin.amount} />
+						<PinGlyph amount={pin.amount} event={pin.event} />
 						<Typography variant="caption" sx={{ color: "text.primary", fontWeight: 600 }}>
 							{/* A sampled point stands for several days: say which one. */}
 							{pin.date === date ? describePin(pin) : `${formatDate(pin.date)}: ${describePin(pin)}`}

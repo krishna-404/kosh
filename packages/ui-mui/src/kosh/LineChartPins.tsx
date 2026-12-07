@@ -6,7 +6,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { radii } from "../theme/tokens";
 import type { PinGroup } from "./line-chart-geometry";
 
-/** A day money went in or out, as `LineChart` draws it under the plot. */
+/** A day money went in or out, or something else happened, as `LineChart` draws it under the plot. */
 export interface ChartPin {
 	/** ISO date (YYYY-MM-DD). */
 	date: string;
@@ -14,6 +14,8 @@ export interface ChartPin {
 	amount: number;
 	/** How many movements it adds up (several on one day are netted). */
 	count: number;
+	/** No money moved: something happened (a split, a bonus), drawn as a diamond. */
+	event?: boolean;
 }
 
 /** The pins and their words: the chart has none of its own. */
@@ -40,8 +42,8 @@ export const PIN_GAP = 18;
 /** A group's readout lists this many, then says how many more. */
 const LISTED = 6;
 
-/** In points up, out points down: the direction says which, not the colour. */
-export const PinGlyph = ({ amount, size = 12 }: { amount: number; size?: number }) => (
+/** In points up, out points down: the direction says which, not the colour. Anything else is a diamond. */
+export const PinGlyph = ({ amount, event, size = 12 }: { amount: number; event?: boolean; size?: number }) => (
 	<Box
 		component="svg"
 		viewBox="0 0 12 12"
@@ -52,9 +54,13 @@ export const PinGlyph = ({ amount, size = 12 }: { amount: number; size?: number 
 	>
 		<Box
 			component="polygon"
-			points={amount >= 0 ? "6,1 11.5,10.5 0.5,10.5" : "0.5,1.5 11.5,1.5 6,11"}
+			points={event ? "6,0.5 11.5,6 6,11.5 0.5,6" : amount >= 0 ? "6,1 11.5,10.5 0.5,10.5" : "0.5,1.5 11.5,1.5 6,11"}
 			sx={(theme: Theme) => ({
-				fill: amount >= 0 ? theme.vars.palette.kosh.accent : theme.vars.palette.kosh.ink2,
+				fill: event
+					? theme.vars.palette.kosh.sun
+					: amount >= 0
+						? theme.vars.palette.kosh.accent
+						: theme.vars.palette.kosh.ink2,
 				stroke: theme.vars.palette.kosh.surface,
 				strokeWidth: 1,
 				strokeLinejoin: "round",
@@ -197,7 +203,7 @@ export const PinStrip = ({ groups, pins, formatDate, top, width }: PinStripProps
 							"&.Mui-focusVisible": { boxShadow: `0 0 0 2px ${theme.vars.palette.kosh.accent}` },
 						})}
 					>
-						{single ? <PinGlyph amount={single.amount} /> : <GroupGlyph count={group.members.length} />}
+						{single ? <PinGlyph amount={single.amount} event={single.event} /> : <GroupGlyph count={group.members.length} />}
 					</ButtonBase>
 				);
 			})}
@@ -229,7 +235,7 @@ export const PinStrip = ({ groups, pins, formatDate, top, width }: PinStripProps
 					)}
 					{shown.members.slice(0, LISTED).map((pin) => (
 						<Box key={pin.date} sx={{ display: "flex", alignItems: "center", gap: 0.75, py: 0.125 }}>
-							<PinGlyph amount={pin.amount} />
+							<PinGlyph amount={pin.amount} event={pin.event} />
 							<Typography variant="caption" sx={{ color: "text.secondary", whiteSpace: "nowrap" }}>
 								{formatDate(pin.date)}
 							</Typography>

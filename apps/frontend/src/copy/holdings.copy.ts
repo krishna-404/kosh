@@ -230,6 +230,18 @@ export const SCRIPT = {
 	priceSummary: (name: string, from: string, to: string, first: string, last: string): string =>
 		`${name}’s closing price from ${from} to ${to}: from ${first} to ${last}.`,
 	noPrices: "No market prices for it yet.",
+	/** The baseline's line on the price chart: started at the same price, so the two lines part only as they move. */
+	priceBaseline: (b: string): string => `${b}, from the same price`,
+	/** Under the chart: "Over these days the price is up 12.0% and NIFTY 50 up 8.0%." */
+	priceAgainst: (price: string, b: string, base: string): string =>
+		`Over these days the price is ${price} and ${b} ${base}.`,
+	/** A change in words: "up 12.0%", "down 3.1%", "level". */
+	upBy: (pct: string): string => `up ${pct}`,
+	downBy: (pct: string): string => `down ${pct}`,
+	level: "level",
+	/** The pins under the chart. */
+	pricePins: "What you did",
+	pricePinsMore: (count: number): string => `and ${count} more`,
 
 	// Where it's held
 	heldTitle: "Where it’s held",
@@ -256,6 +268,8 @@ export const SCRIPT = {
 		dividends: "Dividends",
 	},
 	bought: "Bought",
+	/** A buy after the first: more of a share already bought. */
+	added: "Added",
 	sold: "Sold",
 	/** "Bought 299 at ₹834.50" */
 	tradeLine: (side: string, quantity: string, price: string): string => `${side} ${quantity} at ${price}`,
