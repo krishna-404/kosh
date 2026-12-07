@@ -35,7 +35,7 @@ interface TeamDigest {
 }
 
 /** Symbols of shares someone holds (bought more than sold) that have no price at all. */
-async function heldWithoutPrices(): Promise<string[]> {
+export async function heldWithoutPrices(): Promise<string[]> {
 	const live = db.trades.unscope("default").where({ isLive: true });
 	const unpriced = await db.instruments
 		.where({ slug: null })

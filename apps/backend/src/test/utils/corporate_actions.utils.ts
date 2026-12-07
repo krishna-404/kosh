@@ -10,6 +10,7 @@ import { proposeSwaps } from "@backend/modules/corporate-actions/services/swaps.
 import { verifyActions } from "@backend/modules/corporate-actions/services/verify.corporate_actions.service";
 import { settleDividends } from "@backend/modules/dividends/services/dividends.service";
 import type { FetchedFile } from "@backend/modules/market-data/services/fetcher.market";
+import { teamRouter } from "@backend/modules/team/team.router";
 import {
 	createUserAndLogin,
 	userLogin,
@@ -110,5 +111,6 @@ export async function signUpSuperadmin(email: SuperadminAddress) {
 	return {
 		id: session.user.id,
 		actions: createRouterClient(corporateActionsRouter, { context: session }),
+		team: createRouterClient(teamRouter, { context: session }),
 	};
 }

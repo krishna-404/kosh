@@ -16,6 +16,7 @@ export const NAV = {
 	/** Kosh's own team: shown only to its reviewers. */
 	sectionTeam: "Kosh’s team",
 	reviewActions: "Corporate actions",
+	feeds: "Data feeds",
 	profile: "Profile and settings",
 	signOut: "Sign out",
 } as const;
@@ -33,6 +34,8 @@ export const ROUTES = {
 	 * sends that exact path to the backend's superadmin MCP, not to the app.
 	 */
 	reviewActions: "/superadmin/actions",
+	/** Kosh's team's view of every source and job. */
+	feeds: "/superadmin/feeds",
 	profile: "/profile",
 	notifications: "/profile/notifications",
 } as const;

@@ -12,6 +12,7 @@ import {
 	recordSource,
 	watchSource,
 } from "@backend/modules/team/services/health.team.service";
+import { teamRouter } from "@backend/modules/team/team.router";
 import { defaultContext } from "@backend/test/setup";
 import { signUpSuperadmin } from "@backend/test/utils/corporate_actions.utils";
 import { createRouterClient } from "@orpc/server";
@@ -53,10 +54,40 @@ const health = (source: string) =>
 
 describe("Kosh's team", () => {
 	let boss: string;
+	let bossTeam: Awaited<ReturnType<typeof signUpSuperadmin>>["team"];
 
 	beforeEach(async () => {
 		vi.mocked(tbus.publish).mockClear();
-		boss = (await signUpSuperadmin("superadmin-team@kosh.test")).id;
+		const signedIn = await signUpSuperadmin("superadmin-team@kosh.test");
+		boss = signedIn.id;
+		bossTeam = signedIn.team;
+	});
+
+	it("shows the team every source and job, failing first, and no one else", async () => {
+		await recordSource("fund_prices", []);
+		await recordSource("nse_prices", ["NSE answered 503 for 2025-01-01"]);
+		const feeds = await bossTeam.feeds();
+		const mine = feeds.sources.filter((s) =>
+			["fund_prices", "nse_prices"].includes(s.source),
+		);
+		expect(mine).toMatchObject([
+			{
+				source: "nse_prices",
+				name: "NSE’s daily price files",
+				kind: "source",
+				ok: false,
+				failures: 1,
+				lastError: "NSE answered 503 for 2025-01-01",
+			},
+			{ source: "fund_prices", ok: true, failures: 0 },
+		]);
+		expect(
+			feeds.sources.findIndex((s) => s.source === "nse_prices"),
+		).toBeLessThan(feeds.sources.findIndex((s) => s.source === "fund_prices"));
+
+		if (!defaultContext) throw new Error("defaultContext not initialized");
+		const someone = createRouterClient(teamRouter, { context: defaultContext });
+		await expect(someone.feeds()).rejects.toMatchObject({ status: 403 });
 	});
 
 	it("tells the team once when a source fails twice running, and again only after it worked", async () => {

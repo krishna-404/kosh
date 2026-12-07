@@ -13,3 +13,5 @@ someone who can review.
   (`underLock` records after it).
 - **The daily list carries no amounts and no one's name**: shares, kinds, counts. A new kind of
   thing waiting on the team is one more numbered section in `digest.team.service.ts`.
+- **The team's feeds page** (`feeds.team.service.ts`, router `team.feeds`, superadmins only) reads
+  the same `source_health` rows plus price dates; a new source shows there once it is watched.

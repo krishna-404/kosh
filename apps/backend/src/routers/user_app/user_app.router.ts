@@ -14,6 +14,7 @@ import { accessRouter } from "@backend/modules/portfolio/access.router";
 import { portfolioRouter } from "@backend/modules/portfolio/portfolio.router";
 import { questionsRouter } from "@backend/modules/questions/questions.router";
 import { realtimeRouter } from "@backend/modules/realtime/realtime.router";
+import { teamRouter } from "@backend/modules/team/team.router";
 import { meRouter } from "@backend/modules/users/me.user_app.router";
 import { rpcPublicProcedure } from "@backend/procedures/public.procedure";
 import type {
@@ -65,6 +66,7 @@ export const userAppRouter = {
 	portfolio: portfolioRouter,
 	questions: questionsRouter,
 	realtime: realtimeRouter,
+	team: teamRouter,
 };
 
 export type UserAppRouter = RouterClient<typeof userAppRouter>;
