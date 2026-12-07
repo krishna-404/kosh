@@ -19,7 +19,8 @@ import { QuestionsSection } from "./components/QuestionsSection";
 import { UploadArea, type UploadAreaHandle } from "./components/UploadArea";
 import { UploadPreviewDialog } from "./components/UploadPreviewDialog";
 import { UploadsCard } from "./components/UploadsCard";
-import { useUploads } from "./statements.queries";
+import { needsFiles } from "./plan.utils";
+import { useHistory, useUploads } from "./statements.queries";
 import { canUploadTo } from "./statements.utils";
 import { useStatementActions } from "./useStatementActions";
 import { useUploadFlow } from "./useUploadFlow";
@@ -55,6 +56,7 @@ export const StatementsTab = ({ accountId, canEdit }: StatementsTabProps) => {
 
 	const directory = useDirectory();
 	const uploads = useUploads(accountId);
+	const plan = useHistory(accountId).data?.plan;
 	const actions = useStatementActions();
 	const area = useRef<UploadAreaHandle>(null);
 	const questionsTop = useRef<HTMLDivElement>(null);
@@ -136,9 +138,11 @@ export const StatementsTab = ({ accountId, canEdit }: StatementsTabProps) => {
 		</Box>
 	);
 	const uploadsCard = <UploadsCard accountId={accountId} canEdit={canEdit} actions={actions} atFirst={phone ? 3 : 5} />;
-	const history = <HistoryCard accountId={accountId} />;
 	// An account at a connectable broker can be kept up to date from the broker itself.
 	const accountBroker = account?.broker;
+	const history = <HistoryCard accountId={accountId} broker={accountBroker ?? null} />;
+	// While a file is missing, what to download next leads the tab; once none is, it sits with the record.
+	const missing = plan ? needsFiles(plan) : false;
 	const connection =
 		accountBroker && isConnectableBroker(accountBroker) ? (
 			<ConnectionCard accountId={accountId} broker={accountBroker} />
@@ -150,7 +154,13 @@ export const StatementsTab = ({ accountId, canEdit }: StatementsTabProps) => {
 			<DownloadGuide broker={account.broker} openAtFirst={lead} />
 		) : null;
 	const dialog = canEdit && (
-		<UploadPreviewDialog flow={flow} broker={broker} onChooseAnother={() => area.current?.open()} />
+		<UploadPreviewDialog
+			accountId={accountId}
+			flow={flow}
+			accountBroker={accountBroker ?? null}
+			broker={broker}
+			onChooseAnother={() => area.current?.open()}
+		/>
 	);
 
 	const column = { display: "flex", flexDirection: "column", gap: 2, minWidth: 0 } as const;
@@ -160,13 +170,14 @@ export const StatementsTab = ({ accountId, canEdit }: StatementsTabProps) => {
 		return (
 			<Box sx={column}>
 				{connection}
+				{missing && history}
 				{guide}
 				{lead && uploadArea}
 				{nothingHere}
 				{questions}
 				{uploadsCard}
 				{!lead && uploadArea}
-				{history}
+				{!missing && history}
 				{splits}
 				<AccountTodayCard accountId={accountId} />
 				{dialog}
@@ -176,13 +187,14 @@ export const StatementsTab = ({ accountId, canEdit }: StatementsTabProps) => {
 	// Wide: questions and the record on the left; uploading, the uploads and today's figures on the right.
 	return (
 		<Box sx={{ ...column, gap: 2.5 }}>
+		{missing && history}
 		{guide}
 		<Box sx={{ display: "flex", alignItems: "flex-start", gap: 2.5 }}>
 			<Box sx={{ ...column, flex: 1, gap: 1.75 }}>
 				{lead && uploadArea}
 				{nothingHere}
 				{questions}
-				{history}
+				{!missing && history}
 				{splits}
 			</Box>
 			<Box component="aside" sx={{ ...column, width: 360, flex: "none" }}>

@@ -1,4 +1,4 @@
-import { formatDate, formatDay, formatMonth, formatWhen } from "@connected-repo/ui-mui/format/date";
+import { formatDate, formatDay, formatWhen } from "@connected-repo/ui-mui/format/date";
 import { formatMoney, groupIndian } from "@connected-repo/ui-mui/format/money";
 import type { Broker } from "@connected-repo/zod-schemas/enums.zod";
 import {
@@ -11,7 +11,7 @@ import {
 	type Upload,
 } from "@connected-repo/zod-schemas/kosh/statements.zod";
 import { BROKER_LABEL } from "@frontend/copy/levels.copy";
-import { HISTORY, QUESTIONS, UPLOAD, UPLOADS } from "@frontend/copy/statements.copy";
+import { QUESTIONS, UPLOAD, UPLOADS } from "@frontend/copy/statements.copy";
 
 /**
  * The thinking behind the "Statements and questions" tab that needs no
@@ -194,7 +194,7 @@ export const previewHeadline = (preview: StatementPreview): string | null => {
 };
 
 export interface PreviewFact {
-	key: "new" | "duplicate" | "sameElsewhere" | "questions" | "error";
+	key: "new" | "dates" | "duplicate" | "sameElsewhere" | "questions" | "error";
 	text: string;
 	/** `plain` is simply so; `ask` and `bad` want the person's eye. */
 	tone: "plain" | "ask" | "bad";
@@ -208,9 +208,12 @@ export interface PreviewFact {
 export const previewFacts = (
 	summary: StatementPreview["summary"],
 	kind: StatementKind | null = null,
+	covers: StatementPreview["covers"] = null,
 ): PreviewFact[] => {
 	const facts: PreviewFact[] = [];
 	if (summary.new > 0) facts.push({ key: "new", text: UPLOAD.facts.new(summary.new), tone: "plain" });
+	// No new lines, but dates nothing covered yet: they go in as covered.
+	else if (covers) facts.push({ key: "dates", text: UPLOAD.datesOnly(spanWords(covers)), tone: "plain" });
 	if (summary.duplicate > 0)
 		facts.push({ key: "duplicate", text: UPLOAD.facts.duplicate(summary.duplicate), tone: "plain" });
 	if (summary.sameElsewhere)
@@ -235,22 +238,28 @@ interface ProblemWords {
 	tryThis: string | null;
 }
 
+/** The dates a file covers: what its title says, else the span of its lines. */
+export const fileDates = (preview: Pick<StatementPreview, "covers" | "span">): { from: string; to: string } | null =>
+	preview.covers ?? preview.span;
+
 /** Why a file cannot go in, in the wording board's words. Null when it can. */
 export const problemWords = (preview: StatementPreview, accountBroker: string | null): ProblemWords | null => {
 	const problem = preview.problem;
 	if (!problem) return null;
 	const { code, message } = problem;
+	const dates = fileDates(preview);
+	const covers = dates ? ` ${UPLOAD.itCovers(spanWords(dates))}` : "";
 	if (code === "already_uploaded")
 		return {
 			title: UPLOAD.problemTitle.already_uploaded,
-			body: preview.previous ? UPLOAD.alreadyWithFile(preview.previous.fileName, formatDay(preview.previous.at)) : message,
+			body: `${preview.previous ? UPLOAD.alreadyWithFile(preview.previous.fileName, formatDay(preview.previous.at)) : message}${covers}`,
 			tryThis: null,
 		};
 	if (code === "nothing_new")
 		return {
 			title: UPLOAD.problemTitle.nothing_new,
 			// A file with no lines at all is the server's to describe.
-			body: preview.summary.duplicate > 0 ? UPLOAD.alreadyLines(preview.summary.duplicate) : message,
+			body: `${preview.summary.duplicate > 0 ? UPLOAD.alreadyLines(preview.summary.duplicate) : message}${covers}`,
 			tryThis: null,
 		};
 	if (code === "wrong_broker")
@@ -279,97 +288,6 @@ export const uploadLine = (upload: Upload, now: number = Date.now()): string =>
 	);
 
 // ─── How complete the history is ────────────────────────────────────────
-
-export interface HistoryItem {
-	key: string;
-	/** `ok`: in · `missing`: stands between the figures and the truth · `optional`: nice to have. */
-	state: "ok" | "missing" | "optional";
-	title: string;
-	/** What it means, or what to upload to fix it. */
-	detail?: string;
-}
-
-/** "2024-03" → "Mar 2024" */
-const monthWords = (month: string): string => formatMonth(`${month}-01`);
-
-/** The history, as a checklist: what is in, from when to when, what is missing and how to fix it. */
-export const historyChecklist = (history: History): HistoryItem[] => {
-	const items: HistoryItem[] = [];
-	const { ledger, trades, holdings } = history;
-	const hasTrades = trades !== null && trades.count > 0;
-
-	if (ledger === null) {
-		items.push({
-			key: "ledger",
-			state: "missing",
-			title: HISTORY.noLedger,
-			detail: hasTrades ? `${HISTORY.noLedgerFix} ${HISTORY.noLedgerButTrades}` : HISTORY.noLedgerFix,
-		});
-	} else {
-		items.push({ key: "ledger", state: "ok", title: HISTORY.ledger(spanWords(ledger), ledger.lines) });
-
-		const opening = Number(ledger.openingBalance);
-		const amount = ledgerMoney(ledger.openingBalance);
-		const from = formatDate(ledger.from);
-		if (opening === 0) items.push({ key: "opening", state: "ok", title: HISTORY.startsFromZero });
-		else if (ledger.openingExplained)
-			items.push({
-				key: "opening",
-				state: "ok",
-				title: HISTORY.openingExplained(amount, from),
-				detail: HISTORY.openingExplainedNote,
-			});
-		else if (opening > 0)
-			items.push({
-				key: "opening",
-				state: "missing",
-				title: HISTORY.openingUnexplained(amount, from),
-				detail: HISTORY.openingFix,
-			});
-		else
-			items.push({
-				key: "opening",
-				state: "missing",
-				title: HISTORY.openingOverdrawn(amount, from),
-				detail: HISTORY.openingOverdrawnFix,
-			});
-
-		if (ledger.gaps.length === 0) items.push({ key: "gaps", state: "ok", title: HISTORY.noGaps });
-		for (const gap of ledger.gaps)
-			items.push({
-				key: `gap:${gap.after}:${gap.before}`,
-				state: "missing",
-				title: HISTORY.gap(formatDate(gap.after), formatDate(gap.before), ledgerMoney(gap.missing)),
-				detail: HISTORY.gapFix,
-			});
-	}
-
-	if (trades !== null && hasTrades)
-		items.push({ key: "trades", state: "ok", title: HISTORY.trades(spanWords(trades), trades.count) });
-	else if (ledger === null || (trades !== null && trades.missingMonths.length > 0))
-		items.push({ key: "trades", state: "missing", title: HISTORY.noTrades, detail: HISTORY.noTradesFix });
-	// A ledger with no trade ever paid for: nothing is missing, there is just nothing to hold.
-	else items.push({ key: "trades", state: "optional", title: HISTORY.noTrades, detail: HISTORY.noTradesNeeded });
-	if (trades !== null && trades.missingMonths.length > 0)
-		items.push({
-			key: "months",
-			state: "missing",
-			title: HISTORY.missingMonths(listWords(trades.missingMonths.map(monthWords))),
-			detail: HISTORY.missingMonthsFix,
-		});
-
-	items.push(
-		holdings
-			? {
-					key: "holdings",
-					state: "ok",
-					title: HISTORY.holdings(formatDate(holdings.asOf), holdings.lines),
-					detail: HISTORY.holdingsNote,
-				}
-			: { key: "holdings", state: "optional", title: HISTORY.noHoldings, detail: HISTORY.noHoldingsNote },
-	);
-	return items;
-};
 
 /** Whether anything at all is in: a history with nothing has no verdict yet. */
 export const historyIsEmpty = (history: History): boolean =>

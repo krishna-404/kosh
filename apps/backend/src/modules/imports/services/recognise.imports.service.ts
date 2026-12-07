@@ -8,6 +8,10 @@ import {
 	detectStatement,
 } from "@connected-repo/broker-parsers/detect";
 import {
+	type StatedPeriod,
+	statedPeriod,
+} from "@connected-repo/broker-parsers/stated-period";
+import {
 	findHeaderRow,
 	isBlankRow,
 	type Sheet,
@@ -21,6 +25,7 @@ import { parseZerodhaHoldings } from "@connected-repo/broker-parsers/zerodha/hol
 import { parseZerodhaLedger } from "@connected-repo/broker-parsers/zerodha/ledger";
 import { classifyZerodhaLedgerLine } from "@connected-repo/broker-parsers/zerodha/ledger-classifier";
 import { parseZerodhaTaxPnl } from "@connected-repo/broker-parsers/zerodha/tax-pnl";
+import { parseZerodhaTaxPnlExits } from "@connected-repo/broker-parsers/zerodha/tax-pnl-exits";
 import { parseZerodhaTradebook } from "@connected-repo/broker-parsers/zerodha/tradebook";
 import type {
 	StatementPreview,
@@ -34,9 +39,11 @@ import {
 	readStatement,
 	UnreadableStatementError,
 } from "../lib/statement_reader.imports";
+import { addsCoverage } from "./coverage.imports.service";
 import { analyzeHoldingRows } from "./holdings.imports.service";
 import { analyzeLedger } from "./ledger.imports.service";
 import { analyzeTaxPnl } from "./tax_pnl.imports.service";
+import { analyzeTaxPnlSales } from "./tax_pnl_sales.imports.service";
 import { analyzeTradebook } from "./tradebook.imports.service";
 
 // An uploaded file read and recognised — which broker, which kind — handed
@@ -91,6 +98,8 @@ interface Analysed {
 	sha256: string;
 	detected: DetectedStatement | null;
 	analysis: Analysis | null;
+	/** The dates the file says it was downloaded for. */
+	covers: StatedPeriod | null;
 	preview: StatementPreview;
 }
 
@@ -113,18 +122,23 @@ export async function analyse(input: StatementUpload): Promise<Analysed> {
 		problem: Problem,
 		detected: DetectedStatement | null = null,
 		previous: StatementPreview["previous"] = null,
+		dates: Pick<StatementPreview, "span" | "covers"> = {
+			span: null,
+			covers: null,
+		},
 	): Analysed => ({
 		bytes,
 		sha256,
 		detected,
 		analysis: null,
+		covers: null,
 		preview: {
 			fileName: input.fileName,
 			detected: detected && { broker: detected.broker, kind: detected.kind },
 			canApply: false,
 			problem,
 			summary: EMPTY_SUMMARY,
-			span: null,
+			...dates,
 			errors: [],
 			rows: [],
 			moreRows: 0,
@@ -175,7 +189,15 @@ export async function analyse(input: StatementUpload): Promise<Analysed> {
 	const same = await db.importBatches
 		.where({ accountId: account.id, contentSha256: sha256, status: "applied" })
 		.order({ createdAt: "DESC" })
-		.select("fileName", "appliedAt", "createdAt")
+		.select(
+			"fileName",
+			"appliedAt",
+			"createdAt",
+			"spanFrom",
+			"spanTo",
+			"coversFrom",
+			"coversTo",
+		)
 		.takeOptional();
 	if (same)
 		return stopped(
@@ -188,12 +210,57 @@ export async function analyse(input: StatementUpload): Promise<Analysed> {
 				fileName: same.fileName ?? input.fileName,
 				at: same.appliedAt ?? same.createdAt,
 			},
+			{
+				span:
+					same.spanFrom && same.spanTo
+						? { from: same.spanFrom, to: same.spanTo }
+						: null,
+				covers:
+					same.coversFrom && same.coversTo
+						? { from: same.coversFrom, to: same.coversTo }
+						: null,
+			},
 		);
 
 	const sheet = file.sheets.find((s) => s.name === detected.sheet) as Sheet;
+	const tomorrow = addDays(todayInIndia(), 1);
+	// The dates the file says it covers, when they make sense.
+	const stated = statedPeriod(sheet.rows);
+	let covers =
+		stated && stated.from >= EARLIEST_DATE && stated.to <= tomorrow
+			? stated
+			: null;
 	let analysis: Analysis;
 	if (detected.kind === "tax_pnl") {
-		analysis = await analyzeTaxPnl(account.id, parseZerodhaTaxPnl(file.sheets));
+		const fno = parseZerodhaTaxPnl(file.sheets);
+		const exits = parseZerodhaTaxPnlExits(file.sheets);
+		covers ??=
+			fno.meta.from && fno.meta.to
+				? { from: fno.meta.from, to: fno.meta.to }
+				: null;
+		analysis = await analyzeTaxPnl(
+			account.id,
+			// A workbook that lists its sales is whole without an F&O sheet.
+			exits.meta.found
+				? {
+						...fno,
+						errors: fno.errors.filter(
+							(e) => !(e.row === 0 && e.code === "bad_header"),
+						),
+					}
+				: fno,
+			exits.meta.found
+				? await analyzeTaxPnlSales(
+						account.id,
+						exits.rows,
+						covers,
+						detected.broker,
+					)
+				: null,
+		);
+		for (const e of exits.errors)
+			analysis.errors.push({ row: e.row, message: e.message });
+		analysis.summary.error += exits.errors.length;
 	} else if (detected.kind === "holdings") {
 		analysis = await analyzeHoldingRows(
 			account.id,
@@ -247,7 +314,6 @@ export async function analyse(input: StatementUpload): Promise<Analysed> {
 	let problem = analysis.problem;
 	// A date centuries off — a typo, or not a typo — would have every figure
 	// worked out day by day from then, and prices asked for from then.
-	const tomorrow = addDays(todayInIndia(), 1);
 	if (
 		!problem &&
 		analysis.span &&
@@ -268,13 +334,21 @@ export async function analyse(input: StatementUpload): Promise<Analysed> {
 					? `Some lines in this ledger can’t be read, or its balances don’t add up. Nothing will be added until the file is whole — ${detected.broker === "template" ? "fix the lines listed and upload it again" : "download it again from your broker"}.`
 					: `Some lines in this ${KIND_WORDS[detected.kind]} can’t be read. Nothing will be added until the file is whole — ${detected.broker === "template" ? "fix the lines listed and upload it again" : "download it again from your broker"}.`,
 		};
-	if (!problem && analysis.summary.new === 0)
+	// No new lines, but dates no file of its kind covered yet: it says nothing
+	// happened in them, and that is worth keeping.
+	const datesOnly =
+		!problem &&
+		analysis.summary.new === 0 &&
+		covers !== null &&
+		(detected.kind === "ledger" || detected.kind === "tradebook") &&
+		(await addsCoverage(account.id, detected.kind, covers));
+	if (!problem && !datesOnly && analysis.summary.new === 0)
 		problem = {
 			code: "nothing_new",
 			message:
 				analysis.summary.total === 0
 					? detected.kind === "tax_pnl"
-						? "This Tax P&L shows no F&O trading in its year, so there is nothing to add. Kosh reads only its F&O part — shares come from the tradebook."
+						? "This Tax P&L shows no F&O trading and no sales of shares in its year, so there is nothing to add."
 						: `This ${KIND_WORDS[detected.kind]} has no lines in it.`
 					: `All ${analysis.summary.duplicate} lines in this file are already in. Nothing was added.`,
 		};
@@ -284,6 +358,7 @@ export async function analyse(input: StatementUpload): Promise<Analysed> {
 		sha256,
 		detected,
 		analysis,
+		covers,
 		preview: {
 			fileName: input.fileName,
 			detected: { broker: detected.broker, kind: detected.kind },
@@ -291,6 +366,7 @@ export async function analyse(input: StatementUpload): Promise<Analysed> {
 			problem,
 			summary: analysis.summary,
 			span: analysis.span,
+			covers,
 			errors: analysis.errors.slice(0, PREVIEW_ERRORS),
 			rows: analysis.rows.slice(0, PREVIEW_ROWS),
 			moreRows: Math.max(0, analysis.rows.length - PREVIEW_ROWS),

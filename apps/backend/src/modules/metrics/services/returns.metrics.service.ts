@@ -43,7 +43,6 @@ import { sleeveFor, sleeveOf } from "./sleeves.metrics";
 // everything, which is what keeps those views consistent with each other
 // (docs/kosh/03-metrics-spec.md).
 
-
 // ─── Which accounts ─────────────────────────────────────────────────────
 
 interface ResolvedScope {

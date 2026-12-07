@@ -70,6 +70,12 @@ export class ImportBatchTable extends BaseTable {
 			/** The dates the statement's lines cover. */
 			spanFrom: t.date().nullable(),
 			spanTo: t.date().nullable(),
+			/**
+			 * The dates the statement says it was downloaded for (its title row),
+			 * lines or none: a year with nothing in it is covered all the same.
+			 */
+			coversFrom: t.date().nullable(),
+			coversTo: t.date().nullable(),
 			/** File-level facts: opening and closing balance, statement date. */
 			meta: t.json<Record<string, unknown>>().nullable(),
 

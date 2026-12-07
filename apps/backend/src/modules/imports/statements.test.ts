@@ -4,6 +4,7 @@ import { activityRouter } from "@backend/modules/activity/activity.router";
 import { importsRouter } from "@backend/modules/imports/imports.router";
 import { classifyAgain } from "@backend/modules/imports/services/classify_again.imports.service";
 import { ledgerRouter } from "@backend/modules/ledger/ledger.router";
+import { useFixedToday } from "@backend/modules/metrics/services/dates.metrics";
 import { accessRouter } from "@backend/modules/portfolio/access.router";
 import { portfolioRouter } from "@backend/modules/portfolio/portfolio.router";
 import { questionsRouter } from "@backend/modules/questions/questions.router";
@@ -861,7 +862,10 @@ describe("Statements", () => {
 			await anil.imports.apply(file(zerodha, "tradebook.csv", TRADEBOOK));
 			await anil.imports.apply(file(zerodha, "oct.csv", OCTOBER));
 
+			// A few days after the newest line: up to date.
+			const timeRuns = useFixedToday("2025-10-25");
 			const history = await anil.imports.history({ accountId: zerodha });
+			timeRuns();
 			expect(history.ledger).toMatchObject({
 				from: "2025-09-01",
 				to: "2025-10-20",
@@ -871,6 +875,20 @@ describe("Statements", () => {
 				gaps: [],
 			});
 			expect(history.trades).toMatchObject({ count: 3, missingMonths: [] });
+			expect(history.plan.years).toEqual([
+				expect.objectContaining({
+					year: 2025,
+					from: "2025-09-01",
+					to: "2025-10-25",
+					ledger: { state: "in", missing: [] },
+					tradebook: expect.objectContaining({ state: "in" }),
+					taxPnl: "not_needed",
+				}),
+			]);
+			// Only the optional check is left: a holdings statement.
+			expect(history.plan.next).toEqual([
+				expect.objectContaining({ file: "holdings", optional: true }),
+			]);
 			expect(history.complete).toBe(true);
 		});
 

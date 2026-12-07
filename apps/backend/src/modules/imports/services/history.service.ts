@@ -8,12 +8,15 @@ import {
 	negateMoney,
 	toMoney,
 } from "../lib/decimal.imports";
+import { planIsComplete } from "../lib/plan.imports";
+import { planFor } from "./plan.imports.service";
 
 // How complete an account's history is. True returns need every rupee that
 // went in or out since the account's first day, so this is checked from the
 // lines themselves: the broker's running balance must follow from one line
 // to the next, and must start from nothing — or from an amount someone has
-// accounted for.
+// accounted for. What is still missing is said year by year, as the files to
+// download (`plan.imports.service.ts`).
 
 interface LedgerLine {
 	postedDate: string;
@@ -46,12 +49,6 @@ export async function openingIsExplained(accountId: string): Promise<boolean> {
 		.where({ accountId, isLive: true, origin: "opening_balance" })
 		.exists();
 }
-
-const monthOf = (date: string, shiftDays = 0): string => {
-	const d = new Date(`${date}T00:00:00Z`);
-	d.setUTCDate(d.getUTCDate() + shiftDays);
-	return d.toISOString().slice(0, 7);
-};
 
 export async function getHistory(accountId: string): Promise<History> {
 	requireAccountLevel(accountId, "view");
@@ -91,27 +88,19 @@ export async function getHistory(accountId: string): Promise<History> {
 		};
 	}
 
+	// Year by year, what is in and which files to download next.
+	const plan = await planFor(accountId, {
+		firstLine: ledger?.from ?? null,
+		lastLine: ledger?.to ?? null,
+		openingSettled: ledger === null || ledger.openingExplained,
+		gaps: ledger?.gaps ?? [],
+	});
+
 	const tradeDates = await db.rawTrades
 		.where({ accountId, isLive: true })
 		.order({ tradeDate: "ASC" })
 		.pluck("tradeDate");
-	// Months in which the ledger shows trades settling but no tradebook has a
-	// single trade. Settlement posts a day or two after the trade, so a
-	// settlement in the first days of a month may belong to the month before.
-	const tradeMonths = new Set(tradeDates.map((d) => monthOf(d)));
-	const settlements = await db.cashFlows
-		.where({ accountId, isLive: true, classification: "trade_settlement" })
-		.pluck("flowDate");
-	const missingMonths = [
-		...new Set(
-			settlements
-				.filter(
-					(d) =>
-						!tradeMonths.has(monthOf(d)) && !tradeMonths.has(monthOf(d, -3)),
-				)
-				.map((d) => monthOf(d, -3)),
-		),
-	].sort();
+	const missingMonths = plan.years.flatMap((y) => y.tradebook.months);
 	const firstTrade = tradeDates[0];
 	const lastTrade = tradeDates[tradeDates.length - 1];
 	const trades: History["trades"] =
@@ -144,12 +133,7 @@ export async function getHistory(accountId: string): Promise<History> {
 		ledger,
 		trades,
 		holdings,
-		complete:
-			ledger !== null &&
-			ledger.gaps.length === 0 &&
-			ledger.openingExplained &&
-			(trades === null
-				? settlements.length === 0
-				: trades.missingMonths.length === 0),
+		plan,
+		complete: planIsComplete(plan, ledger !== null),
 	};
 }

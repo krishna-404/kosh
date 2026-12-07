@@ -141,6 +141,29 @@ export interface FnoYearMeta {
 	to: string | null;
 }
 
+// ─── Shares sold, a year at a time ──────────────────────────────────────
+
+/**
+ * One exit of shares as a broker's tax report lists it: what was sold, when
+ * it was bought and sold, how many and for how much. Several rows can share
+ * an exit day (one per buy the sale took).
+ */
+export interface EquityExitRow {
+	/** 1-based row in the sheet. */
+	row: number;
+	/** Bought and sold the same day, or held a short or a long time. */
+	section: "intraday" | "short_term" | "long_term";
+	symbol: string;
+	isin: string | null;
+	/** YYYY-MM-DD */
+	entryDate: string;
+	exitDate: string;
+	/** Decimal strings. */
+	quantity: string;
+	buyValue: string;
+	sellValue: string;
+}
+
 // ─── Holdings ───────────────────────────────────────────────────────────
 
 /** What the broker says is held: the cross-check, never the source of positions. */

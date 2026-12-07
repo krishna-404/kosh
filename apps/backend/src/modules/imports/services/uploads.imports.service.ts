@@ -8,6 +8,7 @@ import {
 } from "@backend/modules/portfolio/services/access.portfolio.service";
 import type { Upload } from "@connected-repo/zod-schemas/kosh/statements.zod";
 import { ORPCError } from "@orpc/server";
+import { replaceTaxPnlSales } from "./tax_pnl_sales.imports.service";
 
 // An account's uploads (and broker syncs): listing them, and undoing one.
 // Undoing is an event — rows are marked not live, never deleted.
@@ -28,7 +29,7 @@ export async function undoUpload(input: {
 	// Scoped: a batch of an account the caller cannot see is "not found".
 	const batch = await db.importBatches
 		.where({ id: input.batchId })
-		.select("id", "accountId", "status", "uploadedByUserId", "fileName")
+		.select("id", "accountId", "kind", "status", "uploadedByUserId", "fileName")
 		.takeOptional();
 	if (!batch)
 		throw new ORPCError("NOT_FOUND", {
@@ -97,6 +98,9 @@ export async function undoUpload(input: {
 		await db.importBatches
 			.where({ id: batch.id })
 			.update({ status: "retracted", retractionEventId: retraction.id });
+		// A tradebook gone: the Tax P&L's sales on its days count again.
+		if (batch.kind === "tradebook" || batch.kind === "tax_pnl")
+			await replaceTaxPnlSales(batch.accountId);
 		await onLedgerChanged(batch.accountId);
 	});
 	return { accountId: batch.accountId, fileName: batch.fileName };
@@ -121,6 +125,8 @@ export async function listUploads(accountId: string): Promise<Upload[]> {
 			"stats",
 			"spanFrom",
 			"spanTo",
+			"coversFrom",
+			"coversTo",
 		);
 	const users = await usersById(batches.map((b) => b.uploadedByUserId));
 	const canEdit = atLeast(level, "edit");
@@ -139,6 +145,10 @@ export async function listUploads(accountId: string): Promise<Upload[]> {
 			byMe: mine,
 			added: Number((b.stats as { new?: number } | null)?.new ?? 0),
 			span: b.spanFrom && b.spanTo ? { from: b.spanFrom, to: b.spanTo } : null,
+			covers:
+				b.coversFrom && b.coversTo
+					? { from: b.coversFrom, to: b.coversTo }
+					: null,
 			canUndo: allowed,
 			undoBlocked:
 				live && canEdit && !allowed
