@@ -9,7 +9,7 @@ import { ResponsiveDialog } from "@connected-repo/ui-mui/kosh/ResponsiveDialog";
 import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { SplitBar } from "@connected-repo/ui-mui/kosh/SplitBar";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
-import type { Charges } from "@connected-repo/zod-schemas/kosh/money.zod";
+import type { Charges } from "@connected-repo/zod-schemas/kosh/charges.zod";
 import { INFO } from "@frontend/copy/info.copy";
 import { MONEY } from "@frontend/copy/money.copy";
 import { OVERVIEW } from "@frontend/copy/overview.copy";

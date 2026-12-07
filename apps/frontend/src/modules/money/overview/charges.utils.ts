@@ -1,5 +1,5 @@
 import type { BarColor } from "@connected-repo/ui-mui/kosh/Bars";
-import type { ChargeKind, Charges } from "@connected-repo/zod-schemas/kosh/money.zod";
+import type { ChargeKind, Charges } from "@connected-repo/zod-schemas/kosh/charges.zod";
 
 /** Each side's colour, the same on the card's bar and in the full breakdown. */
 export const LAW_COLOR: BarColor = "alt";

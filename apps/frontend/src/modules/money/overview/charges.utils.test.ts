@@ -1,4 +1,4 @@
-import type { Charges } from "@connected-repo/zod-schemas/kosh/money.zod";
+import type { Charges } from "@connected-repo/zod-schemas/kosh/charges.zod";
 import { describe, expect, it } from "vitest";
 import { splitCharges } from "./charges.utils";
 

@@ -15,9 +15,9 @@ import { getScript } from "@backend/modules/metrics/services/script.metrics.serv
 import { getSectors } from "@backend/modules/metrics/services/sectors.metrics.service";
 import { getSold } from "@backend/modules/metrics/services/sold.metrics.service";
 import { rpcPortfolioProcedure } from "@backend/procedures/protected.procedure";
+import { chargesZod } from "@connected-repo/zod-schemas/kosh/charges.zod";
 import { fnoInputZod, fnoZod } from "@connected-repo/zod-schemas/kosh/fno.zod";
 import {
-	chargesZod,
 	groupsComparedZod,
 	holdingsInputZod,
 	holdingsZod,

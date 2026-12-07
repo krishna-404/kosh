@@ -6,7 +6,7 @@ import {
 	intradayShares,
 	splitTradingCost,
 } from "@connected-repo/finance-math/trade-charges";
-import type { ChargeKind } from "@connected-repo/zod-schemas/kosh/money.zod";
+import type { ChargeKind } from "@connected-repo/zod-schemas/kosh/charges.zod";
 
 // What each charge on an account was, for the series: a ledger charge's kind
 // (read again by the rule that classified it), and a settlement's bill —

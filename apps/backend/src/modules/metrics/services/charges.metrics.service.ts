@@ -3,9 +3,11 @@ import {
 	CHARGE_KINDS,
 	type ChargeKind,
 	type Charges,
-	type DateRange,
-	type Period,
-	type Scope,
+} from "@connected-repo/zod-schemas/kosh/charges.zod";
+import type {
+	DateRange,
+	Period,
+	Scope,
 } from "@connected-repo/zod-schemas/kosh/money.zod";
 import type { ChargePoint } from "./charge_parts.metrics";
 import { money } from "./dates.metrics";

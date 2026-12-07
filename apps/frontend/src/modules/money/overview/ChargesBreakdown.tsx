@@ -3,7 +3,7 @@ import { CompareBar } from "@connected-repo/ui-mui/kosh/Bars";
 import { Money } from "@connected-repo/ui-mui/kosh/Money";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import type { KoshTheme } from "@connected-repo/ui-mui/theme/ThemeProvider";
-import type { ChargeKind, Charges } from "@connected-repo/zod-schemas/kosh/money.zod";
+import type { ChargeKind, Charges } from "@connected-repo/zod-schemas/kosh/charges.zod";
 import { INFO } from "@frontend/copy/info.copy";
 import { scriptPath } from "@frontend/copy/nav.copy";
 import { OVERVIEW } from "@frontend/copy/overview.copy";
