@@ -375,11 +375,36 @@ export const historyChecklist = (history: History): HistoryItem[] => {
 export const historyIsEmpty = (history: History): boolean =>
 	history.ledger === null && history.trades === null && history.holdings === null;
 
+/** What Kosh read of a file before deciding the order: its kind and its first day. */
+export interface FileDates<F> {
+	file: F;
+	/** Null when the file could not be read or recognised. */
+	kind: StatementKind | null;
+	from: string | null;
+}
+
+const orderRank = (kind: StatementKind | null): number =>
+	kind === null ? 2 : kind === "holdings" ? 1 : 0;
+
 /**
- * Holdings statements last: they are checked against the trades, so the
- * trades and ledger chosen with them should be in first.
+ * Several files chosen together, in the order they go in: oldest first, by
+ * the first day each covers; holdings statements after the rest, since they
+ * are checked against the trades; files Kosh could not read at the end. A
+ * file with no dates, or two starting the same day, keep the order chosen.
  */
-export const inOrder = <F extends { name: string }>(files: readonly F[]): F[] =>
-	[...files].sort(
-		(a, b) => Number(/holding/i.test(a.name)) - Number(/holding/i.test(b.name)),
-	);
+export const oldestFirst = <F>(files: readonly FileDates<F>[]): F[] =>
+	files
+		.map((f, chosen) => ({ ...f, chosen }))
+		.sort(
+			(a, b) =>
+				orderRank(a.kind) - orderRank(b.kind) ||
+				(a.from === b.from
+					? 0
+					: a.from === null
+						? 1
+						: b.from === null
+							? -1
+							: a.from.localeCompare(b.from)) ||
+				a.chosen - b.chosen,
+		)
+		.map((f) => f.file);

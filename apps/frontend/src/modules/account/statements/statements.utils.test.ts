@@ -27,13 +27,13 @@ import {
 	formatQuantity,
 	historyChecklist,
 	historyIsEmpty,
-	inOrder,
 	isIsin,
 	isUsableDay,
 	ledgerMoney,
 	lineSide,
 	listWords,
 	MAX_FILE_BYTES,
+	oldestFirst,
 	orderQuestions,
 	previewFacts,
 	previewHeadline,
@@ -566,16 +566,33 @@ describe("how complete the history is", () => {
 });
 
 describe("several files chosen together", () => {
-	it("checks the holdings statements last, the rest in the order chosen", () => {
-		const names = (files: { name: string }[]) => files.map((f) => f.name);
+	it("goes oldest first, holdings statements after the rest, unreadable files last", () => {
 		expect(
-			names(
-				inOrder([
-					{ name: "holdings-AB1234.xlsx" },
-					{ name: "tradebook-AB1234-EQ.xlsx" },
-					{ name: "ledger-AB1234.xlsx" },
-				]),
-			),
-		).toEqual(["tradebook-AB1234-EQ.xlsx", "ledger-AB1234.xlsx", "holdings-AB1234.xlsx"]);
+			oldestFirst([
+				{ file: "holdings", kind: "holdings", from: "2026-03-31" },
+				{ file: "trades 2026", kind: "tradebook", from: "2026-04-09" },
+				{ file: "not a statement", kind: null, from: null },
+				{ file: "ledger 2024", kind: "ledger", from: "2024-04-01" },
+				{ file: "trades 2024", kind: "tradebook", from: "2024-04-29" },
+				{ file: "trades 2023", kind: "tradebook", from: "2023-06-14" },
+			]),
+		).toEqual([
+			"trades 2023",
+			"ledger 2024",
+			"trades 2024",
+			"trades 2026",
+			"holdings",
+			"not a statement",
+		]);
+	});
+
+	it("keeps the order chosen for files with no dates or the same first day", () => {
+		expect(
+			oldestFirst([
+				{ file: "a", kind: "tradebook", from: null },
+				{ file: "b", kind: "ledger", from: "2024-04-01" },
+				{ file: "c", kind: "tradebook", from: "2024-04-01" },
+			]),
+		).toEqual(["b", "c", "a"]);
 	});
 });

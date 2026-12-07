@@ -112,7 +112,7 @@ test('a statement is checked, added, shown, questioned and undone', async ({ bro
   await context.close();
 });
 
-test('several files chosen together are checked and added one after another', async ({ browser, viewport }) => {
+test('several files chosen together go in oldest first, one after another', async ({ browser, viewport }) => {
   test.skip((viewport?.width ?? 1280) < 900, 'This walks the desktop layout in its own 1280px window.');
   test.setTimeout(90_000);
 
@@ -126,19 +126,21 @@ test('several files chosen together are checked and added one after another', as
   await page.goto(`/accounts/${account.id}?tab=statements`);
   await expect(page.getByRole('heading', { level: 1, name: 'Ravi · Groww' })).toBeVisible();
 
-  await page.locator('input[type="file"]').setInputFiles([csv('trades.csv', TRADES), csv('cash.csv', CASH), csv('again.csv', TRADES)]);
+  // Chosen last, the cash statement starts a day before the trades: it goes first.
+  await page.locator('input[type="file"]').setInputFiles([csv('trades.csv', TRADES), csv('again.csv', TRADES), csv('cash.csv', CASH)]);
   const check = page.getByRole('dialog');
 
-  // The first, with the others waiting behind it.
+  // The oldest first, with the others waiting behind it; this one is left out.
   await expect(check.getByText(/File 1 of 3/)).toBeVisible();
+  await expect(check.getByText(/cash\.csv/).first()).toBeVisible();
+  await check.getByRole('button', { name: 'Skip this file' }).click();
+
+  // The second follows on its own.
+  await expect(check.getByText(/File 2 of 3/)).toBeVisible();
   await check.getByRole('button', { name: 'Add 3 lines' }).click();
   await expect(page.getByText(/trades\.csv added — 3 lines/)).toBeVisible();
 
-  // The second follows on its own; this one is left out.
-  await expect(check.getByText(/File 2 of 3/)).toBeVisible();
-  await check.getByRole('button', { name: 'Skip this file' }).click();
-
-  // The third is checked against what the first put in: nothing in it is new.
+  // The third is checked against what the second put in: nothing in it is new.
   await expect(check.getByText(/File 3 of 3/)).toBeVisible();
   await expect(check.getByText(/already|Nothing was added/i).first()).toBeVisible();
   await check.getByText('Close', { exact: true }).click();

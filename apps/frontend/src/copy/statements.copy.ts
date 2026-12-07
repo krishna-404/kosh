@@ -231,6 +231,8 @@ export const UPLOAD = {
 	fallbackName: "statement",
 	reading: (file: string): string => `Reading ${file}…`,
 	readingBody: "Kosh is working out what kind of statement this is and which of its lines are new.",
+	ordering: (files: number): string => `Reading ${files} files…`,
+	orderingBody: "Kosh is reading the dates in each, to add the oldest first.",
 	failedTitle: "This file couldn’t be checked",
 	previewTitle: "Here’s what Kosh read",
 	nothingSavedYet: "Nothing is saved until you add it.",

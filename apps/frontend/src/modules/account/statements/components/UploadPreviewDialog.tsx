@@ -218,6 +218,22 @@ export const UploadPreviewDialog = ({ flow, broker, onChooseAnother }: UploadPre
 
 	if (shown.step === "idle") return null;
 
+	if (shown.step === "ordering")
+		return (
+			<ResponsiveDialog
+				open={open}
+				onClose={flow.close}
+				title={UPLOAD.ordering(shown.files)}
+				subtitle={UPLOAD.nothingSavedYet}
+				actions={closeButton(UPLOAD.cancel)}
+			>
+				<Box sx={{ display: "flex", flexDirection: "column", gap: 1.5, py: 1 }} role="status">
+					<LinearProgress aria-label={UPLOAD.ordering(shown.files)} />
+					<Typography variant="body2">{UPLOAD.orderingBody}</Typography>
+				</Box>
+			</ResponsiveDialog>
+		);
+
 	if (shown.step === "reading")
 		return (
 			<ResponsiveDialog

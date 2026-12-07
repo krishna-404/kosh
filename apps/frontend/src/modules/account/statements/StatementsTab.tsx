@@ -100,7 +100,9 @@ export const StatementsTab = ({ accountId, canEdit }: StatementsTabProps) => {
 			readable={readable}
 			variant={lead ? "lead" : "aside"}
 			phone={phone}
-			busy={flow.state.step === "reading" || flow.busy !== null}
+			busy={
+				flow.state.step === "reading" || flow.state.step === "ordering" || flow.busy !== null
+			}
 			onFiles={flow.choose}
 		/>
 	) : (

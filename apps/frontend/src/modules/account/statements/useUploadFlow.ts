@@ -6,7 +6,7 @@ import { useRefreshMoney } from "@frontend/modules/money/money.queries";
 import { orpc } from "@frontend/utils/orpc.tanstack.client";
 import { useMutation } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
-import { fileProblem, fileToBase64, inOrder, isUsableDay } from "./statements.utils";
+import { type FileDates, fileProblem, fileToBase64, isUsableDay, oldestFirst } from "./statements.utils";
 import type { StatementActions } from "./useStatementActions";
 
 /** Where an upload stands. Nothing is saved before `apply`. */
@@ -14,6 +14,8 @@ export type UploadStep =
 	| { step: "idle" }
 	/** The file is being read and sent for checking. */
 	| { step: "reading"; fileName: string }
+	/** Several files chosen together: each one's dates are read to put the oldest first. */
+	| { step: "ordering"; files: number }
 	/** Kosh has said what the file holds and what adding it would do. */
 	| {
 			step: "checked";
@@ -52,9 +54,10 @@ export interface UploadFlow {
  * One upload from file to ledger: read the file, ask the server what it
  * holds (`imports/preview`, which changes nothing), and only on the
  * person's say-so put it in (`imports/apply`). Afterwards a snackbar says
- * what was added and offers Undo. Several files chosen together go the same
- * way one after another: each is checked only once the one before is in, so
- * it is checked against the ledger as it then stands.
+ * what was added and offers Undo. Several files chosen together are first
+ * each checked for their dates and put oldest first (`oldestFirst`), then go
+ * the same way one after another: each is checked again once the one before
+ * is in, so it is checked against the ledger as it then stands.
  */
 export const useUploadFlow = (
 	accountId: string,
@@ -75,6 +78,8 @@ export const useUploadFlow = (
 	// The files chosen with this one that are still to come, and the questions those added raised.
 	const pending = useRef<File[]>([]);
 	const raised = useRef<number | null>(null);
+	// What a file was found to hold while ordering; good until something is added.
+	const readAhead = useRef(new Map<File, { contentBase64: string; preview: StatementPreview }>());
 	const [position, setPosition] = useState<UploadFlow["position"]>(null);
 	const told = useRef(onAdded);
 	told.current = onAdded;
@@ -82,6 +87,7 @@ export const useUploadFlow = (
 	const close = useCallback(() => {
 		turn.current += 1;
 		pending.current = [];
+		readAhead.current.clear();
 		setPosition(null);
 		setState({ step: "idle" });
 		setBusy(null);
@@ -102,6 +108,15 @@ export const useUploadFlow = (
 				step: "failed",
 				fileName,
 				message: problem === "empty" ? UPLOAD.emptyFile : UPLOAD.tooBig,
+			});
+		const known = readAhead.current.get(file);
+		if (known)
+			return setState({
+				step: "checked",
+				fileName,
+				...known,
+				needsDate: known.preview.problem?.code === "needs_date",
+				asOf: "",
 			});
 		setState({ step: "reading", fileName });
 		void (async () => {
@@ -130,14 +145,45 @@ export const useUploadFlow = (
 		})();
 	};
 
-	const choose = (files: File[]) => {
-		const ordered = inOrder(files);
+	/** One file's kind and first day, kept so the first to go in is not checked twice. */
+	const datesOf = async (file: File): Promise<FileDates<File>> => {
+		const unknown = { file, kind: null, from: null };
+		if (fileProblem(file)) return unknown;
+		try {
+			const fileName = file.name.trim().slice(0, 255) || UPLOAD.fallbackName;
+			const contentBase64 = await fileToBase64(file);
+			const result = await preview.mutateAsync({ accountId, fileName, contentBase64 });
+			readAhead.current.set(file, { contentBase64, preview: result });
+			return { file, kind: result.detected?.kind ?? null, from: result.span?.from ?? null };
+		} catch {
+			return unknown;
+		}
+	};
+
+	const begin = (ordered: File[]) => {
 		const [first, ...rest] = ordered;
 		if (!first) return;
 		pending.current = rest;
-		raised.current = null;
 		setPosition(ordered.length > 1 ? { index: 1, total: ordered.length } : null);
 		start(first);
+	};
+
+	const choose = (files: File[]) => {
+		raised.current = null;
+		readAhead.current.clear();
+		if (files.length < 2) return begin(files);
+		const mine = ++turn.current;
+		setApplyError(null);
+		setBusy(null);
+		setPosition(null);
+		setState({ step: "ordering", files: files.length });
+		void (async () => {
+			// A few at a time: statements are small, but a year of them is a dozen files.
+			const dates: FileDates<File>[] = [];
+			for (let i = 0; i < files.length; i += 3)
+				dates.push(...(await Promise.all(files.slice(i, i + 3).map(datesOf))));
+			if (mine === turn.current) begin(oldestFirst(dates));
+		})();
 	};
 
 	const skip = () => {
@@ -196,6 +242,8 @@ export const useUploadFlow = (
 				// Stopped while it went in: it is in all the same, so its questions are told.
 				if (mine !== turn.current) return told.current?.(applied.questions);
 				raised.current = (raised.current ?? 0) + applied.questions;
+				// The ledger has changed: what was read of the rest is out of date.
+				readAhead.current.clear();
 				skip();
 			} catch (error) {
 				if (mine !== turn.current) return;
