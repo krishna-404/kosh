@@ -18,9 +18,14 @@ import { GROUP_KIND_LABEL } from "@frontend/copy/levels.copy";
 import { accountPath, NAV, ROUTES } from "@frontend/copy/nav.copy";
 import { ARRIVAL, SHARED } from "@frontend/copy/shared.copy";
 import { ShareDialog } from "@frontend/modules/access/components/ShareDialog";
-import { useAccessNotices, useDirectory } from "@frontend/modules/access/people.queries";
+import {
+	useAccessNotices,
+	useDirectory,
+	useHandovers,
+} from "@frontend/modules/access/people.queries";
 import { errorWords } from "@frontend/modules/access/people.utils";
 import { ArrivalBlock } from "@frontend/modules/access/shared/ArrivalBlock";
+import { IncomingHandovers } from "@frontend/modules/access/shared/IncomingHandovers";
 import { type MoneyColumns, SharedCard } from "@frontend/modules/access/shared/SharedCard";
 import { StopSeeingDialog } from "@frontend/modules/access/shared/StopSeeingDialog";
 import {
@@ -47,6 +52,7 @@ export default function SharedWithMePage() {
 	const phone = useMediaQuery(theme.breakpoints.down("md"));
 	const directory = useDirectory();
 	const notices = useAccessNotices();
+	const offers = (useHandovers().data ?? []).filter((h) => h.direction === "in");
 
 	const [groupBy, setGroupBy] = useState<GroupBy>("sharer");
 	const groups = useQuery({
@@ -133,6 +139,7 @@ export default function SharedWithMePage() {
 				</Banner>
 			) : (
 				<>
+					{offers.length > 0 && <IncomingHandovers offers={offers} />}
 					{arrivals.length > 0 && (
 						<ArrivalBlock
 							key={arrivals.map((a) => a.grantId).join()}
@@ -141,7 +148,7 @@ export default function SharedWithMePage() {
 						/>
 					)}
 
-					{shared.length === 0 && arrivals.length === 0 && (
+					{shared.length === 0 && arrivals.length === 0 && offers.length === 0 && (
 						<SectionCard>
 							<EmptyState icon={<IconInbox />} title={SHARED.empty.title}>
 								{SHARED.empty.body(data.me.email)}

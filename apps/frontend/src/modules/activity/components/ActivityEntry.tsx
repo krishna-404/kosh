@@ -17,6 +17,7 @@ import {
 	IconSend,
 	IconShare,
 	IconShield,
+	IconSwap,
 	IconUndo,
 	IconUpload,
 } from "@connected-repo/ui-mui/kosh/icons";
@@ -44,6 +45,7 @@ const KIND_ICON: Record<ActivityKind, typeof IconUpload> = {
 	invite_resent: IconSend,
 	invite_reported_wrong: IconAlert,
 	owner_confirmed: IconShield,
+	handed_over: IconSwap,
 	removed: IconRemovePerson,
 	left: IconLeave,
 	upload: IconUpload,

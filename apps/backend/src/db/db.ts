@@ -34,6 +34,7 @@ import { AccessGrantTable } from "@backend/modules/portfolio/tables/access_grant
 import { AccountGroupMemberTable } from "@backend/modules/portfolio/tables/account_group_members.table";
 import { AccountGroupTable } from "@backend/modules/portfolio/tables/account_groups.table";
 import { BrokerAccountTable } from "@backend/modules/portfolio/tables/broker_accounts.table";
+import { HandoverTable } from "@backend/modules/portfolio/tables/handovers.table";
 import { PersonTable } from "@backend/modules/portfolio/tables/persons.table";
 import { SubscriptionsTable } from "@backend/modules/subscriptions/tables/subscriptions.table";
 import { FeatureFlagTable } from "@backend/modules/system/tables/feature_flags.table";
@@ -56,6 +57,7 @@ export const db = orchidORM(
 
 		// Kosh ledger core (M1) — Layer 1 + Layer 2
 		accessGrants: AccessGrantTable,
+		handovers: HandoverTable,
 		persons: PersonTable,
 		brokerAccounts: BrokerAccountTable,
 		accountGroups: AccountGroupTable,

@@ -56,7 +56,7 @@ const isExpired = (grant: { expiresAt: number | null }, now: number): boolean =>
 	grant.expiresAt !== null && grant.expiresAt <= now;
 
 /** Stop a live row. Returns false if it was no longer live (someone got there first). */
-async function endGrant(
+export async function endGrant(
 	grantId: string,
 	reason: GrantEndReason,
 	byUserId: string | null,
@@ -282,7 +282,7 @@ export function requirePersonLevel(
 // ─── Sharing ────────────────────────────────────────────────────────────
 
 /** What a grant is on: one account, or a holder (all of that holder's accounts). */
-type AccessTarget =
+export type AccessTarget =
 	| { accountId: string; personId?: undefined }
 	| { personId: string; accountId?: undefined };
 
@@ -294,13 +294,13 @@ export const toTarget = (t: {
 		? { accountId: t.accountId }
 		: { personId: t.personId as string };
 
-const requireOwnerOf = (target: AccessTarget): void => {
+export const requireOwnerOf = (target: AccessTarget): void => {
 	if (target.accountId !== undefined)
 		requireAccountLevel(target.accountId, "owner");
 	else requirePersonLevel(target.personId, "owner");
 };
 
-const targetWhere = (target: AccessTarget) =>
+export const targetWhere = (target: AccessTarget) =>
 	target.accountId !== undefined
 		? { accountId: target.accountId, personId: null }
 		: { personId: target.personId, accountId: null };

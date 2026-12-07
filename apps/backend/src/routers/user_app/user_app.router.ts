@@ -12,6 +12,7 @@ import { ledgerRouter } from "@backend/modules/ledger/ledger.router";
 import { moneyRouter } from "@backend/modules/metrics/money.router";
 import { notificationsRouter } from "@backend/modules/notifications/notifications.router";
 import { accessRouter } from "@backend/modules/portfolio/access.router";
+import { handoverRouter } from "@backend/modules/portfolio/handover.router";
 import { portfolioRouter } from "@backend/modules/portfolio/portfolio.router";
 import { questionsRouter } from "@backend/modules/questions/questions.router";
 import { realtimeRouter } from "@backend/modules/realtime/realtime.router";
@@ -50,6 +51,7 @@ const healthCheck = rpcPublicProcedure
 
 export const userAppRouter = {
 	access: accessRouter,
+	handovers: handoverRouter,
 	activity: activityRouter,
 	cdn: cdnRouter,
 	corporateActions: corporateActionsRouter,

@@ -29,14 +29,23 @@ import {
 	totalValue,
 } from "@frontend/modules/access/components/accounts/accountRow.parts";
 import { HolderCard } from "@frontend/modules/access/components/accounts/HolderCard";
+import { OutgoingHandovers } from "@frontend/modules/access/components/accounts/OutgoingHandovers";
 import { SharedAccounts } from "@frontend/modules/access/components/accounts/SharedAccounts";
 import { WelcomeState } from "@frontend/modules/access/components/accounts/WelcomeState";
+import {
+	HandOverDialog,
+	type HandOverSubject,
+} from "@frontend/modules/access/components/HandOverDialog";
 import { RenameDialog, type RenameSubject } from "@frontend/modules/access/components/RenameDialog";
 import {
 	ShareDialog,
 	type ShareDialogProps,
 } from "@frontend/modules/access/components/ShareDialog";
-import { useDirectory, useRefreshPeople } from "@frontend/modules/access/people.queries";
+import {
+	useDirectory,
+	useHandovers,
+	useRefreshPeople,
+} from "@frontend/modules/access/people.queries";
 import { errorWords, firstNameOf } from "@frontend/modules/access/people.utils";
 import { orpc } from "@frontend/utils/orpc.tanstack.client";
 import { useMutation } from "@tanstack/react-query";
@@ -80,6 +89,8 @@ export default function AccountsAndPeoplePage() {
 	const [share, setShare] = useState<ShareDialogProps["target"]>(null);
 	const [shareEmail, setShareEmail] = useState<string | null>(null);
 	const [rename, setRename] = useState<RenameSubject | null>(null);
+	const [handOver, setHandOver] = useState<HandOverSubject | null>(null);
+	const outgoing = (useHandovers().data ?? []).filter((h) => h.direction === "out");
 	const [addMenu, setAddMenu] = useState<HTMLElement | null>(null);
 	const [scope, setScope] = useState<Scope>("everything");
 
@@ -160,6 +171,10 @@ export default function AccountsAndPeoplePage() {
 			setRename({ kind: "person", id: holder.id, name: holder.displayName }),
 		onRenameAccount: (account: DirectoryAccount) =>
 			setRename({ kind: "account", id: account.id, name: account.label }),
+		onHandOverHolder: (holder: DirectoryHolder) =>
+			setHandOver({ kind: "holder", id: holder.id, label: holder.displayName }),
+		onHandOverAccount: (account: DirectoryAccount) =>
+			setHandOver({ kind: "account", id: account.id, label: account.label }),
 		onAddAccount: openAddAccount,
 		onSetIsMe: setIsMe,
 	};
@@ -209,6 +224,7 @@ export default function AccountsAndPeoplePage() {
 				onChangeAccess={(personId) => setShare({ personId })}
 			/>
 			<RenameDialog subject={rename} onClose={() => setRename(null)} />
+			<HandOverDialog subject={handOver} onClose={() => setHandOver(null)} />
 			<ShareDialog
 				target={share}
 				initialEmail={shareEmail ?? undefined}
@@ -283,6 +299,7 @@ export default function AccountsAndPeoplePage() {
 
 			{populated && (
 				<>
+					{outgoing.length > 0 && <OutgoingHandovers offers={outgoing} />}
 					{showOwned && showShared && (
 						<Segmented<Scope>
 							ariaLabel="Which accounts to show"

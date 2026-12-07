@@ -168,6 +168,7 @@ export type GroupKind = z.infer<typeof groupKindZod>;
 //   renewed        — the invite was sent again (replaced by a fresh one)
 //   reported_wrong — the recipient said the invite reached the wrong person
 //   account_deleted — the person deleted their Kosh login
+//   handed_over    — the owner handed it over, and the person it went to accepted
 export const GRANT_END_REASON_ENUM = [
 	"removed",
 	"left",
@@ -178,6 +179,7 @@ export const GRANT_END_REASON_ENUM = [
 	"renewed",
 	"reported_wrong",
 	"account_deleted",
+	"handed_over",
 ] as const;
 export const grantEndReasonZod = z.enum(GRANT_END_REASON_ENUM);
 export type GrantEndReason = z.infer<typeof grantEndReasonZod>;

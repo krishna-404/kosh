@@ -155,6 +155,22 @@ const accountLabelOf = async (accountId: string): Promise<string | null> =>
 			.takeOptional()
 	)?.label ?? null;
 
+/** "Asha · Zerodha", or "all of Asha's accounts"; null when it is gone. */
+async function targetWords(
+	accountId: string | null,
+	personId: string | null,
+): Promise<string | null> {
+	if (accountId) return accountLabelOf(accountId);
+	const name = (
+		await db.persons
+			.unscope("default")
+			.where({ id: personId as string })
+			.select("displayName")
+			.takeOptional()
+	)?.displayName;
+	return name ? `all of ${name}'s accounts` : null;
+}
+
 /** Everyone besides `exceptUserId` who can see an account, directly or through its holder. */
 async function viewersOf(
 	accountId: string,
@@ -297,17 +313,8 @@ export function notifyAccessChanged(input: {
 	by: { name: string };
 }): void {
 	const run = async () => {
-		const label = input.accountId
-			? await accountLabelOf(input.accountId)
-			: ((
-					await db.persons
-						.unscope("default")
-						.where({ id: input.personId as string })
-						.select("displayName")
-						.takeOptional()
-				)?.displayName ?? null);
-		if (!label) return;
-		const what = input.accountId ? label : `all of ${label}'s accounts`;
+		const what = await targetWords(input.accountId, input.personId);
+		if (!what) return;
 		const who = firstName(input.by.name);
 		await notify(
 			[input.userId],
@@ -330,5 +337,50 @@ export function notifyAccessChanged(input: {
 			{ error, userId: input.userId },
 			"Could not send the access notification",
 		),
+	);
+}
+
+/**
+ * A hand-over, told to the other side: the offer to the person it is for;
+ * their answer to the giver. A cancelled offer is not news (it just goes).
+ */
+export function notifyHandover(input: {
+	step: "offered" | "accepted" | "declined";
+	fromUserId: string;
+	toUserId: string;
+	accountId: string | null;
+	personId: string | null;
+	keepView: boolean;
+	by: { name: string };
+}): void {
+	const run = async () => {
+		const what = await targetWords(input.accountId, input.personId);
+		if (!what) return;
+		const who = firstName(input.by.name);
+		if (input.step === "offered")
+			await notify([input.toUserId], "access_changed", {
+				title: `${who} wants to hand over ${what} to you`,
+				body: input.keepView
+					? "You'd become an owner, and they'd keep view. Accept or decline in Kosh."
+					: "You'd become an owner, and they'd step off. Accept or decline in Kosh.",
+				path: "/shared",
+			});
+		else if (input.step === "accepted")
+			await notify([input.fromUserId], "access_changed", {
+				title: `${who} took over ${what}`,
+				body: input.keepView
+					? "They're an owner now. You can still see it."
+					: "They're an owner now. It no longer shows in Kosh for you.",
+				path: "/accounts",
+			});
+		else
+			await notify([input.fromUserId], "access_changed", {
+				title: `${who} declined to take over ${what}`,
+				body: "You're still its owner.",
+				path: "/accounts",
+			});
+	};
+	void run().catch((error) =>
+		logger.warn({ error }, "Could not send the hand-over notification"),
 	);
 }

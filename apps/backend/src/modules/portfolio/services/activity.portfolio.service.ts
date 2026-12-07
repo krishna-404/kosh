@@ -210,6 +210,24 @@ export async function listActivity(
 					label: holderById.get(g.personId as string)?.displayName ?? "Someone",
 				};
 
+	// A hand-over shows once, as the end of the giver's owner row (ended
+	// `handed_over` by whoever took it): that row is the one both sides can
+	// read. The new owner's row and the giver's View after it are told with it.
+	const handOverKey = (g: { accountId: string | null; personId: string | null }, from: string, to: string) =>
+		`${g.accountId ?? ""}:${g.personId ?? ""}:${from}:${to}`;
+	const handedOver = new Map(
+		grants
+			.filter((g) => g.endReason === "handed_over" && g.userId && g.revokedByUserId)
+			.map((g) => [handOverKey(g, g.userId as string, g.revokedByUserId as string), g.id]),
+	);
+	const viewKept = new Set(
+		grants.flatMap((g) =>
+			g.supersedesGrantId && byId.get(g.supersedesGrantId)?.endReason === "handed_over"
+				? [g.supersedesGrantId]
+				: [],
+		),
+	);
+
 	for (const g of grants) {
 		const base = {
 			subject: subjectOf(g),
@@ -228,8 +246,15 @@ export async function listActivity(
 			? byId.get(g.supersedesGrantId)
 			: undefined;
 
+		const handedOverTo =
+			g.level === "owner" && g.userId && g.grantedByUserId
+				? handedOver.has(handOverKey(g, g.grantedByUserId, g.userId))
+				: false;
+
 		// How the row began.
-		if (previous?.endReason === "claimed") {
+		if (handedOverTo || previous?.endReason === "handed_over") {
+			// Told with the hand-over, at the end of the giver's row.
+		} else if (previous?.endReason === "claimed") {
 			items.push({
 				...base,
 				id: `${g.id}:accepted`,
@@ -304,7 +329,24 @@ export async function listActivity(
 				| "expired"
 				| "reported_wrong"
 		];
-		if (g.revokedAt !== null && endKind)
+		if (g.revokedAt !== null && g.endReason === "handed_over")
+			items.push({
+				...base,
+				id: `${g.id}:handed`,
+				at: g.revokedAt,
+				kind: "handed_over",
+				level: null,
+				actor: person(g.userId),
+				subject: g.revokedByUserId
+					? {
+							name: person(g.revokedByUserId)?.name ?? "Someone",
+							isMe: g.revokedByUserId === meId,
+							pending: false,
+						}
+					: null,
+				detail: viewKept.has(g.id) ? "kept View" : null,
+			});
+		else if (g.revokedAt !== null && endKind)
 			items.push({
 				...base,
 				id: `${g.id}:end`,

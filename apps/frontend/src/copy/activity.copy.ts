@@ -124,6 +124,18 @@ export const ACTIVITY_SENTENCE: Record<
 						{ level: item.level, lead: "to " },
 					],
 	}),
+	// "Anil Sharma handed all of Anil’s accounts over to Sunita — kept View"
+	handed_over: (item) => ({
+		parts: [
+			subjectOf(item.actor),
+			" handed ",
+			whereOf(item.target),
+			" over to ",
+			objectOf(item.subject),
+			...withDetail(item.detail),
+		],
+		namesTarget: true,
+	}),
 	// "Ramesh Iyer signed in and accepted the invite — Can edit"
 	invite_accepted: (item) => ({
 		parts: [

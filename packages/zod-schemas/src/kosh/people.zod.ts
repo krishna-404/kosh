@@ -325,6 +325,7 @@ export const ACTIVITY_KINDS = [
 	"invite_resent",
 	"invite_reported_wrong",
 	"owner_confirmed",
+	"handed_over",
 	"removed",
 	"left",
 	"upload",

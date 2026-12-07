@@ -9,6 +9,7 @@ import {
 	IconLink,
 	IconMore,
 	IconPerson,
+	IconSwap,
 } from "@connected-repo/ui-mui/kosh/icons";
 import { LevelBadge } from "@connected-repo/ui-mui/kosh/LevelBadge";
 import { Money } from "@connected-repo/ui-mui/kosh/Money";
@@ -23,6 +24,7 @@ import type {
 } from "@connected-repo/zod-schemas/kosh/people.zod";
 import { ACCOUNTS } from "@frontend/copy/accounts.copy";
 import { connectionWords } from "@frontend/copy/connections.copy";
+import { HANDOVER } from "@frontend/copy/handover.copy";
 import { accountPath } from "@frontend/copy/nav.copy";
 import { brokerNameOf, firstNameOf } from "@frontend/modules/access/people.utils";
 import { canConnect } from "@frontend/modules/account/connections/connections.utils";
@@ -45,6 +47,8 @@ interface HolderCardActions {
 	onShareAccount: (account: DirectoryAccount) => void;
 	onRenameHolder: (holder: DirectoryHolder) => void;
 	onRenameAccount: (account: DirectoryAccount) => void;
+	onHandOverHolder: (holder: DirectoryHolder) => void;
+	onHandOverAccount: (account: DirectoryAccount) => void;
 	onAddAccount: (holder: DirectoryHolder) => void;
 	onSetIsMe: (holder: DirectoryHolder, isMe: boolean) => void;
 }
@@ -107,12 +111,15 @@ const OwnedAccountRow = ({
 	showLevelOnPhone,
 	onShare,
 	onRename,
+	onHandOver,
 }: {
 	account: DirectoryAccount;
 	withMoney: boolean;
 	showLevelOnPhone: boolean;
 	onShare: () => void;
 	onRename: () => void;
+	/** Only where the account is owned on its own: under a holder owned whole, the holder is handed over. */
+	onHandOver: (() => void) | null;
 }) => {
 	const [anchor, setAnchor] = useState<HTMLElement | null>(null);
 	const { access } = account;
@@ -191,6 +198,17 @@ const OwnedAccountRow = ({
 				actions={[
 					{ key: "share", label: ACCOUNTS.share, icon: <IconAddPerson />, onSelect: onShare },
 					{ key: "rename", label: ACCOUNTS.rename, icon: <IconEdit />, onSelect: onRename },
+					...(onHandOver
+						? [
+								{
+									key: "hand-over",
+									label: HANDOVER.menu,
+									hint: HANDOVER.menuHint,
+									icon: <IconSwap />,
+									onSelect: onHandOver,
+								},
+							]
+						: []),
 					...(connectWords
 						? [
 								{
@@ -220,6 +238,8 @@ export const HolderCard = ({
 	onShareAccount,
 	onRenameHolder,
 	onRenameAccount,
+	onHandOverHolder,
+	onHandOverAccount,
 	onAddAccount,
 	onSetIsMe,
 }: HolderCardProps) => {
@@ -247,6 +267,13 @@ export const HolderCard = ({
 					label: ACCOUNTS.rename,
 					icon: <IconEdit />,
 					onSelect: () => onRenameHolder(holder),
+				},
+				{
+					key: "hand-over",
+					label: HANDOVER.menu,
+					hint: HANDOVER.menuHint,
+					icon: <IconSwap />,
+					onSelect: () => onHandOverHolder(holder),
 				},
 				...(holder.isMe
 					? [
@@ -341,6 +368,7 @@ export const HolderCard = ({
 							showLevelOnPhone={!ownsHolder}
 							onShare={() => onShareAccount(account)}
 							onRename={() => onRenameAccount(account)}
+							onHandOver={ownsHolder ? null : () => onHandOverAccount(account)}
 						/>
 					))}
 				</AccountRows>

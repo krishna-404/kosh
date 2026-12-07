@@ -118,7 +118,7 @@ Departures from the text below, decided while building: derived data is held in 
 *Ships: a family sets up its people and accounts, invites each other and a fund manager, and can always see who can see what.*
 - Backend: holder kind (person with a login / no login / HUF) and optional "this is me" link; group kind; invite expiry (14 days), send again, cancel; people names and counts for owners only ("Shared by X" for everyone else); who-can-see-what; shared-with-me; leave an account; new-arrival and lost-access notices; activity feed for access changes (owners, plus your own); invite email and in-app notice through Novu (never an amount in it).
 - Screens: Accounts and people · Add a person · Add an account · Share (account and holder, with "Check before you send") · Who can see what (grid on desktop, lists on phone) · Shared with me · Groups (create, edit, kinds) · Activity · the arrival page ("3 accounts were just shared with you" → save as a group) · states (welcome, pending invite, last owner, access removed while open, mistyped address).
-- Adopted from the design's suggestions: editors undo only their own uploads; owner invites need a second confirm; the person who loses access is told once. Not adopted without a decision: the per-account "Not this one" exception and one-step "Hand over".
+- Adopted from the design's suggestions: editors undo only their own uploads; owner invites need a second confirm; the person who loses access is told once. The per-account "Not this one" exception was dropped (owner). One-step "Hand over" was adopted: an owner offers an account they own on its own, or all of a holder's accounts, to someone on Kosh; when that person accepts they become an owner and the giver steps off or keeps View (ADR-034).
 - **Done when:** a two-login e2e runs invite → appears for the other login at the right level → level change → remove; every rule on the Rules board has a backend test.
 
 ### Phase 3 — Statements in, ledger out · L  *(roadmap M1)*
@@ -170,7 +170,7 @@ All work goes to branch `claude/charming-bell-2jt0fa`. While PR #21 is open, eac
 | 1 | Benchmark for "the same money in NIFTY" | NAV of UTI Nifty 50 Index Fund (regular plan for depth of history), i.e. what an investor could really have earned, dividends included |
 | 2 | Gold | NAV of Nippon India Gold Savings Fund |
 | 3 | Where uploaded statements are kept | Postgres, next to the batch |
-| 4 | Design's suggested rules | adopt: editors undo only their own uploads, second confirm for owner invites, tell the person who lost access · dropped (owner): "Not this one" · hold: "Hand over" |
+| 4 | Design's suggested rules | adopt: editors undo only their own uploads, second confirm for owner invites, tell the person who lost access · dropped (owner): "Not this one" · adopted (owner): "Hand over" (ADR-034) |
 | 5 | Fee shapes (grilling #5) | percent of assets a year, fixed, profit share above a hurdle per financial year, invoiced |
 | 6 | Risk-free rate for Sharpe | each person sets their own in Profile (`users.safe_rate`, 0–20%); 6.5% until they do |
 
