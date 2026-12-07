@@ -75,7 +75,12 @@ export const StatementsTab = ({ accountId, canEdit }: StatementsTabProps) => {
 	const lead = uploads.data?.length === 0;
 	const hasStatements = uploads.data?.some((upload) => upload.status === "applied") ?? false;
 
-	const focusUpload = () => area.current?.focus();
+	// From a question ("Upload the earlier ledger"): straight to choosing the file. The area
+	// is often already on screen, so only bringing it into view looked like nothing happened.
+	const chooseUpload = () => {
+		area.current?.focus();
+		area.current?.open();
+	};
 
 	// `?upload=1` — from "Upload statement" on the page — brings the area into view, once.
 	const wantsUpload = params.get("upload") === "1";
@@ -126,7 +131,7 @@ export const StatementsTab = ({ accountId, canEdit }: StatementsTabProps) => {
 				phone={phone}
 				hasUploads={hasStatements}
 				actions={actions}
-				onUpload={focusUpload}
+				onUpload={chooseUpload}
 			/>
 		</Box>
 	);

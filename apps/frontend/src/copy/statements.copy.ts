@@ -151,6 +151,9 @@ export const QUESTIONS = {
 		noTrades: "Kosh has no trades for it, so it counts none.",
 		likely: (times: string): string =>
 			`The statement shows exactly ${times} what Kosh works out — usually a split or bonus. Kosh’s team checks those for every share, from the exchange; once one is confirmed, this settles by itself.`,
+		/** The ledger shows a charge for a sale no tradebook has: `became` when that share later merged into this one. */
+		untradedSale: (sold: string, date: string, became: string | null): string =>
+			`The ledger shows a charge for selling ${sold} on ${date}${became ? ` (${sold} later became ${became})` : ""}, but no tradebook uploaded so far has that sale. Upload the tradebook that covers that day and this should settle.`,
 		unknown:
 			"A trade may be missing from the tradebooks uploaded so far, or shares came in or went out another way — a transfer, an IPO, a gift. Uploading the missing tradebook settles it.",
 		/** Kosh's team has a split, bonus or merger on this share under review: nothing to answer. */

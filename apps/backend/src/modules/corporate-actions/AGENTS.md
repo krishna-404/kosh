@@ -59,4 +59,7 @@ account that held the share or its merger partners and tells `onHoldingsChanged`
   `CONFIRMATION_SOURCES` entry in `zod-schemas/kosh/corporate_actions.zod.ts`, a `from…` reader in
   `sources.corporate_actions.service.ts`, weighed in `verify`. Say whether it is a market source.
 - `account.*` is the read-only view for one account; `review.*` is the superadmin desk.
+- A holdings mismatch where the statement shows fewer names the newest sale the ledger charged a
+  DP fee for with no sale in the tradebooks the week before (`untraded_sales.*`), following mergers
+  back to the share sold: a missing tradebook, not an action, is the usual cause.
 - `corporate_action_applications` is no longer read or written (kept one release for rollback).

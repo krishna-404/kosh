@@ -27,7 +27,7 @@ interface QuestionsSectionProps {
 	/** Whether the account has any statement at all: without one there is nothing to have checked. */
 	hasUploads: boolean;
 	actions: StatementActions;
-	/** Take the person to the upload area. */
+	/** Open the file chooser, with the upload area in view. */
 	onUpload: () => void;
 }
 

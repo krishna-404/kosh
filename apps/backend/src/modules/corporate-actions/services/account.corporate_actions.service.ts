@@ -17,6 +17,7 @@ import {
 	loadBooks,
 	sharesOf,
 } from "./holdings.corporate_actions.service";
+import { salesWithoutTrades } from "./untraded_sales.corporate_actions.service";
 
 // Corporate actions as one account sees them: read-only. What applies is
 // counted; what is being checked is shown as such, and not counted yet.
@@ -201,6 +202,29 @@ export async function listHoldingMismatches(
 					price: a.amountPerShare === null ? null : Number(a.amountPerShare),
 				});
 
+		// A sale the ledger shows and no tradebook has — of the share itself,
+		// or of one that later became it in a merger.
+		const untraded = await salesWithoutTrades(account.id, book);
+		const symbolOf = new Map(instruments.map((i) => [i.id, i.symbolCanonical]));
+		const untradedSaleOf = (
+			instrumentId: string,
+		): MismatchQuestion["untradedSale"] => {
+			const sources = [
+				instrumentId,
+				...(book?.events ?? []).flatMap((e) =>
+					e.counterpartId === instrumentId && !e.keep ? [e.instrumentId] : [],
+				),
+			];
+			let newest: MismatchQuestion["untradedSale"] = null;
+			for (const id of sources) {
+				const date = untraded.get(id);
+				const symbol = symbolOf.get(id);
+				if (date && symbol && (!newest || newest.date < date))
+					newest = { symbol, date };
+			}
+			return newest;
+		};
+
 		const seen = new Set<string>();
 		const push = (
 			symbol: string,
@@ -230,6 +254,10 @@ export async function listHoldingMismatches(
 				offer:
 					instrumentId !== null && said < expected
 						? (offers.get(instrumentId) ?? null)
+						: null,
+				untradedSale:
+					instrumentId !== null && said < expected
+						? untradedSaleOf(instrumentId)
 						: null,
 			});
 		};

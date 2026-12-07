@@ -126,8 +126,19 @@ describe("classifyZerodhaLedgerLine", () => {
 		});
 	});
 
+	it("reads the payment gateway's fee, and its reversal, as a charge", () => {
+		expect(byStart("Reversal of payment gateway")).toMatchObject({
+			classification: "charge",
+			rule: "payment_gateway",
+		});
+		expect(line("Being payment gateway charges debited for AB1234", "NSE-EQ - Z", "Journal Entry")).toMatchObject({
+			classification: "charge",
+			rule: "payment_gateway",
+		});
+	});
+
 	it("refuses to guess on unknown narrations", () => {
-		expect(byStart("Reversal of payment gateway")).toEqual({
+		expect(line("Something Console never wrote before", "NSE-EQ - Z", "Journal Entry")).toEqual({
 			classification: null,
 			confidence: "low",
 			rule: "unmatched",

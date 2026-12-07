@@ -64,6 +64,15 @@ const holdingsFile = (rows: string[]) =>
 		"Symbol,ISIN,Sector,Quantity Available,Average Price",
 		...rows,
 	].join("\n");
+/** A ledger: ₹50,000 in, 100 ALPHAX paid for, then a DP charge for selling ALPHAX on `day`. */
+const saleWithoutTrade = (day: string) =>
+	[
+		"particulars,posting_date,cost_center,voucher_type,debit,credit,net_balance",
+		"Opening Balance,,,,,,0.000000",
+		"Funds added using UPI with transaction ID UTR0009,2024-07-01,NSE-EQ - Z,Bank Receipts,0.000000,50000.000000,50000.000000",
+		"Net settlement for Equity with settlement number: 2024125,2024-07-02,NSE-EQ - Z,Book Voucher,50000.000000,0.000000,0.000000",
+		`DP Charges for Sale of ALPHAX on ${day.split("-").reverse().join("/")},${day},NSE-EQ - Z,Journal Entry,15.340000,0.000000,-15.340000`,
+	].join("\n");
 const announced = (subject: string, exDate: string): Announcement => ({
 	symbol: "ALPHAX",
 	isin: ALPHAX,
@@ -633,6 +642,31 @@ describe("Corporate actions", () => {
 		expect(await anil.questions.list({ accountId: account })).toEqual([]);
 	});
 
+	it("points to a sale the ledger charged for that no tradebook has", async () => {
+		const missing = (
+			await anil.portfolio.createAccount({
+				personId: holder,
+				broker: "zerodha",
+				label: "Anil · Missing tradebook",
+			})
+		).id;
+		await anil.imports.apply(
+			file(missing, "tb.csv", tradebook([trade("T9", "2024-07-01", 100, 500)])),
+		);
+		await anil.imports.apply(
+			file(missing, "ledger.csv", saleWithoutTrade("2024-10-15")),
+		);
+		await anil.imports.apply(
+			file(missing, "h.csv", holdingsFile([`ALPHAX,${ALPHAX},IT,60,500`])),
+		);
+		const [mismatch] = await anil.questions.list({ accountId: missing });
+		expect(mismatch).toMatchObject({
+			kind: "holding_mismatch",
+			reported: "60",
+			untradedSale: { symbol: "ALPHAX", date: "2024-10-15" },
+		});
+	});
+
 	it("counts shares that went in a buyback as sold, their money paid to the bank", async () => {
 		announcements = [announced("Buyback", "15-Oct-2024")];
 		await syncCorporateActions();
@@ -777,6 +811,35 @@ describe("Corporate actions", () => {
 			quantityAfter: "75",
 			counterpart: expect.objectContaining({ symbol: "BETAX" }),
 		});
+		// ALPHAX sold before the merger with no tradebook for it: the BETAX
+		// question names the sale, of the share it was then.
+		const merged = (
+			await anil.portfolio.createAccount({
+				personId: holder,
+				broker: "zerodha",
+				label: "Anil · Sold before the merger",
+			})
+		).id;
+		await anil.imports.apply(
+			file(merged, "tb.csv", tradebook([trade("T10", "2024-07-01", 100, 500)])),
+		);
+		await anil.imports.apply(
+			file(merged, "ledger.csv", saleWithoutTrade("2024-08-01")),
+		);
+		await anil.imports.apply(
+			file(merged, "h.csv", holdingsFile(["BETAX,INETH2B01011,IT,30,700"])),
+		);
+		expect(
+			(await anil.questions.list({ accountId: merged })).find(
+				(q) => q.kind === "holding_mismatch",
+			),
+		).toMatchObject({
+			symbol: "BETAX",
+			expected: "50",
+			reported: "30",
+			untradedSale: { symbol: "ALPHAX", date: "2024-08-01" },
+		});
+
 		// A merger needs the other company.
 		await expect(
 			boss.actions.review.create({

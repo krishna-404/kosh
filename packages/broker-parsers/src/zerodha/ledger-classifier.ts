@@ -13,7 +13,8 @@ import type { LedgerClassification, LedgerLine } from "../rows.js";
  */
 interface Rule {
 	name: string;
-	voucherType: string;
+	/** Unset only where the wording alone cannot mean anything else. */
+	voucherType?: string;
 	pattern: RegExp;
 	/** When set, the line's cost center must match too (Console's segment: "NSE-F&O - Z"). */
 	costCenter?: RegExp;
@@ -108,6 +109,15 @@ const RULES: Rule[] = [
 		classify: () => ({ classification: "fno", confidence: "high" }),
 	},
 	{
+		// Zerodha's fee for adding money through the payment gateway ("Being
+		// payment gateway charges debited for …"), and that fee given back
+		// ("Reversal of payment gateway charges"): a charge either way, its sign
+		// saying which. Matched on the wording alone, which nothing else uses.
+		name: "payment_gateway",
+		pattern: /^(?:Being\s+|Reversal of\s+)?payment gateway charges/i,
+		classify: () => ({ classification: "charge", confidence: "high", chargeType: "other" }),
+	},
+	{
 		name: "demat_amc",
 		voucherType: "Journal Entry",
 		pattern: /^AMC for Demat Account/i,
@@ -117,7 +127,7 @@ const RULES: Rule[] = [
 
 export function classifyZerodhaLedgerLine(line: LedgerLine): LedgerClassification {
 	for (const rule of RULES) {
-		if (line.voucherType !== rule.voucherType) continue;
+		if (rule.voucherType && line.voucherType !== rule.voucherType) continue;
 		if (rule.costCenter && !rule.costCenter.test(line.costCenter)) continue;
 		const m = line.particulars.match(rule.pattern);
 		if (m) return { ...rule.classify(m), rule: rule.name };

@@ -73,6 +73,7 @@ export const HoldingMismatchQuestion = ({
 	};
 
 	const offer = question.offer;
+	const sale = question.untradedSale;
 	const why = question.beingChecked
 		? QUESTIONS.mismatch.checking(question.symbol)
 		: offer && canTender
@@ -81,6 +82,12 @@ export const HoldingMismatchQuestion = ({
 					offer.kind,
 					formatDate(offer.date),
 					offer.price === null ? null : formatMoney(offer.price, { decimals: 2 }),
+				)
+			: sale
+			? QUESTIONS.mismatch.untradedSale(
+					sale.symbol,
+					formatDate(sale.date),
+					sale.symbol === question.symbol ? null : question.symbol,
 				)
 			: question.likelyFactor !== null
 			? QUESTIONS.mismatch.likely(timesWords(question.likelyFactor))

@@ -225,6 +225,13 @@ export const questionZod = z.discriminatedUnion("kind", [
 				price: z.number().nullable(),
 			})
 			.nullable(),
+		/**
+		 * The ledger shows this share — or one that became it in a merger —
+		 * leaving the demat for a sale (a DP charge) on a day no uploaded
+		 * tradebook has a sale of it: the likely reason the statement shows
+		 * fewer. The newest such day, and the share as the ledger names it.
+		 */
+		untradedSale: z.object({ symbol: z.string(), date: z.string() }).nullable(),
 	}),
 	z.object({
 		kind: z.literal("transfer"),

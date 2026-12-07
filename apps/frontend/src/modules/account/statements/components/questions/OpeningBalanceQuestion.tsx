@@ -14,7 +14,7 @@ interface OpeningBalanceQuestionProps {
 	actions: StatementActions;
 	flow: QuestionFlow;
 	eyebrow?: ReactNode;
-	/** Take the person to the upload area — the other way to settle this. */
+	/** Open the file chooser — uploading the earlier ledger is the other way to settle this. */
 	onUpload: () => void;
 	note?: string;
 }

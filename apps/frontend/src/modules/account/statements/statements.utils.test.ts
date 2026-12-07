@@ -101,6 +101,7 @@ const QUESTION: { [K in Question["kind"]]: Extract<Question, { kind: K }> } = {
 		likelyFactor: 2,
 		beingChecked: false,
 		offer: null,
+		untradedSale: null,
 	},
 };
 
