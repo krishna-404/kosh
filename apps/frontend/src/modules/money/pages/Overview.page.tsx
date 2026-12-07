@@ -21,12 +21,12 @@ import { useCharges, useFno, useGroupsCompared, useHoldings, useMoves, useReturn
 import { ChargesCard } from "../overview/ChargesCard";
 import { FnoCard } from "../overview/FnoCard";
 import { GroupsCompared } from "../overview/GroupsCompared";
-import { LatelyCard } from "../overview/LatelyCard";
 import { MoneyMoved } from "../overview/MoneyMoved";
 import { NoStatements, Welcome } from "../overview/NothingYet";
 import { OverviewHero } from "../overview/OverviewHero";
 import { OverviewSkeleton } from "../overview/OverviewSkeleton";
 import { accountsInScope, dayPart, moneyStory, peopleIn, staleSx } from "../overview/overview.utils";
+import { RecentMovesCard } from "../overview/RecentMovesCard";
 import { ScopeChips } from "../overview/ScopeChips";
 import { ScriptLists } from "../overview/ScriptLists";
 import { EVERYTHING, scopeSearch, useScope } from "../scope";
@@ -136,10 +136,10 @@ export default function OverviewPage() {
 					phone={phone}
 					wide={wide}
 				/>
-				<LatelyCard
+				<RecentMovesCard
 					moves={moves.data}
 					isPending={moves.isPending}
-					failed={moves.isError ? errorWords(moves.error, OVERVIEW.lately.loadFailed) : null}
+					failed={moves.isError ? errorWords(moves.error, OVERVIEW.recentMoves.loadFailed) : null}
 					onRetry={() => void moves.refetch()}
 					stale={moves.isPlaceholderData && !stale}
 					search={scopeSearch(scope, period)}

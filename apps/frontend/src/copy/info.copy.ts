@@ -95,6 +95,13 @@ export const INFO = {
 		],
 		how: "NIFTY 50 is measured with the NAV of a NIFTY 50 index fund, and gold with a gold fund’s. NAV (net asset value) is a fund’s price for one unit, with dividends kept in, so it is what you could really have earned. What you compare with first is yours to choose, in Profile or beside the comparison on the Overview.",
 	}),
+	/** Recent moves: a return over a few days against the baseline's over the same days. */
+	recentGap: (b: BaselineWords): Note => ({
+		title: `Against ${b.name}`,
+		ask: "What are pts?",
+		body: `How your return compares with ${b.mid}’s over the same days. The gap is in percentage points (pts): one percentage less the other.`,
+		example: ["Your scripts went up 2% this month.", `${b.name} went up 3%.`, `You are 1 pt behind ${b.mid}.`],
+	}),
 	vsBaseline: (b: BaselineWords): Note => ({
 		title: `vs ${b.name}`,
 		body: `The gap between two yearly returns (XIRR): this investment’s, and the same money’s in ${b.mid}. It is in percentage points (pts).`,

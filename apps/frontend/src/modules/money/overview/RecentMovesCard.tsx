@@ -14,18 +14,24 @@ import {
 	type Moves,
 	type ScriptMove,
 } from "@connected-repo/zod-schemas/kosh/moves.zod";
+import { INFO } from "@frontend/copy/info.copy";
 import { MONEY } from "@frontend/copy/money.copy";
 import { scriptPath } from "@frontend/copy/nav.copy";
 import { OVERVIEW } from "@frontend/copy/overview.copy";
-import { type ReactNode, useState } from "react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 import { Link as RouterLink } from "react-router";
 import { useBaseline } from "../baseline.queries";
-import { shownScripts, spanWords } from "./lately.utils";
+import { Explain } from "../components/Explain";
+import { shownScripts, spanWords } from "./moves.utils";
 import { largest, staleSx } from "./overview.utils";
 
-const WORDS = OVERVIEW.lately;
+const WORDS = OVERVIEW.recentMoves;
 
-interface LatelyCardProps {
+/** Name, bar, price change, the gap in words, rupees — the header and every row share it. */
+const columns = (phone: boolean): string =>
+	phone ? "minmax(0, 1fr) 60px 108px" : "minmax(0, 1fr) 110px 92px 124px 104px";
+
+interface RecentMovesCardProps {
 	moves: Moves | undefined;
 	isPending: boolean;
 	/** What to say when the moves could not be loaded; null when they were. */
@@ -39,12 +45,50 @@ interface LatelyCardProps {
 }
 
 /** One figure with its label above it. */
-const Figure = ({ label, children }: { label: string; children: ReactNode }) => (
+const Figure = ({ label, children }: { label: ReactNode; children: ReactNode }) => (
 	<Box sx={{ display: "flex", flexDirection: "column", gap: 0.25, minWidth: 0 }}>
-		<Typography variant="caption">{label}</Typography>
+		<Typography variant="caption" component="div" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
+			{label}
+		</Typography>
 		{children}
 	</Box>
 );
+
+/** A gap to the baseline with its direction in words: "1.7 pts behind". */
+const Gap = ({ value, figure, sx }: { value: number | null; figure?: boolean; sx?: ComponentProps<typeof Box>["sx"] }) => {
+	const behind = value !== null && value < 0;
+	const tone = value === null ? "plain" : behind ? "neg" : "pos";
+	return (
+		<Box
+			component="span"
+			sx={[
+				// A large figure puts its word on the next line when there is no room beside it.
+				{ display: "inline-flex", alignItems: "baseline", columnGap: 0.5, flexWrap: figure ? "wrap" : "nowrap" },
+				...(Array.isArray(sx) ? sx : [sx]),
+			]}
+		>
+			<Percent
+				value={value === null ? null : Math.abs(value)}
+				suffix=" pts"
+				tone={tone}
+				figure={figure}
+				sx={figure ? undefined : { fontWeight: "inherit" }}
+			/>
+			{value !== null && (
+				<Typography
+					component="span"
+					variant={figure ? "subtitle1" : "inherit"}
+					sx={(theme) => ({
+						fontWeight: figure ? 600 : "inherit",
+						color: behind ? theme.vars.palette.kosh.neg : theme.vars.palette.kosh.pos,
+					})}
+				>
+					{WORDS.gap(behind)}
+				</Typography>
+			)}
+		</Box>
+	);
+};
 
 /** One script: its own price move, how far that is from the baseline's, and what it did to what is held. */
 const Row = ({ script, max, search, phone }: { script: ScriptMove; max: number; search: string; phone: boolean }) => (
@@ -54,7 +98,7 @@ const Row = ({ script, max, search, phone }: { script: ScriptMove; max: number; 
 			to={`${scriptPath(script.instrumentId)}${search}`}
 			sx={(theme) => ({
 				display: "grid",
-				gridTemplateColumns: phone ? "minmax(0, 1fr) 64px 64px" : "minmax(0, 1fr) 110px 76px 86px 104px",
+				gridTemplateColumns: columns(phone),
 				alignItems: "center",
 				gap: phone ? 1.25 : 1.5,
 				width: "100%",
@@ -79,13 +123,7 @@ const Row = ({ script, max, search, phone }: { script: ScriptMove; max: number; 
 			</Box>
 			{!phone && <DivergingBar value={script.versus ?? 0} max={max} width={110} />}
 			<Percent value={script.move} sign="always" sx={{ textAlign: "right", fontSize: "0.8125rem" }} />
-			<Percent
-				value={script.versus}
-				sign="always"
-				suffix=" pts"
-				tone="auto"
-				sx={{ textAlign: "right", fontWeight: 700, fontSize: "0.8125rem" }}
-			/>
+			<Gap value={script.versus} sx={{ justifyContent: "flex-end", fontWeight: 700, fontSize: "0.8125rem" }} />
 			{!phone && (
 				<Money
 					value={script.change}
@@ -98,13 +136,14 @@ const Row = ({ script, max, search, phone }: { script: ScriptMove; max: number; 
 );
 
 /**
- * How things moved lately — the latest market day, this week, month, quarter
- * or year: the selection's gain and return against the baseline over the
- * same days, then each script held now by its own price move, the weakest
- * against the baseline first, so the ones falling behind are seen.
+ * Recent moves — the latest market day, this week, month, quarter or year:
+ * what the person made or lost and their return against the baseline over
+ * the same days, then each script held now by its own price change, the
+ * weakest against the baseline first, so the ones falling behind are seen.
+ * Words follow docs/kosh/07-voice.md.
  */
-export const LatelyCard = ({ moves, isPending, failed, onRetry, stale, search, phone }: LatelyCardProps) => {
-	const b = useBaseline().short;
+export const RecentMovesCard = ({ moves, isPending, failed, onRetry, stale, search, phone }: RecentMovesCardProps) => {
+	const baseline = useBaseline();
 	const [chosen, setChosen] = useState<MovePeriod>("day");
 	const [all, setAll] = useState(false);
 
@@ -138,6 +177,8 @@ export const LatelyCard = ({ moves, isPending, failed, onRetry, stale, search, p
 		/>
 	);
 	const period = moves.periods.find((p) => p.period === chosen);
+	const change = Number(period?.portfolio.change ?? 0);
+	const lost = change < 0;
 
 	return (
 		<Box aria-busy={stale} sx={staleSx(stale)}>
@@ -150,7 +191,7 @@ export const LatelyCard = ({ moves, isPending, failed, onRetry, stale, search, p
 			{phone && <Box sx={{ px: 2.5, pb: 1.5 }}>{switcher}</Box>}
 			{!period ? (
 				<Typography variant="body2" sx={{ px: 2.5, pb: 2.5 }}>
-					{WORDS.noMarket(b)}
+					{WORDS.noMarket(baseline.name)}
 				</Typography>
 			) : (
 				<>
@@ -164,28 +205,35 @@ export const LatelyCard = ({ moves, isPending, failed, onRetry, stale, search, p
 							pb: 2,
 						}}
 					>
-						<Figure label={WORDS.gain}>
-							<Money value={period.portfolio.change} sign="always" tone="auto" figure />
+						<Figure label={WORDS.made(lost)}>
+							<Money value={Math.abs(change)} tone={lost ? "neg" : "pos"} figure />
 						</Figure>
-						<Figure label={WORDS.yours}>
+						<Figure label={WORDS.yourReturn}>
 							<Percent value={period.portfolio.move} sign="always" tone="auto" figure />
 						</Figure>
-						<Figure label={WORDS.baseline(b)}>
+						<Figure label={WORDS.baseline(baseline.name)}>
 							<Percent value={period.baseline} sign="always" figure />
 						</Figure>
-						<Figure label={WORDS.versus(b)}>
-							<Percent value={period.portfolio.versus} sign="always" suffix=" pts" tone="auto" figure />
+						<Figure
+							label={
+								<>
+									{WORDS.against(baseline.name)}
+									<Explain {...INFO.recentGap(baseline.words)} />
+								</>
+							}
+						>
+							<Gap value={period.portfolio.versus} figure />
 						</Figure>
 					</Box>
 					<Typography variant="caption" component="p" sx={{ px: 2.5, pb: 1.5, m: 0 }}>
-						{WORDS.gainNote}
+						{WORDS.notCounted}
 					</Typography>
 					{period.scripts.length === 0 ? (
 						<Typography variant="body2" sx={{ px: 2.5, pb: 2.5 }}>
 							{WORDS.noScripts}
 						</Typography>
 					) : (
-						<Scripts period={period} b={b} all={all} onAll={setAll} search={search} phone={phone} />
+						<Scripts period={period} b={baseline.name} all={all} onAll={setAll} search={search} phone={phone} />
 					)}
 				</>
 			)}
@@ -210,10 +258,10 @@ const Scripts = ({ period, b, all, onAll, search, phone }: ScriptsProps) => {
 	return (
 		<Box sx={(theme) => ({ borderTop: `1px solid ${theme.vars.palette.kosh.line}` })}>
 			<Box sx={{ display: "flex", justifyContent: "space-between", gap: 2, px: 2.5, pt: 1.5, pb: 0.5 }}>
-				<Typography variant="subtitle2">{WORDS.scriptsTitle(b)}</Typography>
+				<Typography variant="subtitle2">{WORDS.scriptsTitle}</Typography>
 				{compared > 0 && (
 					<Typography variant="caption" sx={{ flex: "none" }}>
-						{WORDS.behindCount(period.behind, compared, b)}
+						{WORDS.worse(period.behind, compared, b)}
 					</Typography>
 				)}
 			</Box>
@@ -221,7 +269,7 @@ const Scripts = ({ period, b, all, onAll, search, phone }: ScriptsProps) => {
 				aria-hidden
 				sx={{
 					display: "grid",
-					gridTemplateColumns: phone ? "minmax(0, 1fr) 64px 64px" : "minmax(0, 1fr) 110px 76px 86px 104px",
+					gridTemplateColumns: columns(phone),
 					gap: phone ? 1.25 : 1.5,
 					px: 2.5,
 					pb: 0.5,
@@ -231,7 +279,7 @@ const Scripts = ({ period, b, all, onAll, search, phone }: ScriptsProps) => {
 				<span />
 				{!phone && <span />}
 				<Typography variant="caption">{WORDS.colMove}</Typography>
-				<Typography variant="caption">{WORDS.versus(b)}</Typography>
+				<Typography variant="caption">{WORDS.against(b)}</Typography>
 				{!phone && <Typography variant="caption">{WORDS.colChange}</Typography>}
 			</Box>
 			<Box

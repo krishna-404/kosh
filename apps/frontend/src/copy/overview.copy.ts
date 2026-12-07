@@ -179,35 +179,42 @@ export const OVERVIEW = {
 		loadFailed: "Couldn’t load the scripts.",
 	},
 
-	// ─── Lately ───────────────────────────────────────────────────────────
-	lately: {
-		title: "Lately",
+	// ─── Recent moves ─────────────────────────────────────────────────────
+	recentMoves: {
+		title: "Recent moves",
 		periodLabel: "How far back",
 		period: { day: "Day", week: "Week", month: "Month", quarter: "Quarter", year: "Year" },
-		/** What the figures cover: "This month, since the close on 30 Nov 2024". */
+		/** "This month, compared with the close on 30 Nov 2026" · "7 Dec 2026, compared with the close on 4 Dec 2026". */
 		span: {
-			day: (on: string): string => `On ${on}`,
 			week: "This week",
 			month: "This month",
 			quarter: "This quarter",
 			year: "This year",
 		},
-		since: (close: string): string => `since the close on ${close}`,
-		gain: "Gain",
-		gainNote: "money put in or taken out left aside",
-		yours: "Yours",
+		compared: (what: string, close: string): string => `${what}, compared with the close on ${close}`,
+		/** The label over the rupees: "You made" or "You lost". */
+		made: (lost: boolean): string => (lost ? "You lost" : "You made"),
+		yourReturn: "Your return",
 		baseline: (b: string): string => b,
-		versus: (b: string): string => `vs ${b}`,
-		scriptsTitle: (b: string): string => `Each script’s own price, weakest against ${b} first`,
-		colMove: "Price",
-		colChange: "On what you hold",
-		behindCount: (behind: number, total: number, b: string): string =>
-			`${behind} of ${total} behind ${b}`,
+		against: (b: string): string => `Against ${b}`,
+		/** After a gap in points: "1.7 pts behind", "0.4 pts ahead". */
+		gap: (behind: boolean): string => (behind ? "behind" : "ahead"),
+		notCounted: "Money you put in or took out isn’t counted as made or lost.",
+		scriptsTitle: "Your scripts, weakest first",
+		/** "3 of 5 did worse than NIFTY 50", "All 5 …", "None did worse than NIFTY 50". */
+		worse: (behind: number, total: number, b: string): string =>
+			behind === 0
+				? `None did worse than ${b}`
+				: behind === total
+					? `${total === 1 ? "It" : `All ${total}`} did worse than ${b}`
+					: `${behind} of ${total} did worse than ${b}`,
+		colMove: "Price change",
+		colChange: "On your shares",
 		showAll: (count: number): string => `Show all ${count}`,
 		showFewer: "Show fewer",
-		noScripts: "Nothing held now has a price to compare.",
-		noMarket: (b: string): string => `${b}’s prices are not in yet, so there is nothing to measure by.`,
-		loadFailed: "Couldn’t load how things moved lately.",
+		noScripts: "None of your scripts has a price to compare yet.",
+		noMarket: (b: string): string => `${b}’s prices aren’t in yet, so there’s nothing to compare with.`,
+		loadFailed: "Couldn’t load your recent moves. Try again.",
 	},
 
 	// ─── Your groups, compared ────────────────────────────────────────────

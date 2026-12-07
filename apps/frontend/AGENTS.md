@@ -109,7 +109,8 @@ Rules, enforced by `yarn lint:design` (blocking in CI):
   sets the h1 on desktop, the app-bar title on a phone, and the tab title.
 - Amounts and rates go through `<Money>` / `<Percent>`; never format by hand.
 - Say what happened with `useSnack()` (or `notify()` outside React).
-- Words come from `src/copy/*` — "Can view", "Can edit", "Owner", "person",
+- Words follow `docs/kosh/07-voice.md` (read it before writing any) and come
+  from `src/copy/*` — "Can view", "Can edit", "Owner", "person",
   "remove"; never role, tenant, grant, revoke, user. Money terms keep their
   proper names (XIRR, Sharpe ratio, ex-date, STT, script), each with an ⓘ.
 - What a figure or word means goes in an ⓘ beside it — `<Explain {...INFO.x} />`
