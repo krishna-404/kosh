@@ -179,6 +179,28 @@ export async function listHoldingMismatches(
 			).map((e) => (e.payload as { symbol?: string }).symbol),
 		);
 
+		// A buyback or an open or delisting offer NSE announced in the year
+		// before the statement: the likely reason it shows fewer.
+		const offers = new Map<
+			string,
+			{ kind: "buyback" | "offer"; date: string; price: number | null }
+		>();
+		if (named.length > 0)
+			for (const a of await db.corporateActions
+				.where({
+					instrumentId: { in: named },
+					actionType: { in: ["buyback", "delisting"] },
+					state: { not: "rejected" },
+					exDate: { gte: addDays(latest.asOf, -365), lte: latest.asOf },
+				})
+				.order({ exDate: "ASC" })
+				.select("instrumentId", "actionType", "exDate", "amountPerShare"))
+				offers.set(a.instrumentId, {
+					kind: a.actionType === "buyback" ? "buyback" : "offer",
+					date: a.exDate,
+					price: a.amountPerShare === null ? null : Number(a.amountPerShare),
+				});
+
 		const seen = new Set<string>();
 		const push = (
 			symbol: string,
@@ -205,6 +227,10 @@ export async function listHoldingMismatches(
 				reported: trim(said),
 				likelyFactor: clean ? ratio : null,
 				beingChecked: instrumentId !== null && checking.has(instrumentId),
+				offer:
+					instrumentId !== null && said < expected
+						? (offers.get(instrumentId) ?? null)
+						: null,
 			});
 		};
 		for (const row of reported) {

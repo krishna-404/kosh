@@ -521,6 +521,7 @@ export async function getReturns(
 		opening_balance: "Already in the account when its ledger starts",
 		bought: "Bought (no ledger in — counted as put in)",
 		sold: "Sold (no ledger in — counted as taken out)",
+		tendered: "Sold in a buyback or offer, paid to the holder’s bank",
 		dividend: "Dividend, paid to the holder’s bank",
 		manager_fee: "Fund manager’s fee, paid from outside the account",
 		fno: "F&O’s net that day — kept apart from shares, so counted as money moved",

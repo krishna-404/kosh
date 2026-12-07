@@ -1,4 +1,5 @@
 import { dismissMismatch } from "@backend/modules/corporate-actions/services/account.corporate_actions.service";
+import { recordTender } from "@backend/modules/imports/services/tender.imports.service";
 import {
 	answerIsin,
 	answerLine,
@@ -13,6 +14,7 @@ import {
 	lineAnswerZod,
 	questionListInputZod,
 	questionZod,
+	recordTenderInputZod,
 } from "@connected-repo/zod-schemas/kosh/statements.zod";
 import { z } from "zod";
 
@@ -71,7 +73,8 @@ const undoTransfer = rpcPortfolioProcedure
 
 // ─── Holdings ───────────────────────────────────────────────────────────
 // Splits, bonuses and mergers are decided centrally (`corporateActions`);
-// a person only says they know the broker's count differs.
+// a person says they know the broker's count differs, or that shares went
+// in a buyback or an offer (theirs alone: only those who tendered sold).
 
 // "I know the statement differs" — stop asking about this share for this statement.
 const dismissHoldingMismatch = rpcPortfolioProcedure
@@ -88,8 +91,15 @@ const dismissHoldingMismatch = rpcPortfolioProcedure
 		return { ok: true as const };
 	});
 
+// "These shares went in a buyback or an offer": a sale, its money paid to the bank.
+const tender = rpcPortfolioProcedure
+	.input(recordTenderInputZod)
+	.output(z.object({ batchId: z.string(), tradeId: z.string() }))
+	.handler(({ input }) => recordTender(input));
+
 export const questionsRouter = {
 	dismissHoldingMismatch,
+	tender,
 	list,
 	answerLedgerLine,
 	changeLedgerLine,

@@ -1,6 +1,6 @@
 import { formatDate } from "@connected-repo/ui-mui/format/date";
 import { type Snack, useSnack } from "@connected-repo/ui-mui/kosh/SnackProvider";
-import type { LineAnswer, Question } from "@connected-repo/zod-schemas/kosh/statements.zod";
+import type { LineAnswer, Question, TenderKind } from "@connected-repo/zod-schemas/kosh/statements.zod";
 import { QUESTIONS, UPLOADS } from "@frontend/copy/statements.copy";
 import { errorWords } from "@frontend/modules/access/people.utils";
 import { useRefreshMoney } from "@frontend/modules/money/money.queries";
@@ -28,7 +28,17 @@ export interface StatementActions {
 	giveIsin: (question: Of<"missing_isin">, isin: string) => Promise<boolean>;
 	answerTransfer: (question: Of<"transfer">, same: boolean) => Promise<boolean>;
 	dismissMismatch: (question: Of<"holding_mismatch">) => Promise<boolean>;
+	/** Shares that went in a buyback or an offer: a sale, its money paid to the bank. */
+	recordTender: (question: Of<"holding_mismatch">, sale: TenderSale) => Promise<boolean>;
 	undoUpload: (upload: UploadRef) => Promise<boolean>;
+}
+
+/** What the person says went in a buyback or an offer. */
+export interface TenderSale {
+	kind: TenderKind;
+	date: string;
+	quantity: number;
+	price: number;
 }
 
 /**
@@ -48,6 +58,7 @@ export const useStatementActions = (): StatementActions => {
 	const undoTransfer = useMutation(orpc.questions.undoTransfer.mutationOptions());
 	const dismissHoldingMismatch = useMutation(orpc.questions.dismissHoldingMismatch.mutationOptions());
 	const undoImport = useMutation(orpc.imports.undo.mutationOptions());
+	const tender = useMutation(orpc.questions.tender.mutationOptions());
 
 	/** Do it, refresh what is on screen, say what happened. */
 	const run = async <T>(
@@ -126,6 +137,22 @@ export const useStatementActions = (): StatementActions => {
 						asOf: question.asOf,
 					}),
 				() => QUESTIONS.mismatch.dismissed(question.symbol),
+				QUESTIONS.answerFailed,
+			),
+
+		// Undone like an upload, from the snackbar or the uploads list.
+		recordTender: (question, sale) =>
+			run(
+				() =>
+					tender.mutateAsync({
+						accountId: question.account.id,
+						instrumentId: question.instrumentId as string,
+						...sale,
+					}),
+				({ batchId }) =>
+					undoable(QUESTIONS.tender.done(question.symbol, sale.quantity), () =>
+						undoImport.mutateAsync({ batchId }),
+					),
 				QUESTIONS.answerFailed,
 			),
 

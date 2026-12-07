@@ -72,6 +72,7 @@ async function buildSeries(
 			"quantity",
 			"price",
 			"grossValue",
+			"paidToBank",
 		);
 	const lines = await db.rawLedgerLines
 		.where({ accountId, isLive: true })
@@ -97,6 +98,7 @@ async function buildSeries(
 		quantity: Number(t.quantity),
 		price: Number(t.price),
 		value: Number(t.grossValue),
+		...(t.paidToBank ? { paidToBank: true } : {}),
 	}));
 	// A dividend only counts while the account has a history to count it in.
 	const dividends = (await dividendsFor(accountId)).filter(
@@ -163,9 +165,18 @@ async function buildSeries(
 			settlements.set(f.flowDate, (settlements.get(f.flowDate) ?? 0) + amount);
 	}
 	// With no ledger, the trades themselves are the money: a buy is money put
-	// in that day, a sale is money taken out.
-	if (!hasLedger)
-		for (const [i, t] of trades.entries())
+	// in that day, a sale is money taken out. A sale paid to the bank (a
+	// buyback, an offer) is money taken out whatever the account keeps, as
+	// it never reaches the account's cash.
+	for (const [i, t] of trades.entries())
+		if (t.paidToBank)
+			flows.push({
+				id: `trade:${i}`,
+				date: t.date,
+				amount: -t.value,
+				what: "tendered",
+			});
+		else if (!hasLedger)
 			flows.push({
 				id: `trade:${i}`,
 				date: t.date,
@@ -193,15 +204,17 @@ async function buildSeries(
 	// out. Which bill paid for which trade is read from the amounts
 	// (`matchSettlements`): some brokers date a day's bill on the trade day.
 	const pending = new Float64Array(n + 1);
+	// A sale paid to the bank has no bill in the ledger to wait for.
+	const settling = trades.filter((t) => !t.paidToBank);
 	const match = matchSettlements(
-		trades.map((t) => ({
+		settling.map((t) => ({
 			date: t.date,
 			signed: t.side === "buy" ? t.value : -t.value,
 		})),
 		settlements,
 	);
 	const settledBy = new Map<string, TradePoint[]>();
-	trades.forEach((t, i) => {
+	settling.forEach((t, i) => {
 		const settle = match.settledOn[i];
 		if (!settle) return;
 		const signed = t.side === "buy" ? t.value : -t.value;

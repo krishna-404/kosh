@@ -50,7 +50,7 @@ TWR(A,B) = Π (1 + r_t) − 1 ;  annualized: (1+TWR)^(365/days) − 1
 - On `dividend_receipt_confirmed`: a flow at `receipt_date` for `receipt_amount`.
 - Unconfirmed but past `pay_date`: a flow at `pay_date` for `expected_amount`, and the metric's trail is badged **"includes N unconfirmed dividends"**.
 - Semantics: dividends are money returned to the investor's pocket → they enter `flows()` as withdrawals-equivalent (+, investor received) — they *increase* XIRR, matching the "true return" intuition. Account value never includes pending dividends.
-- Buyback/delisting proceeds settling to bank: same pattern (pending confirmation in grilling #3).
+- Buyback and open/delisting offer proceeds: a **sale**, not a dividend. Only those whose shares were accepted sold, and no statement shows it (the registrar pays the bank), so the person records it from the holdings question ("Sold in a buyback or offer": shares, price, date, prefilled from NSE's announcement). It is a sell trade with `paid_to_bank` set: the Sold tab, gains and holdings see a sale; the money counts as taken out that day (flow `tendered`), never through the account's cash or a settlement. Kept as a `manual_entry` batch, undone like an upload. (Since 1 Oct 2024 the tax law treats the whole payout as a dividend and the cost as a capital loss; Kosh's returns follow the money, not the tax.)
 
 ## 5. Fund-manager fees: gross vs net
 

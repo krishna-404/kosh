@@ -41,7 +41,9 @@ the ones it no longer makes (a kind read differently), unless one applies or a d
 it. A reviewed row is never touched.
 
 **Kinds.** `rights`, `buyback` and `bonus_other` (a bonus paid in preference shares or
-debentures) are `info`: they change nothing everyone holds. `extinguishment` (shares cancelled
+debentures) are `info`: they change nothing everyone holds. A buyback or delisting offer is
+shown on the holdings question as the likely reason for fewer shares; the holder records their
+own accepted shares as a sale paid to the bank (`imports/services/tender.imports.service.ts`). `extinguishment` (shares cancelled
 for nothing under an insolvency plan) is entered only by a reviewer, with factor 0. A credit into
 an account that held none of the share, with no merger or demerger on anything it held, or one
 after a rights issue, is the holder's own (an IPO, a gift, rights shares): it is not sent for

@@ -534,6 +534,80 @@ describe("Corporate actions", () => {
 		expect(await anil.questions.list({ accountId: account })).toEqual([]);
 	});
 
+	it("counts shares that went in a buyback as sold, their money paid to the bank", async () => {
+		announcements = [announced("Buyback", "15-Oct-2024")];
+		await syncCorporateActions();
+		const tendered = (
+			await anil.portfolio.createAccount({
+				personId: holder,
+				broker: "zerodha",
+				label: "Anil · Tender",
+			})
+		).id;
+		await anil.imports.apply(
+			file(
+				tendered,
+				"tb.csv",
+				tradebook([trade("T8", "2024-01-02", 100, 500)]),
+			),
+		);
+		await anil.imports.apply(
+			file(tendered, "h.csv", holdingsFile([`ALPHAX,${ALPHAX},IT,80,500`])),
+		);
+		const [mismatch] = await anil.questions.list({ accountId: tendered });
+		expect(mismatch).toMatchObject({
+			kind: "holding_mismatch",
+			expected: "100",
+			reported: "80",
+			offer: { kind: "buyback", date: "2024-10-15" },
+		});
+
+		// Only someone who can edit records it, and never more than was held.
+		const priya = await signUp();
+		await anil.access.grant({
+			target: { accountId: tendered },
+			email: priya.email,
+			level: "view",
+		});
+		const sale = {
+			accountId: tendered,
+			instrumentId: alphax,
+			kind: "buyback" as const,
+			date: "2024-10-20",
+			quantity: 20,
+			price: 600,
+		};
+		await expect(priya.questions.tender(sale)).rejects.toMatchObject({
+			status: 403,
+		});
+		await expect(
+			anil.questions.tender({ ...sale, quantity: 101 }),
+		).rejects.toMatchObject({ status: 400 });
+
+		const before = await anil.money.returns({
+			scope: { kind: "account", id: tendered },
+		});
+		const { batchId } = await anil.questions.tender(sale);
+		expect(await anil.questions.list({ accountId: tendered })).toEqual([]);
+		expect((await holding(anil, tendered))?.quantity).toBe("80");
+		// A sale like any other: on the Sold tab, its ₹12,000 taken out that day.
+		const sold = await anil.money.sold({
+			scope: { kind: "account", id: tendered },
+		});
+		expect(sold.scripts.map((s) => s.symbol)).toEqual(["ALPHAX"]);
+		const after = await anil.money.returns({
+			scope: { kind: "account", id: tendered },
+		});
+		expect(Number(after.moved.takenOut) - Number(before.moved.takenOut)).toBe(
+			12000,
+		);
+
+		// Undone like an upload: the shares are back, and so is the question.
+		await anil.imports.undo({ batchId });
+		expect((await holding(anil, tendered))?.quantity).toBe("100");
+		expect(await anil.questions.list({ accountId: tendered })).toHaveLength(1);
+	});
+
 	it("suggests a split or bonus when the statement shows a clean multiple", async () => {
 		announcements = [];
 		await syncCorporateActions();

@@ -1,6 +1,7 @@
 import { Typography } from "@connected-repo/ui-mui/data-display/Typography";
 import { Button } from "@connected-repo/ui-mui/form/Button";
 import { formatDate } from "@connected-repo/ui-mui/format/date";
+import { formatMoney } from "@connected-repo/ui-mui/format/money";
 import { IconAlert } from "@connected-repo/ui-mui/kosh/icons";
 import { ConfirmDialog } from "@connected-repo/ui-mui/kosh/ResponsiveDialog";
 import { Tag } from "@connected-repo/ui-mui/kosh/Tag";
@@ -9,8 +10,9 @@ import type { Question } from "@connected-repo/zod-schemas/kosh/statements.zod";
 import { QUESTIONS } from "@frontend/copy/statements.copy";
 import { type ReactNode, useState } from "react";
 import { formatQuantity, timesWords } from "../../statements.utils";
-import type { StatementActions } from "../../useStatementActions";
+import type { StatementActions, TenderSale } from "../../useStatementActions";
 import { Num, QuestionCard, type QuestionFlow } from "../QuestionCard";
+import { TenderDialog } from "./TenderDialog";
 
 interface HoldingMismatchQuestionProps {
 	question: Extract<Question, { kind: "holding_mismatch" }>;
@@ -38,7 +40,8 @@ const Side = ({ label, quantity }: { label: string; quantity: string }) => (
  * Both are shown. Splits, bonuses and mergers are Kosh's team's to decide,
  * for everyone who held the share: when one on this share is being checked,
  * the person is told so and asked nothing. Otherwise they can say they know,
- * and Kosh stops asking about this statement.
+ * and Kosh stops asking about this statement — or, when the statement shows
+ * fewer, that some went in a buyback or an offer, which counts as a sale.
  */
 export const HoldingMismatchQuestion = ({
 	question,
@@ -49,7 +52,18 @@ export const HoldingMismatchQuestion = ({
 	note,
 }: HoldingMismatchQuestionProps) => {
 	const [confirming, setConfirming] = useState(false);
+	const [tendering, setTendering] = useState(false);
 	const [busy, setBusy] = useState(false);
+	// Fewer on the statement than Kosh counts, of a share Kosh knows.
+	const canTender =
+		question.instrumentId !== null && Number(question.reported) < Number(question.expected);
+
+	const tender = async (sale: TenderSale) => {
+		setBusy(true);
+		const done = await actions.recordTender(question, sale);
+		setBusy(false);
+		if (done) setTendering(false);
+	};
 
 	const dismiss = async () => {
 		setBusy(true);
@@ -58,9 +72,17 @@ export const HoldingMismatchQuestion = ({
 		setConfirming(false);
 	};
 
+	const offer = question.offer;
 	const why = question.beingChecked
 		? QUESTIONS.mismatch.checking(question.symbol)
-		: question.likelyFactor !== null
+		: offer && canTender
+			? QUESTIONS.mismatch.offer(
+					question.symbol,
+					offer.kind,
+					formatDate(offer.date),
+					offer.price === null ? null : formatMoney(offer.price, { decimals: 2 }),
+				)
+			: question.likelyFactor !== null
 			? QUESTIONS.mismatch.likely(timesWords(question.likelyFactor))
 			: question.instrumentId === null
 				? `${QUESTIONS.mismatch.noTrades} ${QUESTIONS.mismatch.unknown}`
@@ -80,9 +102,20 @@ export const HoldingMismatchQuestion = ({
 			note={note}
 			actions={
 				answerable && !question.beingChecked ? (
-					<Button variant="outlined" onClick={() => setConfirming(true)} disabled={busy}>
-						{QUESTIONS.mismatch.dismiss}
-					</Button>
+					<>
+						{canTender && (
+							<Button
+								variant={offer ? "contained" : "outlined"}
+								onClick={() => setTendering(true)}
+								disabled={busy}
+							>
+								{QUESTIONS.mismatch.tendered}
+							</Button>
+						)}
+						<Button variant="outlined" onClick={() => setConfirming(true)} disabled={busy}>
+							{QUESTIONS.mismatch.dismiss}
+						</Button>
+					</>
 				) : undefined
 			}
 		>
@@ -117,6 +150,15 @@ export const HoldingMismatchQuestion = ({
 					formatDate(question.asOf),
 				)}
 			</ConfirmDialog>
+			{canTender && (
+				<TenderDialog
+					open={tendering}
+					question={question}
+					busy={busy}
+					onSave={(sale) => void tender(sale)}
+					onClose={() => setTendering(false)}
+				/>
+			)}
 		</QuestionCard>
 	);
 };

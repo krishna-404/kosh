@@ -164,6 +164,27 @@ export const QUESTIONS = {
 		confirm: "Stop asking",
 		keep: "Keep the question",
 		dismissed: (symbol: string): string => `Kosh won’t ask about ${symbol} for this statement again`,
+		/** NSE announced a buyback or an offer on this share before the statement. */
+		offer: (symbol: string, kind: "buyback" | "offer", date: string, price: string | null): string =>
+			`${symbol} had ${kind === "buyback" ? "a buyback" : "an open or delisting offer"} on ${date}${price ? ` at ${price} a share` : ""}. If some of your shares were accepted, say so and Kosh counts them as sold.`,
+		tendered: "Sold in a buyback or offer",
+	},
+	tender: {
+		title: (symbol: string): string => `${symbol} sold in a buyback or offer`,
+		subtitle:
+			"The company paid your bank, so no tradebook or ledger shows it. Kosh counts it as a sale, and the money as taken out that day.",
+		kind: "How",
+		kinds: { buyback: "Buyback", offer: "Open or delisting offer" },
+		quantity: "Shares accepted",
+		price: "Price a share, ₹",
+		date: "Date the shares left",
+		dateHelp: "The day they left your demat; the money day is fine if you don’t know it.",
+		tooMany: (held: string): string => `Kosh counts ${held} held; give that many or fewer.`,
+		wholeShares: "Give a whole number of shares.",
+		badPrice: "Give the price paid for each share.",
+		save: "Count as sold",
+		cancel: "Cancel",
+		done: (symbol: string, quantity: number): string => `${quantity} ${symbol} counted as sold`,
 	},
 } as const;
 

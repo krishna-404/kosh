@@ -41,6 +41,11 @@ export class TradeTable extends BaseTable {
 				onUpdate: "RESTRICT",
 				onDelete: "RESTRICT",
 			}),
+			/**
+			 * A sale paid straight to the holder's bank (a buyback, an open or
+			 * delisting offer): counted as a sale, its money as taken out that day.
+			 */
+			paidToBank: t.boolean().default(false),
 			/** False once the upload that produced the row is undone. */
 			isLive: t.boolean().default(true),
 

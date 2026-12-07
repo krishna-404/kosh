@@ -213,6 +213,18 @@ export const questionZod = z.discriminatedUnion("kind", [
 		 * the difference may close once it is decided. Nothing for the person to do.
 		 */
 		beingChecked: z.boolean(),
+		/**
+		 * A buyback, or an open or delisting offer, NSE announced on this share
+		 * before the statement: what it paid a share and when. The likely reason
+		 * the statement shows fewer.
+		 */
+		offer: z
+			.object({
+				kind: z.enum(["buyback", "offer"]),
+				date: z.string(),
+				price: z.number().nullable(),
+			})
+			.nullable(),
 	}),
 	z.object({
 		kind: z.literal("transfer"),
@@ -280,3 +292,24 @@ export const tradePageZod = z.object({
 
 // ─── Corporate actions ──────────────────────────────────────────────────
 // Decided centrally: see `corporate_actions.zod.ts`.
+
+// ─── A sale paid to the bank ────────────────────────────────────────────
+
+/** How shares left the account for money paid straight to the holder's bank. */
+export const TENDER_KINDS = ["buyback", "offer"] as const;
+export const tenderKindZod = z.enum(TENDER_KINDS);
+export type TenderKind = z.infer<typeof tenderKindZod>;
+
+/**
+ * "These shares went in a buyback (or an open or delisting offer)": a sale
+ * at the offer's price, its money paid to the bank, recorded by the person.
+ */
+export const recordTenderInputZod = z.object({
+	accountId: z.string(),
+	instrumentId: z.string(),
+	kind: tenderKindZod,
+	date: z.iso.date(),
+	quantity: z.number().int().positive(),
+	price: z.number().positive().max(10_000_000),
+});
+export type RecordTenderInput = z.infer<typeof recordTenderInputZod>;

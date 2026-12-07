@@ -15,6 +15,8 @@ export interface ExternalFlow {
 		| "opening_balance"
 		| "bought"
 		| "sold"
+		// Shares sold in a buyback or an offer, the money paid to the holder's bank.
+		| "tendered"
 		| "dividend"
 		| "manager_fee"
 		// An F&O day's net: + F&O added to the cash, − it took from it. F&O is
@@ -42,6 +44,8 @@ export interface TradePoint {
 	value: number;
 	/** Its part of its settlement's bill beyond the trades; unset until a ledger shows it settled. */
 	charges?: number;
+	/** Sold in a buyback or an offer: the money went to the bank, never through the account. */
+	paidToBank?: boolean;
 }
 
 export interface DatedAmount {
