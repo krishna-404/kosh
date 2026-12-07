@@ -2,7 +2,6 @@ import { Typography } from "@connected-repo/ui-mui/data-display/Typography";
 import { formatMoney } from "@connected-repo/ui-mui/format/money";
 import { formatPercent } from "@connected-repo/ui-mui/format/percent";
 import { IconChevronRight } from "@connected-repo/ui-mui/kosh/icons";
-import { Money } from "@connected-repo/ui-mui/kosh/Money";
 import { Tag } from "@connected-repo/ui-mui/kosh/Tag";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { useMediaQuery, useTheme } from "@connected-repo/ui-mui/theme/useTheme";
@@ -116,9 +115,6 @@ export const SoldList = ({ rows, search, footer }: SoldListProps) => {
 						>
 							<Box role="columnheader">{SOLD.columns.script}</Box>
 							<Box role="columnheader" sx={right}>
-								{SOLD.columns.soldFor}
-							</Box>
-							<Box role="columnheader" sx={right}>
 								{SOLD.columns.result}
 							</Box>
 							<Box role="columnheader" sx={right}>
@@ -141,8 +137,8 @@ export const SoldList = ({ rows, search, footer }: SoldListProps) => {
 const rowGrid = {
 	display: "grid",
 	gridTemplateColumns: {
-		lg: "minmax(0,1fr) 120px 200px 240px",
-		xl: "minmax(0,1fr) 136px 224px 264px",
+		lg: "minmax(0,1fr) 220px 260px",
+		xl: "minmax(0,1fr) 240px 280px",
 	},
 	columnGap: 2,
 	alignItems: "center",
@@ -196,7 +192,7 @@ const ListedRow = ({ script, b, search }: { script: SoldScript; b: string; searc
 			<Box>
 				<Name script={script} search={search} />
 				<Typography variant="caption" component="div" sx={{ color: "text.secondary", fontVariantNumeric: "tabular-nums" }}>
-					{`${SOLD.soldFor(formatMoney(script.soldFor, { notation: "compact" }))} · ${soldWhen(script)}`}
+					{soldWhen(script)}
 				</Typography>
 			</Box>
 			<Box
@@ -265,9 +261,6 @@ const TableRow = ({ script, b, search }: { script: SoldScript; b: string; search
 			<Typography variant="caption" component="div" sx={{ color: "text.secondary" }}>
 				{[soldWhen(script), heldInWords(script.soldFrom)].filter(Boolean).join(" · ")}
 			</Typography>
-		</Box>
-		<Box role="cell" sx={right}>
-			<Money value={script.soldFor} sx={{ fontWeight: 700 }} />
 		</Box>
 		<JudgementCell judgement={resultOf(script)} />
 		<JudgementCell judgement={heldOf(script, b)} />

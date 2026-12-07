@@ -65,7 +65,6 @@ export const SOLD = {
 	listLabel: (b: string): string => `Scripts sold: profit or loss, and while held against ${b}`,
 	columns: {
 		script: "Script",
-		soldFor: "Sold for",
 		result: "Profit or loss",
 		held: (b: string): string => `While held, against ${b}`,
 	},
@@ -75,7 +74,6 @@ export const SOLD = {
 	/** Several sales across months: "2 sales, Mar–May 2025", "2 sales, Mar 2023 – Jul 2024". */
 	salesOver: (count: number, from: string, to: string, sameYear: boolean): string =>
 		`${count} sales, ${sameYear ? `${from}–${to}` : `${from} – ${to}`}`,
-	soldFor: (amount: string): string => `Sold for ${amount}`,
 	/** Before the sale: "₹56,913 behind NIFTY". */
 	aheadAmount: (amount: string, b: string): string => `${amount} ahead of ${b}`,
 	behindAmount: (amount: string, b: string): string => `${amount} behind ${b}`,
