@@ -267,20 +267,37 @@ export const INFO = {
 		example: ["Reliance Industries shares are one script; NIFTY BeES, an ETF that follows NIFTY 50, is another."],
 	},
 
-	keptInstead: {
-		title: "Kept instead",
-		ask: "How is what selling saved or cost worked out?",
-		body: "Each sale is set against keeping the same shares: what they’d be worth today, plus the dividends they’d have paid since. If that comes to more than the sale brought in, selling cost money; if less, selling saved it.",
+	/** The Sold tab's first judgement: each sale's shares, while held, against the same money in the baseline. */
+	soldWhileHeld: (b: BaselineWords) => ({
+		title: "While you held them",
+		ask: "How is while you held them worked out?",
+		body: `Each sale is set against the same money in ${b.mid}: what was paid for the shares it sold, put into ${b.mid} on the days they were bought and taken out on the day of the sale. Ahead means the shares did better than ${b.mid} over the same days.`,
 		example: [
-			"You sold 100 shares at ₹500 on 1 Mar 2024: ₹50,000.",
-			"Since then they’ve paid ₹8 a share in dividends, and today they close at ₹620.",
-			"Kept, they’d be worth ₹62,000, plus ₹800 in dividends: ₹62,800. Selling cost ₹12,800.",
-			"Had they closed at ₹400 instead, keeping would have come to ₹40,800, and selling would have saved ₹9,200.",
+			"You bought 100 shares for ₹50,000 on 1 Jan 2024 and sold them for ₹60,000 on 1 Jan 2025.",
+			`${b.name} rose 8% over the same days: the same ₹50,000 put into it on 1 Jan 2024 would have come out at ₹54,000.`,
+			`While you held them, the shares did ₹6,000 better than ${b.mid}.`,
+			`Had the shares paid dividends on the way, the same rupees would come out of ${b.mid} on the same days, so both stay on the same money.`,
 		],
-		how: "Each sale on its own date. The shares sold are carried through every split, bonus and merger after it (a merger follows them into the company they became), valued at the latest close, and paid every dividend whose ex-date came after the sale. The sale counts at its price, before charges and tax. What the money from a sale went on to do isn’t part of this: that’s in your other holdings, and in your return.",
+		how: "Each sale takes the oldest shares first (first in, first out, as the tax rules count them), followed through any split, bonus or merger on the way. The sale counts at its price, before charges and tax. Shares bought before your statements begin can’t be compared, so they’re left out.",
+		/** The page's own figures, for `here`. `dividends` is null when there were none. */
+		hereFor: (paid: string, soldFor: string, dividends: string | null, same: string, verdict: string): string =>
+			`The shares these sales took cost ${paid} and were sold for ${soldFor}${dividends ? `, after paying ${dividends} in dividends` : ""}. The same ${paid} in ${b.mid}, on the same days${dividends ? `, with the same ${dividends} taken out when the dividends came` : ""}, came to ${same} on the days of the sales. ${verdict}.`,
+	}),
+	/** The Sold tab's second judgement: the shares kept instead, against the sale money kept in the portfolio. */
+	soldAfter: {
+		title: "After you sold",
+		ask: "How is after you sold worked out?",
+		body: "Each sale is set against what its money did next. Kosh lets the money grow as your whole portfolio grew from the day of the sale. Against it stand the same shares, kept: what they’d be worth today, plus the dividends they’d have paid since. If your portfolio did better, selling paid off; if the shares did, they were sold too soon.",
+		example: [
+			"You sold 100 shares for ₹60,000 on 1 Jan 2024.",
+			"Your portfolio has grown 15% since: kept in it, that ₹60,000 would be ₹69,000 today.",
+			"The shares close at ₹640 today and have paid ₹10 a share in dividends since: kept, they’d come to ₹65,000.",
+			"Selling has paid off by ₹4,000.",
+		],
+		how: "Your portfolio’s growth is its time-weighted return from the end of the sale day to today: how your holdings did, leaving out money added or taken out, so it doesn’t matter where the money from the sale actually went. The shares sold are followed through every split, bonus and merger since (a merger follows them into the company they became), valued at the latest close, and paid every dividend whose ex-date came after the sale. Sales count at their price, before charges and tax.",
 		/** The page's own figures, for `here`. */
-		hereFor: (soldFor: string, worth: string, dividends: string, kept: string, verdict: string): string =>
-			`You sold for ${soldFor}. Kept, the same shares would be worth ${worth} today and would have paid ${dividends} in dividends: ${kept} in all. ${verdict}.`,
+		hereFor: (soldFor: string, growth: string, inPortfolio: string, kept: string, verdict: string): string =>
+			`You sold for ${soldFor}. Grown as your portfolio grew after each sale (${growth} in all), that would be ${inPortfolio} today. The same shares, kept, would come to ${kept} today, dividends since included. ${verdict}.`,
 	},
 
 	// ─── Splits, bonuses, mergers and dividends ──────────────────────────

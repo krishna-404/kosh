@@ -13,9 +13,17 @@ import { useState } from "react";
 import { useSold } from "../money.queries";
 import { visibleCount } from "./holdings.utils";
 import { ListFooter } from "./ListFooter";
+import { SoldAfterCard } from "./SoldAfterCard";
+import { SoldHeldCard } from "./SoldHeldCard";
 import { SoldList } from "./SoldList";
-import { SoldSummary } from "./SoldSummary";
-import { largestResult } from "./sold.utils";
+import { largestOf } from "./sold.utils";
+
+/** The two cards: side by side where there is room, one under the other on a phone. */
+const twoUp = {
+	display: "grid",
+	gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))" },
+	gap: 2,
+} as const;
 
 interface SoldViewProps {
 	scope: Scope;
@@ -25,8 +33,9 @@ interface SoldViewProps {
 }
 
 /**
- * Holdings' Sold tab: what every sale came to against keeping the same
- * shares — the net first, then each script.
+ * Holdings' Sold tab: every sale judged twice and apart — while the shares
+ * were held, against the baseline; after the sale, against the portfolio.
+ * Both totals first, side by side where there is room, then each script.
  */
 export const SoldView = ({ scope, phone, search }: SoldViewProps) => {
 	const sold = useSold(scope);
@@ -35,7 +44,10 @@ export const SoldView = ({ scope, phone, search }: SoldViewProps) => {
 	if (sold.isPending)
 		return (
 			<>
-				<Skeleton variant="rounded" sx={{ height: { xs: 280, md: 248 }, borderRadius: 2.5 }} />
+				<Box sx={twoUp}>
+					<Skeleton variant="rounded" sx={{ height: 280, borderRadius: 2.5 }} />
+					<Skeleton variant="rounded" sx={{ height: 280, borderRadius: 2.5 }} />
+				</Box>
 				<Skeleton variant="rounded" sx={{ height: { xs: 360, md: 420 }, borderRadius: 2.5 }} />
 			</>
 		);
@@ -76,11 +88,17 @@ export const SoldView = ({ scope, phone, search }: SoldViewProps) => {
 				transition: theme.transitions.create("opacity", { duration: 200 }),
 			})}
 		>
-			<SoldSummary total={total} />
+			<Box sx={twoUp}>
+				<SoldHeldCard held={total.held} />
+				<SoldAfterCard after={total.after} />
+			</Box>
 			<SectionCard padding="none" sx={{ overflow: "hidden" }}>
 				<SoldList
 					rows={rows}
-					largest={largestResult(scripts)}
+					largest={{
+						held: largestOf(scripts, (s) => s.held?.vsBaseline),
+						after: largestOf(scripts, (s) => s.after.result),
+					}}
 					phone={phone}
 					search={search}
 					footer={

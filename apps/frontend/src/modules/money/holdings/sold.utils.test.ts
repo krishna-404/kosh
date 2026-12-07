@@ -1,23 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { keptOf, largestResult, soldWhen, verdictOf } from "./sold.utils";
+import { inkOf, largestOf, leanOf, soldWhen } from "./sold.utils";
 
-describe("which way a sale went", () => {
-	it("reads the result's sign, a rupee's rounding as level, and no figure as none", () => {
-		expect(verdictOf("1500.00")).toBe("saved");
-		expect(verdictOf("-2000.00")).toBe("cost");
-		expect(verdictOf("0.40")).toBe("level");
-		expect(verdictOf("-0.49")).toBe("level");
-		expect(verdictOf(null)).toBeNull();
+describe("which way a figure went", () => {
+	it("reads the sign, a rupee's rounding as level, and no figure as none", () => {
+		expect(leanOf("1500.00")).toBe("up");
+		expect(leanOf("-2000.00")).toBe("down");
+		expect(leanOf("0.40")).toBe("level");
+		expect(leanOf(-0.49)).toBe("level");
+		expect(leanOf(null)).toBeNull();
+		expect(leanOf(undefined)).toBeNull();
 	});
 
-	it("adds the dividends to what the kept shares are worth", () => {
-		expect(keptOf({ worthToday: "10000.00", dividends: "500.00" })).toBe(10500);
-		expect(keptOf({ worthToday: null, dividends: "500.00" })).toBeNull();
+	it("colours good news, bad news, level and nothing apart", () => {
+		expect([inkOf("up"), inkOf("down"), inkOf("level"), inkOf(null)]).toEqual(["pos", "neg", "ink", "ink3"]);
 	});
 
-	it("scales the bars to the largest result either way", () => {
-		expect(largestResult([{ result: "1500.00" }, { result: "-2000.00" }, { result: null }])).toBe(2000);
-		expect(largestResult([])).toBe(0);
+	it("scales a column's bars to its largest figure either way", () => {
+		const rows = [{ result: "1500.00" }, { result: "-2000.00" }, { result: null }];
+		expect(largestOf(rows, (r) => r.result)).toBe(2000);
+		expect(largestOf([], () => "1")).toBe(0);
 	});
 });
 
