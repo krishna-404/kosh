@@ -12,6 +12,7 @@ import { STATEMENTS, TODAY } from "@frontend/copy/statements.copy";
 import { errorWords } from "@frontend/modules/access/people.utils";
 import { Explain } from "@frontend/modules/money/components/Explain";
 import { useReturns } from "@frontend/modules/money/money.queries";
+import { useSpan } from "@frontend/modules/money/view.queries";
 import type { ReactNode } from "react";
 
 /** A label and its figure on one line. */
@@ -27,13 +28,13 @@ const Line = ({ label, children }: { label: ReactNode; children: ReactNode }) =>
 );
 
 /**
- * "This account today": its value, its return, and the same money in
- * NIFTY 50 — so the effect of an upload, an undo or an answer shows up
+ * "This account today": its value, and its return and the same money in the
+ * main baseline over the header's period — so the effect of an upload, an undo or an answer shows up
  * beside where it was made. A figure that cannot honestly be worked out is
  * a dash, with the reason under it.
  */
 export const AccountTodayCard = ({ accountId }: { accountId: string }) => {
-	const returns = useReturns({ kind: "account", id: accountId });
+	const returns = useReturns({ kind: "account", id: accountId }, useSpan());
 
 	if (returns.isPending) return <Skeleton variant="rounded" height={150} sx={{ borderRadius: 2.5 }} />;
 	if (returns.isError)
@@ -90,6 +91,11 @@ export const AccountTodayCard = ({ accountId }: { accountId: string }) => {
 						{reason}
 					</Typography>
 				))}
+				{!empty && (
+					<Typography variant="caption" component="p" sx={{ m: 0 }}>
+						{TODAY.since(formatDate(data.window.from))}
+					</Typography>
+				)}
 				{!empty && data.pricesAsOf && (
 					<Typography variant="caption" component="p" sx={{ m: 0 }}>
 						{MONEY.pricesAsOf(formatDate(data.pricesAsOf))}

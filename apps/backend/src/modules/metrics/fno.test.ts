@@ -300,6 +300,57 @@ describe("F&O", () => {
 		expect(after.net).toBe("-1559.00");
 	});
 
+	it("follows the period: only the years it touches, and their Tax P&L", async () => {
+		await anil.imports.apply(upload(account, "ledger.xlsx", LEDGER));
+		await anil.imports.apply(upload(account, "taxpnl.xlsx", TAX_PNL));
+		const scope = { kind: "account" as const, id: account };
+		const all = await anil.money.fno({ scope, period: "all" });
+
+		// The last year holds no F&O: nothing of 2024-25 is shown, only the all-time net.
+		const lastYear = await anil.money.fno({ scope, period: "1y" });
+		expect(lastYear).toMatchObject({
+			any: true,
+			net: "0.00",
+			netAllTime: all.netAllTime,
+			years: [],
+			underlyings: [],
+			charges: [],
+			reports: null,
+			yearsWithoutDetail: [],
+		});
+
+		// Days picked inside the year: the ledger's days in them alone, the
+		// year's Tax P&L whole (it has no days), and said to be so.
+		const picked = await anil.money.fno({
+			scope,
+			period: "all",
+			range: { from: "2024-05-17", to: "2024-06-30" },
+		});
+		expect(picked.years).toHaveLength(1);
+		const [year] = picked.years;
+		expect(year).toMatchObject({
+			year: "2024-25",
+			partFrom: "2024-05-17",
+			partTo: "2024-06-30",
+		});
+		expect(year?.net).toBe(picked.net);
+		expect(year?.days).toBeLessThan(all.years[0]?.days ?? 0);
+		expect(year?.detail?.agrees).toBe(true);
+		expect(picked.reports).toEqual({
+			first: "2024-25",
+			last: "2024-25",
+			whole: false,
+		});
+		expect(picked.underlyings).toEqual(all.underlyings);
+
+		expect(all.years[0]).toMatchObject({ partFrom: null, partTo: null });
+		expect(all.reports).toEqual({
+			first: "2024-25",
+			last: "2024-25",
+			whole: true,
+		});
+	});
+
 	it("is seen by anyone who can see the account, and by nobody else", async () => {
 		await anil.imports.apply(upload(account, "ledger.xlsx", LEDGER));
 		const priya = await signUp();

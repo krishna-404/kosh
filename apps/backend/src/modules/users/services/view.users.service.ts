@@ -13,7 +13,10 @@ import {
 	yearsBefore,
 } from "@backend/modules/metrics/services/dates.metrics";
 import { resolveScope } from "@backend/modules/metrics/services/selection.metrics.service";
-import type { Scope } from "@connected-repo/zod-schemas/kosh/money.zod";
+import {
+	DEFAULT_PERIOD,
+	type Scope,
+} from "@connected-repo/zod-schemas/kosh/money.zod";
 import {
 	type BaselineChoice,
 	type BaselinePick,
@@ -54,7 +57,7 @@ function defaultView(list: readonly Benchmark[], legacy: string | null): View {
 		list.find((b) => b.slug === DEFAULT_BASELINE);
 	const ordered = main ? [main, ...list.filter((b) => b !== main)] : list;
 	return {
-		period: "all",
+		period: DEFAULT_PERIOD,
 		range: null,
 		baselines: ordered.map((b) => ({ kind: "benchmark", slug: b.slug })),
 		// F&O is added in only when asked (ADR-032).

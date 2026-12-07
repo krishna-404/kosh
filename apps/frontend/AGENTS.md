@@ -124,8 +124,9 @@ Rules, enforced by `yarn lint:design` (blocking in CI):
 - Over what time, compared with what and which kinds count is one setting per
   person (ADR-036), set in the header (`modules/money/view/ViewBar.tsx`, shown
   by `AppShell` on money pages) and read with `useView()` / `useSpan()`
-  (`modules/money/view.queries.ts`). No page has its own period control: pass
-  `useSpan()` to the money hooks. The address carries only the scope (`?in=`).
+  (`modules/money/view.queries.ts`). No page has its own period control: the money
+  hooks take a span with no default, so every caller passes `useSpan()`. A tab
+  that only lists records over every date hides the header (`RECORD_TABS`). The address carries only the scope (`?in=`).
 - Holdings' tabs (`?show=`): all, ahead, behind, sold, and periods — every
   script's gap to the main baseline over 1D–5Y side by side, the ones turning
   weaker first (`holdings/periods.utils.ts`, ADR-038). `/sectors` adds up what
@@ -141,7 +142,7 @@ Rules, enforced by `yarn lint:design` (blocking in CI):
 - F&O stays on its own card (`modules/money/overview/FnoCard.tsx`, words in
   `copy/fno.copy.ts`; ADR-032): rupees only, never a percentage, never inside
   the shares' return or gains. Shares and F&O are added up only when the
-  header's F&O kind is on (its switch on the card is the same setting). Which files to download from a broker, and where, is
+  header's F&O kind is on; the card has no switch of its own. Which files to download from a broker, and where, is
   `copy/download-guide.copy.ts` (a broker Kosh reads gets an entry, its
   files tagged with the plan's `kind` and what its site does with dates);
   "What Kosh still needs" (`HistoryCard`, words in `copy/history.copy.ts`)

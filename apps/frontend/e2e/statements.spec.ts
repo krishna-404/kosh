@@ -84,6 +84,8 @@ test('a statement is checked, added, shown, questioned and undone', async ({ bro
 
   // ── The answer is a charge, and the Overview says what trading cost ──
   await page.goto(`/overview?in=account:${account.id}`);
+  // The statement's days are long past: look over all of it, not the last year.
+  await page.getByRole('group', { name: 'Over what time' }).getByRole('button', { name: 'All' }).click();
   await expect(page.getByText('What trading cost', { exact: true })).toBeVisible();
   // A charge the broker set is one a person can cut: it is on the card, with a tip.
   await expect(page.getByText('Other charges', { exact: true })).toBeVisible();

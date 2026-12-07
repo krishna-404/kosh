@@ -6,7 +6,7 @@ import type {
 	Period,
 	Scope,
 } from "@connected-repo/zod-schemas/kosh/money.zod";
-import { money } from "./dates.metrics";
+import { addDays, money } from "./dates.metrics";
 import { loadSelection, resolveScope } from "./selection.metrics.service";
 import { windowFor } from "./window.metrics";
 
@@ -22,6 +22,12 @@ const financialYear = (date: string): string => {
 	const year = Number(date.slice(0, 4));
 	const start = Number(date.slice(5, 7)) >= 4 ? year : year - 1;
 	return `${start}-${String((start + 1) % 100).padStart(2, "0")}`;
+};
+
+/** The first and last day of a financial year: "2024-25" → 1 Apr 2024, 31 Mar 2025. */
+const yearBounds = (year: string): { start: string; end: string } => {
+	const start = Number(year.slice(0, 4));
+	return { start: `${start}-04-01`, end: `${start + 1}-03-31` };
 };
 
 /** Brokers whose F&O tax report Kosh reads (Zerodha's Tax P&L). */
@@ -48,18 +54,25 @@ export async function getFno(
 		s.fno.map((f) => ({ ...f, accountId: s.accountId })),
 	);
 	days.sort((a, b) => a.date.localeCompare(b.date));
+	const inWindow = (date: string): boolean => date > w.from && date <= w.to;
+	// A year's days inside the window, and the whole year's net (which the
+	// year's tax report is checked against, since it has no days).
 	const byYear = new Map<
 		string,
 		{ net: number; days: Set<string>; accounts: Set<string> }
 	>();
+	const yearNet = new Map<string, number>();
 	const byAccount = new Map<string, number>();
 	let net = 0;
 	let netAllTime = 0;
 	for (const d of days) {
+		const fy = financialYear(d.date);
 		netAllTime += d.amount;
-		if (d.date > w.from && d.date <= w.to) net += d.amount;
+		yearNet.set(fy, (yearNet.get(fy) ?? 0) + d.amount);
 		byAccount.set(d.accountId, (byAccount.get(d.accountId) ?? 0) + d.amount);
-		const year = byYear.get(financialYear(d.date)) ?? {
+		if (!inWindow(d.date)) continue;
+		net += d.amount;
+		const year = byYear.get(fy) ?? {
 			net: 0,
 			days: new Set<string>(),
 			accounts: new Set<string>(),
@@ -67,8 +80,13 @@ export async function getFno(
 		year.net += d.amount;
 		year.accounts.add(d.accountId);
 		year.days.add(d.date);
-		byYear.set(financialYear(d.date), year);
+		byYear.set(fy, year);
 	}
+	/** The window and the year share a day. */
+	const touches = (fy: string): boolean => {
+		const { start, end } = yearBounds(fy);
+		return start <= w.to && end > w.from;
+	};
 
 	// ── What made it up, from the tax reports ─────────────────────────────
 	// Per account and year, the report that reaches furthest is read; an
@@ -95,7 +113,9 @@ export async function getFno(
 		if (!chosen.has(key)) chosen.set(key, l.batchId);
 	}
 	const read = lines.filter(
-		(l) => chosen.get(`${l.accountId}:${l.periodFrom}`) === l.batchId,
+		(l) =>
+			chosen.get(`${l.accountId}:${l.periodFrom}`) === l.batchId &&
+			touches(financialYear(l.periodFrom)),
 	);
 
 	const detail = new Map<string, YearDetail>();
@@ -130,6 +150,21 @@ export async function getFno(
 	const years = [...new Set([...byYear.keys(), ...detail.keys()])]
 		.sort()
 		.reverse();
+	// The window starts inside a year after the selection's own first day (a
+	// window reaching back to that day leaves nothing out), or (days picked)
+	// ends inside one.
+	const firstCounted = addDays(w.from, 1);
+	const partFrom = (fy: string): string | null =>
+		w.from >= yearBounds(fy).start &&
+		selection.start !== null &&
+		firstCounted > selection.start
+			? firstCounted
+			: null;
+	const partTo = (fy: string): string | null =>
+		range !== null && w.to < yearBounds(fy).end ? w.to : null;
+	const reportYears = [...detail.keys()].sort();
+	const firstReport = reportYears[0];
+	const lastReport = reportYears[reportYears.length - 1];
 	const named =
 		byAccount.size === 0
 			? []
@@ -152,11 +187,12 @@ export async function getFno(
 		years: years.map((year) => {
 			const ledger = byYear.get(year);
 			const d = detail.get(year);
-			const ledgerNet = ledger?.net ?? 0;
 			return {
 				year,
-				net: money(ledgerNet),
+				net: money(ledger?.net ?? 0),
 				days: ledger?.days.size ?? 0,
+				partFrom: partFrom(year),
+				partTo: partTo(year),
 				reportable:
 					d !== undefined ||
 					[...(ledger?.accounts ?? [])].some((id) => reports.has(id)),
@@ -167,7 +203,9 @@ export async function getFno(
 							futures: money(d.futures),
 							charges: money(d.charges),
 							agrees:
-								Math.abs(d.options + d.futures - d.charges - ledgerNet) < 1,
+								Math.abs(
+									d.options + d.futures - d.charges - (yearNet.get(year) ?? 0),
+								) < 1,
 						}
 					: null,
 			};
@@ -183,6 +221,16 @@ export async function getFno(
 			.filter(([, amount]) => Math.abs(amount) >= 0.005)
 			.map(([kind, amount]) => ({ kind, amount: money(amount) }))
 			.sort((a, b) => Number(b.amount) - Number(a.amount)),
+		reports:
+			firstReport !== undefined && lastReport !== undefined
+				? {
+						first: firstReport,
+						last: lastReport,
+						whole: reportYears.every(
+							(y) => partFrom(y) === null && partTo(y) === null,
+						),
+					}
+				: null,
 		// Only the years a report could fill: one at a broker that has none can't be asked for.
 		yearsWithoutDetail: [...byYear]
 			.filter(

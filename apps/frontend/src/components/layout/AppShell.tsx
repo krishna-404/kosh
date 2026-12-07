@@ -8,6 +8,7 @@ import { ROUTES } from "@frontend/copy/nav.copy";
 import { useRealtime } from "@frontend/hooks/use-realtime";
 import { getDeviceEnv } from "@frontend/lib/device/device-env";
 import { useDeviceReport } from "@frontend/lib/device/use-device-report";
+import { TAB_PARAM } from "@frontend/modules/account/account.utils";
 import { ViewBar } from "@frontend/modules/money/view/ViewBar";
 import { bindPushAccount, syncPushIfGranted } from "@frontend/utils/push.utils";
 import { useQueryClient } from "@tanstack/react-query";
@@ -21,9 +22,16 @@ import { type ShellSlots, ShellSlotsContext } from "./shell.context";
 import { TOP_INSET } from "./top-inset";
 
 /** The pages whose figures follow the header's period, baselines and kinds. */
-const showsMoney = (pathname: string): boolean =>
-	pathname === ROUTES.overview ||
-	[ROUTES.holdings, ROUTES.sectors, ROUTES.groups, `${ROUTES.accounts}/`].some((p) => pathname.startsWith(p));
+/** Account tabs that list records over every date: the header's period would change nothing there. */
+const RECORD_TABS: ReadonlySet<string> = new Set(["cash", "entries"]);
+
+/** Pages whose figures follow the header's view (ADR-036). */
+const showsMoney = (pathname: string, search: string): boolean => {
+	if (pathname === ROUTES.overview) return true;
+	if (pathname.startsWith(`${ROUTES.accounts}/`))
+		return !RECORD_TABS.has(new URLSearchParams(search).get(TAB_PARAM) ?? "");
+	return [ROUTES.holdings, ROUTES.sectors, ROUTES.groups].some((p) => pathname.startsWith(p));
+};
 
 /**
  * The frame around every signed-in page.
@@ -54,7 +62,7 @@ export const AppShell = () => {
 	// What this device is and can do, told to the server on start, on return
 	// to the front and when a permission changes (lib/device).
 	const userId = sessionInfo.user?.id ?? null;
-	const { pathname } = useLocation();
+	const { pathname, search } = useLocation();
 	useDeviceReport(userId);
 	// What others change (an upload on a shared account, new prices, a share)
 	// shows without a reload.
@@ -100,7 +108,7 @@ export const AppShell = () => {
 						>
 							<AccessNotices />
 							<PushAsk />
-							{showsMoney(pathname) && <ViewBar />}
+							{showsMoney(pathname, search) && <ViewBar />}
 							<Outlet context={sessionInfo} />
 						</Box>
 					</Box>

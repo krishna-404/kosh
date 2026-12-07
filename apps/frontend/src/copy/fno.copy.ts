@@ -15,13 +15,21 @@ export const FNO = {
 	made: "F&O made",
 	lost: "F&O lost",
 	level: "F&O came out level",
+	/** The period holds no F&O at all. */
+	noneTraded: "No F&O traded in this period",
 	afterCharges: "after charges",
-	/** When the period is shorter than F&O's whole history. */
-	allTime: (amount: string, since: string): string => `${amount} since ${since}`,
+	/** When the period is shorter than F&O's whole history: "Since 1 Jan 2020 it lost ₹9,05,985". */
+	allTime: (made: boolean, amount: string, since: string): string =>
+		`Since ${since} it ${made ? "made" : "lost"} ${amount}`,
 	noneInPeriod: "No F&O in this period.",
 
 	yearsTitle: "By financial year",
 	year: (year: string): string => `FY ${year}`,
+	/** The period takes only part of a year: "from 7 Dec 2025", "to 3 Mar 2026". */
+	partFrom: (date: string): string => `from ${date}`,
+	partTo: (date: string): string => `to ${date}`,
+	/** Before a part year's Tax P&L figures, which cover the whole year. */
+	wholeYear: "Whole year:",
 	days: (n: number): string => `${n.toLocaleString("en-IN")} ${plural(n, "day", "days")} traded`,
 	/** From the Tax P&L, under a year: "Options −₹75,329 · Charges ₹23,058". */
 	options: "Options",
@@ -35,11 +43,20 @@ export const FNO = {
 	ledgerOnly: "From the ledger: the broker gives no report of which contracts made it up.",
 
 	onWhatTitle: "On what",
-	onWhatNote: "Profit or loss on each underlying’s contracts, before charges — from the Tax P&L.",
+	/** "Profit or loss on each underlying’s contracts, before charges, from the Tax P&L for FY 2023-24 to FY 2024-25." */
+	onWhatNote: (first: string, last: string): string =>
+		`Profit or loss on each underlying’s contracts, before charges, from the Tax P&L for ${
+			first === last ? `FY ${first}` : `FY ${first} to FY ${last}`
+		}.`,
+	/** When the period takes only part of one of those years. */
+	wholeYears: "The Tax P&L doesn’t say which day each contract closed, so these are whole years.",
 	contracts: (n: number): string => `${n.toLocaleString("en-IN")} ${plural(n, "contract", "contracts")}`,
 	showAll: (n: number): string => `Show all ${n}`,
 	showFewer: "Show fewer",
 	chargesTitle: "What F&O trading cost",
+	/** "From the Tax P&L for FY 2024-25." */
+	chargesNote: (first: string, last: string): string =>
+		`From the Tax P&L for ${first === last ? `FY ${first}` : `FY ${first} to FY ${last}`}.`,
 	chargeKinds: {
 		brokerage: "Brokerage",
 		stt: "STT",
@@ -54,8 +71,7 @@ export const FNO = {
 		other: "Other charges",
 	} satisfies Record<ChargeType, string>,
 
-	/** Shares and F&O added up — only when the person turns it on. */
-	together: "Show shares and F&O together",
+	/** Shares and F&O added up: only when F&O is chosen in the header. */
 	sharesMade: "Shares",
 	fnoMade: "F&O",
 	bothMade: "Together",

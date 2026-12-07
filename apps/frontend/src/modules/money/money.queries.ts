@@ -2,7 +2,7 @@ import type { DateRange, Scope } from "@connected-repo/zod-schemas/kosh/money.zo
 import { orpc } from "@frontend/utils/orpc.tanstack.client";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
-import { ALL_TIME, type Span } from "./span";
+import type { Span } from "./span";
 
 /**
  * The money figures, one hook per question. Every one takes the scope (which
@@ -12,7 +12,7 @@ import { ALL_TIME, type Span } from "./span";
  */
 
 /** Value, return, the same money elsewhere, how the money moved. */
-export const useReturns = (scope: Scope, span: Span = ALL_TIME) =>
+export const useReturns = (scope: Scope, span: Span) =>
 	useQuery(orpc.money.returns.queryOptions({ input: { scope, ...span }, placeholderData: keepPreviousData }));
 
 /** Each script against the person's baseline on its own buys and sells. */
@@ -24,7 +24,7 @@ export const useMoves = (scope: Scope, range: DateRange | null = null) =>
 	useQuery(orpc.money.moves.queryOptions({ input: { scope, range }, placeholderData: keepPreviousData }));
 
 /** What is held now by sector, each against the main baseline (and its own index) over the span. */
-export const useSectors = (scope: Scope, span: Span = ALL_TIME, enabled = true) =>
+export const useSectors = (scope: Scope, span: Span, enabled = true) =>
 	useQuery(
 		orpc.money.sectors.queryOptions({ input: { scope, ...span }, enabled, placeholderData: keepPreviousData }),
 	);
@@ -43,19 +43,19 @@ export const useScript = (instrumentId: string | undefined, scope: Scope) =>
 	);
 
 /** What trading and keeping the demat accounts cost: by kind, financial year and share. */
-export const useCharges = (scope: Scope, span: Span = ALL_TIME) =>
+export const useCharges = (scope: Scope, span: Span) =>
 	useQuery(orpc.money.charges.queryOptions({ input: { scope, ...span }, placeholderData: keepPreviousData }));
 
 /** F&O, kept apart from shares: its result by financial year, underlying and charge. */
-export const useFno = (scope: Scope, span: Span = ALL_TIME) =>
+export const useFno = (scope: Scope, span: Span) =>
 	useQuery(orpc.money.fno.queryOptions({ input: { scope, ...span }, placeholderData: keepPreviousData }));
 
 /** The caller's groups, each judged on its own money. */
-export const useGroupsCompared = (span: Span = ALL_TIME) =>
+export const useGroupsCompared = (span: Span) =>
 	useQuery(orpc.money.groups.queryOptions({ input: span, placeholderData: keepPreviousData }));
 
 /** One group's deposits and withdrawals, run through the others' returns. */
-export const useWhatIf = (groupId: string | null, span: Span = ALL_TIME) =>
+export const useWhatIf = (groupId: string | null, span: Span) =>
 	useQuery(
 		orpc.money.whatIf.queryOptions({
 			input: { groupId: groupId ?? "", ...span },

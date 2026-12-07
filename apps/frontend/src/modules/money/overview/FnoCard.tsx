@@ -1,8 +1,6 @@
 import { Typography } from "@connected-repo/ui-mui/data-display/Typography";
 import { Skeleton } from "@connected-repo/ui-mui/feedback/Skeleton";
 import { Button } from "@connected-repo/ui-mui/form/Button";
-import { FormControlLabel } from "@connected-repo/ui-mui/form/FormControl";
-import { Switch } from "@connected-repo/ui-mui/form/Switch";
 import { formatDate } from "@connected-repo/ui-mui/format/date";
 import { formatMoney, toNumber } from "@connected-repo/ui-mui/format/money";
 import { Banner } from "@connected-repo/ui-mui/kosh/Banner";
@@ -14,8 +12,8 @@ import type { Fno } from "@connected-repo/zod-schemas/kosh/fno.zod";
 import { FNO } from "@frontend/copy/fno.copy";
 import { MONEY } from "@frontend/copy/money.copy";
 import { useState } from "react";
+import { useView } from "../view.queries";
 import { staleSx } from "./overview.utils";
-import { useFnoTogether } from "./use-fno-together";
 
 interface FnoCardProps {
 	fno: Fno | undefined;
@@ -25,14 +23,15 @@ interface FnoCardProps {
 	onRetry: () => void;
 	/** These are still the figures of the selection being left. */
 	stale: boolean;
-	/** What the shares made in the same period (moneyStory's `made`), for the together view. */
+	/** What the shares made in the same period (moneyStory's `made`), added to F&O when F&O is chosen in the header. */
 	sharesMade: number | null;
 }
 
 /** Underlyings shown before "Show all". */
 const FIRST = 6;
 
-const headline = (net: number): string => {
+const headline = (net: number, traded: boolean): string => {
+	if (!traded) return FNO.noneTraded;
 	if (Math.abs(net) < 0.5) return FNO.level;
 	return net > 0 ? FNO.made : FNO.lost;
 };
@@ -43,12 +42,13 @@ const lineSx = { display: "flex", justifyContent: "space-between", alignItems: "
 /**
  * F&O, on its own card: what it made or lost after charges, year by year, on
  * what, and what it cost. Never folded into the shares' return — F&O money is
- * margin, so a percentage on it would mislead. A person who wants one number
- * turns on "together", which adds the two in rupees only. Hidden for anyone
- * with no F&O at all.
+ * margin, so a percentage on it would mislead. With F&O chosen in the
+ * header the two are also added, in rupees only. Everything follows the
+ * header's period: the years it touches, and the Tax P&L of those years.
+ * Hidden for anyone with no F&O at all.
  */
 export const FnoCard = ({ fno, isPending, failed, onRetry, stale, sharesMade }: FnoCardProps) => {
-	const [together, setTogether] = useFnoTogether();
+	const together = useView().view.kinds.includes("fno");
 	const [allUnderlyings, setAllUnderlyings] = useState(false);
 	if (failed)
 		return (
@@ -74,7 +74,8 @@ export const FnoCard = ({ fno, isPending, failed, onRetry, stale, sharesMade }: 
 	const net = toNumber(fno.net);
 	const allTime = toNumber(fno.netAllTime);
 	// The window is shorter than F&O's whole history: say the all-time figure too.
-	const showAllTime = fno.first !== null && fno.first < fno.window.from && Math.abs(allTime - net) >= 0.5;
+	const showAllTime = fno.first !== null && fno.first <= fno.window.from && Math.abs(allTime - net) >= 0.5;
+	const traded = fno.years.some((y) => y.days > 0);
 	const underlyings = allUnderlyings ? fno.underlyings : fno.underlyings.slice(0, FIRST);
 
 	return (
@@ -82,32 +83,26 @@ export const FnoCard = ({ fno, isPending, failed, onRetry, stale, sharesMade }: 
 			<Box aria-busy={stale} sx={[{ display: "flex", flexDirection: "column", gap: 2.5 }, staleSx(stale)]}>
 				<Stat
 					size="lg"
-					label={headline(net)}
+					label={headline(net, traded)}
 					value={<Money value={net} tone="auto" sign="always" />}
 					hint={
 						<>
 							{FNO.afterCharges}
-							{showAllTime && fno.first && ` · ${FNO.allTime(formatMoney(allTime, { sign: "always" }), formatDate(fno.first))}`}
+							{showAllTime &&
+								fno.first &&
+								` · ${FNO.allTime(allTime > 0, formatMoney(Math.abs(allTime)), formatDate(fno.first))}`}
 						</>
 					}
 				/>
 
-				{sharesMade !== null && (
+				{sharesMade !== null && together && traded && (
 					<Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-						<FormControlLabel
-							control={<Switch checked={together} onChange={(_, on) => setTogether(on)} />}
-							label={FNO.together}
-						/>
-						{together && (
-							<>
-								<Box sx={{ display: "flex", flexWrap: "wrap", gap: { xs: 2, md: 4 } }}>
-									<Stat label={FNO.sharesMade} value={<Money value={sharesMade} tone="auto" sign="always" />} />
-									<Stat label={FNO.fnoMade} value={<Money value={net} tone="auto" sign="always" />} />
-									<Stat label={FNO.bothMade} value={<Money value={sharesMade + net} tone="auto" sign="always" />} />
-								</Box>
-								<Typography variant="caption">{FNO.togetherNote}</Typography>
-							</>
-						)}
+						<Box sx={{ display: "flex", flexWrap: "wrap", gap: { xs: 2, md: 4 } }}>
+							<Stat label={FNO.sharesMade} value={<Money value={sharesMade} tone="auto" sign="always" />} />
+							<Stat label={FNO.fnoMade} value={<Money value={net} tone="auto" sign="always" />} />
+							<Stat label={FNO.bothMade} value={<Money value={sharesMade + net} tone="auto" sign="always" />} />
+						</Box>
+						<Typography variant="caption">{FNO.togetherNote}</Typography>
 					</Box>
 				)}
 
@@ -123,12 +118,15 @@ export const FnoCard = ({ fno, isPending, failed, onRetry, stale, sharesMade }: 
 										{FNO.year(y.year)}
 										<Typography component="span" variant="caption" sx={{ ml: 1 }}>
 											{FNO.days(y.days)}
+											{y.partFrom && ` · ${FNO.partFrom(formatDate(y.partFrom))}`}
+											{y.partTo && ` · ${FNO.partTo(formatDate(y.partTo))}`}
 										</Typography>
 									</Typography>
 									<Money value={y.net} tone="auto" sign="always" />
 								</Box>
 								{y.detail ? (
 									<Typography variant="caption" component="div">
+										{(y.partFrom || y.partTo) && `${FNO.wholeYear} `}
 										{FNO.options} {formatMoney(y.detail.options, { sign: "always" })}
 										{toNumber(y.detail.futures) !== 0 &&
 											` · ${FNO.futures} ${formatMoney(y.detail.futures, { sign: "always" })}`}
@@ -157,7 +155,8 @@ export const FnoCard = ({ fno, isPending, failed, onRetry, stale, sharesMade }: 
 							{FNO.onWhatTitle}
 						</Typography>
 						<Typography variant="caption" component="p" sx={{ mt: 0.25, mb: 1 }}>
-							{FNO.onWhatNote}
+							{fno.reports && FNO.onWhatNote(fno.reports.first, fno.reports.last)}
+							{fno.reports && !fno.reports.whole && ` ${FNO.wholeYears}`}
 						</Typography>
 						<Box component="ul" sx={listSx}>
 							{underlyings.map((u) => (
@@ -182,9 +181,14 @@ export const FnoCard = ({ fno, isPending, failed, onRetry, stale, sharesMade }: 
 
 				{fno.charges.length > 0 && (
 					<Box component="section">
-						<Typography variant="subtitle2" component="h3" sx={{ mb: 1 }}>
+						<Typography variant="subtitle2" component="h3">
 							{FNO.chargesTitle}
 						</Typography>
+						{fno.reports && (
+							<Typography variant="caption" component="p" sx={{ mt: 0.25, mb: 1 }}>
+								{FNO.chargesNote(fno.reports.first, fno.reports.last)}
+							</Typography>
+						)}
 						<Box component="ul" sx={listSx}>
 							{fno.charges.map((c) => (
 								<Box component="li" key={c.kind} sx={lineSx}>

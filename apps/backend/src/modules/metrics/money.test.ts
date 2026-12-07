@@ -156,7 +156,10 @@ describe("Money", () => {
 	});
 	afterEach(() => unfix());
 
-	const account = (id: string) => ({ scope: { kind: "account" as const, id } });
+	const account = (id: string) => ({
+		scope: { kind: "account" as const, id },
+		period: "all" as const,
+	});
 
 	it("values an account as its holdings plus its cash, and returns what the money really earned", async () => {
 		const r = await anil.money.returns(account(anilAccount));
@@ -267,7 +270,7 @@ describe("Money", () => {
 			["2024-12-31", 140],
 		]);
 		const before = await anil.me.view();
-		expect(before.view).toMatchObject({ period: "all", range: null });
+		expect(before.view).toMatchObject({ period: "1y", range: null });
 		expect(before.baselines.map((b) => b.key)).toEqual(["nifty50", "gold"]);
 		await expect(
 			anil.me.setView({ baselines: [{ kind: "benchmark", slug: "bitcoin" }] }),
@@ -392,7 +395,10 @@ describe("Money", () => {
 	});
 
 	it("treats money moved between two accounts as one's withdrawal and the other's deposit — until paired, within a selection that holds both", async () => {
-		const everything = { scope: { kind: "everything" as const } };
+		const everything = {
+			scope: { kind: "everything" as const },
+			period: "all" as const,
+		};
 		const before = await anil.money.returns(everything);
 		expect(before.moved).toMatchObject({
 			putIn: "170000.00",
@@ -665,7 +671,7 @@ describe("Money", () => {
 		await expect(
 			stranger.money.holdings(account(anilAccount)),
 		).rejects.toMatchObject({ code: "NOT_FOUND" });
-		const nothing = await stranger.money.returns({});
+		const nothing = await stranger.money.returns({ period: "all" });
 		expect(nothing).toMatchObject({
 			value: "0.00",
 			xirr: null,
@@ -678,7 +684,7 @@ describe("Money", () => {
 			email: stranger.email,
 			level: "view",
 		});
-		const shared = await stranger.money.returns({});
+		const shared = await stranger.money.returns({ period: "all" });
 		expect(shared).toMatchObject({ value: "20000.00", scope: { accounts: 1 } });
 		await expect(
 			stranger.money.returns(account(anilAccount)),
@@ -700,7 +706,7 @@ describe("Money", () => {
 			accountIds: [anilAccount, riyaAccount],
 		});
 
-		const compared = await anil.money.groups({});
+		const compared = await anil.money.groups({ period: "all" });
 		expect(compared.overlapping).toBe(true);
 		expect(compared.groups.map((g) => [g.name, g.accounts, g.value])).toEqual([
 			["Anil alone", 1, "139950.00"],
@@ -717,7 +723,7 @@ describe("Money", () => {
 		);
 		expect(compared.years.map((y) => y.year)).toEqual([2025, 2024]);
 
-		const whatIf = await anil.money.whatIf({ groupId: solo.id });
+		const whatIf = await anil.money.whatIf({ groupId: solo.id, period: "all" });
 		expect(whatIf.rows.find((r) => r.kind === "self")).toMatchObject({
 			value: "139950.00",
 		});
@@ -730,7 +736,7 @@ describe("Money", () => {
 			kind: "personal",
 			accountIds: [riyaAccount],
 		});
-		const again = await anil.money.whatIf({ groupId: solo.id });
+		const again = await anil.money.whatIf({ groupId: solo.id, period: "all" });
 		expect(again.rows.find((r) => r.id === riyas.id)).toMatchObject({
 			value: null,
 			why: "started_later",
@@ -749,6 +755,6 @@ describe("Money", () => {
 		await expect(
 			stranger.money.whatIf({ groupId: solo.id }),
 		).rejects.toMatchObject({ code: "NOT_FOUND" });
-		expect((await stranger.money.groups({})).groups).toEqual([]);
+		expect((await stranger.money.groups({ period: "all" })).groups).toEqual([]);
 	});
 });

@@ -1,3 +1,4 @@
+import { DEFAULT_PERIOD } from "@connected-repo/zod-schemas/kosh/money.zod";
 import type { SetViewInput, View, ViewState } from "@connected-repo/zod-schemas/users/view.zod";
 import { VIEW } from "@frontend/copy/view.copy";
 import { notify } from "@frontend/utils/notify";
@@ -14,7 +15,7 @@ import type { Span } from "./span";
  * every device; changed in the header.
  */
 
-const LOADING: View = { period: "all", range: null, baselines: [], kinds: ["equity", "commodity"] };
+const LOADING: View = { period: DEFAULT_PERIOD, range: null, baselines: [], kinds: ["equity", "commodity"] };
 
 export const useView = (): ViewState & { isLoading: boolean } => {
 	const query = useQuery(orpc.me.view.queryOptions({ staleTime: 5 * 60_000 }));

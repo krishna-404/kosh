@@ -31,6 +31,9 @@ export type Scope = z.infer<typeof scopeZod>;
  */
 export const PERIODS = ["1d", "1w", "1m", "3m", "1y", "3y", "5y", "all"] as const;
 export const periodZod = z.enum(PERIODS);
+
+/** The period a person sees until they choose one (ADR-036). */
+export const DEFAULT_PERIOD: Period = "1y";
 export type Period = z.infer<typeof periodZod>;
 
 const isoDateZod = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -42,7 +45,7 @@ export type DateRange = z.infer<typeof dateRangeZod>;
 
 /** The stretch of time asked for: days picked by hand win over the period. */
 export const spanInputZod = z.object({
-	period: periodZod.default("all"),
+	period: periodZod.default(DEFAULT_PERIOD),
 	range: dateRangeZod.nullable().default(null),
 });
 

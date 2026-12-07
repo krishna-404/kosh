@@ -352,6 +352,8 @@ export const UPLOADS = {
 export const TODAY = {
 	title: "This account today",
 	value: "Value",
+	/** Under the figures: "Return and comparison from the close on 7 Dec 2025." */
+	since: (date: string): string => `Return and comparison from the close on ${date}.`,
 	noStatements: "No statements yet, so there is nothing to value.",
 	loadFailed: "Couldn’t load today’s figures.",
 } as const;

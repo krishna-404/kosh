@@ -1,6 +1,7 @@
 import { Typography } from "@connected-repo/ui-mui/data-display/Typography";
 import { Skeleton } from "@connected-repo/ui-mui/feedback/Skeleton";
 import { Button } from "@connected-repo/ui-mui/form/Button";
+import { formatDate } from "@connected-repo/ui-mui/format/date";
 import { Banner } from "@connected-repo/ui-mui/kosh/Banner";
 import { Money, Percent } from "@connected-repo/ui-mui/kosh/Money";
 import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
@@ -131,6 +132,7 @@ export const EffectCard = ({
 					{feeEffectWords(before, after)}
 					{against && ` ${against}`}
 					{returns.flags.shortWindow && ` ${FEES.effect.shortWindow}`}
+					{` ${FEES.effect.fromClose(formatDate(returns.window.from))}`}
 				</Typography>
 			)}
 		</SectionCard>

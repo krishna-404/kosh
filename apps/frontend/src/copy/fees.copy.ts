@@ -97,6 +97,8 @@ export const FEES = {
 		charges: (n: number): string => count(n, "charge", "charges"),
 		payments: (n: number): string => count(n, "payment", "payments"),
 		since: (date: string): string => `since ${date}`,
+		/** After the effect's sentence: the header's period. */
+		fromClose: (date: string): string => `Returns from the close on ${date}.`,
 		before: "Return before fees",
 		after: "Return after fees",
 		aYear: "a year",

@@ -16,10 +16,14 @@ export const fnoInputZod = z.object({
 const fnoYearZod = z.object({
 	/** "2024-25": India's financial year, April to March. */
 	year: z.string(),
-	/** The ledger's F&O net for the year, after charges. */
+	/** The ledger's F&O net for the days of the year inside the window, after charges. */
 	net: z.string(),
-	/** Days with an F&O line in the ledger. */
+	/** Days of the year inside the window with an F&O line in the ledger. */
 	days: z.number().int(),
+	/** The first day counted, when the window starts after the year does; null when it takes the year from its start. */
+	partFrom: z.string().nullable(),
+	/** The last day counted, when days picked on a chart end before the year does; null otherwise. */
+	partTo: z.string().nullable(),
 	/**
 	 * Some account with F&O that year is at a broker whose tax report Kosh
 	 * reads (Zerodha's Tax P&L), so the year's detail can be had by uploading
@@ -35,7 +39,7 @@ const fnoYearZod = z.object({
 			futures: z.string(),
 			/** What the year's charges came to, as a positive amount. */
 			charges: z.string(),
-			/** Options + futures − charges agrees with the ledger's net to the rupee. */
+			/** Options + futures − charges agrees with the ledger's net for the whole year to the rupee. */
 			agrees: z.boolean(),
 		})
 		.nullable(),
@@ -60,12 +64,20 @@ export const fnoZod = z.object({
 	netAllTime: z.string(),
 	first: z.string().nullable(),
 	last: z.string().nullable(),
-	/** Newest year first. */
+	/** The years the window touches, newest first. */
 	years: z.array(fnoYearZod),
-	/** From the tax reports in: best first, worst last. */
+	/**
+	 * From the tax reports of the years the window touches: best first, worst
+	 * last. A report has no day per contract, so a year the window only partly
+	 * covers counts whole (`reports.whole` false).
+	 */
 	underlyings: z.array(fnoUnderlyingZod),
 	charges: z.array(z.object({ kind: chargeTypeZod, amount: z.string() })),
-	/** Years with F&O in the ledger but no tax report: what made them up is not known. */
+	/** The financial years `underlyings` and `charges` come from; null when no report covers the window. */
+	reports: z
+		.object({ first: z.string(), last: z.string(), whole: z.boolean() })
+		.nullable(),
+	/** Years in the window with F&O in the ledger but no tax report: what made them up is not known. */
 	yearsWithoutDetail: z.array(z.string()),
 	/** Accounts in the selection with F&O, each with its all-time net. */
 	accounts: z.array(z.object({ id: z.string(), label: z.string(), net: z.string() })),

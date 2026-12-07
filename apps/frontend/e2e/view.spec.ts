@@ -31,7 +31,7 @@ test('the header sets the period, the baselines and the kinds for every page', a
 
   await page.goto('/overview');
   const periods = page.getByRole('group', { name: 'Over what time' });
-  await expect(periods.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(periods.getByRole('button', { name: '1Y' })).toHaveAttribute('aria-pressed', 'true');
 
   // ── The period: picked once, it holds on the next page ──
   await periods.getByRole('button', { name: '1M' }).click();

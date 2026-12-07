@@ -5,5 +5,3 @@ export interface Span {
 	period: Period;
 	range: DateRange | null;
 }
-
-export const ALL_TIME: Span = { period: "all", range: null };

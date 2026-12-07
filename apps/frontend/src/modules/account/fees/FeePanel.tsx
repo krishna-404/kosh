@@ -6,6 +6,7 @@ import type { FeeArrangement } from "@connected-repo/zod-schemas/kosh/income.zod
 import { FEES } from "@frontend/copy/fees.copy";
 import { errorWords } from "@frontend/modules/access/people.utils";
 import { useReturns } from "@frontend/modules/money/money.queries";
+import { useSpan } from "@frontend/modules/money/view.queries";
 import { orpc } from "@frontend/utils/orpc.tanstack.client";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -42,7 +43,7 @@ const WIDE = "@container (min-width: 900px)";
 export const FeePanel = ({ accountId }: FeePanelProps) => {
 	const overview = useQuery(orpc.fees.overview.queryOptions({ input: { accountId } }));
 	const scope = useMemo(() => ({ kind: "account" as const, id: accountId }), [accountId]);
-	const returns = useReturns(scope);
+	const returns = useReturns(scope, useSpan());
 	const [dialog, setDialog] = useState<"set" | "stop" | "pay" | null>(null);
 	// The arrangement being stopped, kept while its dialog closes — by then it may no longer be the running one.
 	const [stopping, setStopping] = useState<FeeArrangement | null>(null);

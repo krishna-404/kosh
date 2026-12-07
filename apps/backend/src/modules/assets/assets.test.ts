@@ -88,7 +88,10 @@ describe("Hand-entered assets", () => {
 	});
 	afterEach(() => unfix());
 
-	const scope = () => ({ scope: { kind: "account" as const, id: deposit } });
+	const scope = () => ({
+		scope: { kind: "account" as const, id: deposit },
+		period: "all" as const,
+	});
 
 	it("is kept as an account with no broker, and lists what was entered", async () => {
 		const row = await db.brokerAccounts
