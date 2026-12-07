@@ -6,8 +6,8 @@ import type { ReactNode } from "react";
 import { inkOf, type Lean } from "./sold.utils";
 
 /**
- * The pieces both Sold cards are made of: the answer, two bars from the
- * same start, and how many scripts went each way.
+ * The pieces the Sold cards are made of: the answer, bars from the same
+ * start, and how many scripts went each way.
  */
 
 /** A card's answer ("₹1,150 ahead of NIFTY"), in the colour of its news, with its ⓘ. */

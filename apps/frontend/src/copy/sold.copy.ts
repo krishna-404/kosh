@@ -1,8 +1,9 @@
 /**
- * Words for the Sold tab of Holdings: every script sold, asked two things.
+ * Words for the Sold tab of Holdings: every script sold, asked three things.
  * Did it make money — what the sales brought in, with dividends, less what
- * was paid? And did buying and selling it beat the same money in the
- * person's baseline (`b`, mid-sentence: "NIFTY", "gold")?
+ * was paid? Did buying and selling it beat the same money in the person's
+ * baseline (`b`, mid-sentence: "NIFTY", "gold")? And was selling right — had
+ * the shares been kept to today, would they have beaten the portfolio?
  */
 
 const scripts = (count: number): string => (count === 1 ? "1 script" : `${count} scripts`);
@@ -13,9 +14,9 @@ export const SOLD = {
 	/** The tab; without a count while it loads. */
 	tab: (count?: number): string => (count === undefined ? "Sold" : `Sold · ${count}`),
 
-	// Two questions about the sales: did they make money (`exits`), and did
+	// Three questions about the sales: did they make money (`exits`), did
 	// buying and selling them do better than the same money in the baseline
-	// (`held`)?
+	// (`held`), and was selling right (`kept`)?
 
 	// Against the baseline, from each buy to its sale
 	held: {
@@ -44,6 +45,32 @@ export const SOLD = {
 					: `So while you held them, the shares did as well as ${b}`,
 	},
 
+	// Had they been kept, from the sale to today, against the portfolio and the baseline
+	kept: {
+		title: "Was selling right?",
+		right: (amount: string): string => `Yes. Kept, they’d be ${amount} behind the portfolio`,
+		wrong: (amount: string): string => `No. Kept, they’d be ${amount} ahead of the portfolio`,
+		level: "Kept, they’d be level with the portfolio",
+		/** Over the bars: where all three start, and the day they end. */
+		from: (soldFor: string, today: string): string =>
+			`You sold for ${soldFor}. Each runs from the day you sold to ${today}.`,
+		shares: "Your shares, had you kept them",
+		portfolio: "The same money in the portfolio",
+		sameIn: (b: string): string => `The same money in ${b}`,
+		rightCount: (count: number): string => `${scripts(count)} right to sell`,
+		wrongCount: (count: number): string => `${scripts(count)} better kept`,
+		unknown: (count: number): string =>
+			`${scripts(count)} ${isAre(count)} left out: the shares have no price today.`,
+		none: "None of the shares sold has a price today, so there’s nothing to compare yet.",
+		/** The verdict in the ⓘ, after the sum. */
+		verdict: (gap: number, amount: string): string =>
+			gap < 0
+				? `So selling was right: kept, the shares would be ${amount} behind the portfolio`
+				: gap > 0
+					? `So keeping them would have been better, by ${amount}`
+					: "So selling made no difference",
+	},
+
 	// Which sales made money: what they brought in, with dividends, less what was paid
 	exits: {
 		title: "Did your sales make money?",
@@ -62,11 +89,13 @@ export const SOLD = {
 	},
 
 	// The list
-	listLabel: (b: string): string => `Scripts sold: profit or loss, and while held against ${b}`,
+	listLabel: (b: string): string =>
+		`Scripts sold: profit or loss, while held against ${b}, and whether selling was right`,
 	columns: {
 		script: "Script",
 		result: "Profit or loss",
 		held: (b: string): string => `While held, against ${b}`,
+		kept: "If kept, to today",
 	},
 	stillHeld: "Some still held",
 	/** Several sales of one script in one month: "3 sales in Mar 2024". */
@@ -83,6 +112,12 @@ export const SOLD = {
 	lossAmount: (amount: string): string => `${amount} loss`,
 	evenAmount: "No profit or loss",
 	paidChange: (paid: string, change: string): string => `Paid ${paid} · ${change}`,
+	/** Had it been kept: the verdict, over "Kept +12% · Portfolio +8% · NIFTY +5%". */
+	rightToSell: "Right to sell",
+	betterKept: "Better kept",
+	noDifference: "No difference",
+	keptChanges: (kept: string, portfolio: string, base: string, b: string): string =>
+		`Kept ${kept} · Portfolio ${portfolio} · ${b} ${base}`,
 	notKnown: "Not known",
 	noPrice: "No price today",
 	/** Under a verdict: the two changes it compares. */
@@ -100,7 +135,7 @@ export const SOLD = {
 	}),
 	none: {
 		title: "Nothing sold yet",
-		body: "Once a share or fund is sold in these accounts, it shows here: whether it made money, and whether it beat your baseline.",
+		body: "Once a share or fund is sold in these accounts, it shows here: whether it made money, whether it beat your baseline, and whether selling was right.",
 	},
 	seeSold: "See what you sold",
 } as const;

@@ -18,15 +18,16 @@ import { visibleCount, windowWords } from "./holdings.utils";
 import { ListFooter } from "./ListFooter";
 import { SoldExitsCard } from "./SoldExitsCard";
 import { SoldHeldCard } from "./SoldHeldCard";
+import { SoldKeptCard } from "./SoldKeptCard";
 import { SoldList } from "./SoldList";
 import { exitOf } from "./sold.utils";
 
 type ExitFilter = "all" | "profit" | "loss";
 
-/** The two cards: side by side where there is room, one under the other on a phone. */
-const twoUp = {
+/** The three cards: side by side where there is room, one under the other below it. */
+const cards = {
 	display: "grid",
-	gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))" },
+	gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "repeat(3, minmax(0, 1fr))" },
 	gap: 2,
 } as const;
 
@@ -39,10 +40,11 @@ interface SoldViewProps {
 }
 
 /**
- * Holdings' Sold tab: every sale in the header's days, asked two things —
- * did it make money, and did buying and selling it beat the same money in
- * the baseline. Both totals first, side by side where there is room, then
- * each script, all or only those sold at a profit or at a loss.
+ * Holdings' Sold tab: every sale in the header's days, asked three things —
+ * did it make money, did buying and selling it beat the same money in the
+ * baseline, and was selling right (kept to today, would the shares have
+ * beaten the portfolio). The totals first, side by side where there is
+ * room, then each script, all or only those sold at a profit or at a loss.
  */
 export const SoldView = ({ scope, span, search }: SoldViewProps) => {
 	const sold = useSold(scope, span);
@@ -52,7 +54,8 @@ export const SoldView = ({ scope, span, search }: SoldViewProps) => {
 	if (sold.isPending)
 		return (
 			<>
-				<Box sx={twoUp}>
+				<Box sx={cards}>
+					<Skeleton variant="rounded" sx={{ height: 280, borderRadius: 2.5 }} />
 					<Skeleton variant="rounded" sx={{ height: 280, borderRadius: 2.5 }} />
 					<Skeleton variant="rounded" sx={{ height: 280, borderRadius: 2.5 }} />
 				</Box>
@@ -107,9 +110,10 @@ export const SoldView = ({ scope, span, search }: SoldViewProps) => {
 					{SOLD.listed(when)}
 				</Typography>
 			)}
-			<Box sx={twoUp}>
+			<Box sx={cards}>
 				<SoldExitsCard exits={exits} />
 				<SoldHeldCard held={total.held} />
+				<SoldKeptCard kept={total.ifKept} />
 			</Box>
 			<FilterChips<ExitFilter>
 				ariaLabel={SOLD.exits.filterLabel}

@@ -77,10 +77,30 @@ const heldOf = (script: SoldScript, b: string): Judgement => {
 	};
 };
 
+/** Had it been kept to today: right to sell, or better kept, over the three changes since the sale. */
+const keptOf = (script: SoldScript, b: string): Judgement => {
+	const k = script.ifKept;
+	// Up is good news: kept, the shares would have done worse than the portfolio.
+	const lean = k.vsPortfolio === null ? null : leanOf(-Number(k.vsPortfolio));
+	return {
+		words:
+			lean === null
+				? SOLD.notKnown
+				: lean === "level"
+					? SOLD.noDifference
+					: lean === "up"
+						? SOLD.rightToSell
+						: SOLD.betterKept,
+		lean,
+		changes:
+			lean === null ? null : SOLD.keptChanges(pct(k.keptChange), pct(k.portfolioChange), pct(k.baselineChange), b),
+	};
+};
+
 /**
- * Each script sold: what the sales made, and whether buying and selling it
- * did better than the same money in the baseline. The row opens the script.
- * Below a wide screen each row lists the two.
+ * Each script sold: what the sales made, whether buying and selling it did
+ * better than the same money in the baseline, and whether selling was right.
+ * The row opens the script. Below a wide screen each row lists the three.
  */
 export const SoldList = ({ rows, search, footer }: SoldListProps) => {
 	const b = useBaseline().short;
@@ -120,6 +140,9 @@ export const SoldList = ({ rows, search, footer }: SoldListProps) => {
 							<Box role="columnheader" sx={right}>
 								{SOLD.columns.held(b)}
 							</Box>
+							<Box role="columnheader" sx={right}>
+								{SOLD.columns.kept}
+							</Box>
 						</Box>
 					</Box>
 					<Box role="rowgroup">
@@ -137,8 +160,8 @@ export const SoldList = ({ rows, search, footer }: SoldListProps) => {
 const rowGrid = {
 	display: "grid",
 	gridTemplateColumns: {
-		lg: "minmax(0,1fr) 220px 260px",
-		xl: "minmax(0,1fr) 240px 280px",
+		lg: "minmax(0,1fr) 170px 230px 260px",
+		xl: "minmax(0,1fr) 200px 260px 290px",
 	},
 	columnGap: 2,
 	alignItems: "center",
@@ -200,7 +223,7 @@ const ListedRow = ({ script, b, search }: { script: SoldScript; b: string; searc
 				sx={{
 					m: 0,
 					display: "grid",
-					gridTemplateColumns: { xs: "minmax(0, 1fr) auto", sm: "repeat(2, minmax(0, 1fr))" },
+					gridTemplateColumns: { xs: "minmax(0, 1fr) auto", sm: "repeat(3, minmax(0, 1fr))" },
 					gridAutoFlow: { sm: "column" },
 					gridTemplateRows: { sm: "auto auto" },
 					columnGap: 1.5,
@@ -210,6 +233,7 @@ const ListedRow = ({ script, b, search }: { script: SoldScript; b: string; searc
 				{[
 					[SOLD.columns.result, resultOf(script)] as const,
 					[SOLD.columns.held(b), heldOf(script, b)] as const,
+					[SOLD.columns.kept, keptOf(script, b)] as const,
 				].map(([label, judgement]) => [
 					<Typography
 						key={`${label}-label`}
@@ -264,5 +288,6 @@ const TableRow = ({ script, b, search }: { script: SoldScript; b: string; search
 		</Box>
 		<JudgementCell judgement={resultOf(script)} />
 		<JudgementCell judgement={heldOf(script, b)} />
+		<JudgementCell judgement={keptOf(script, b)} />
 	</Box>
 );

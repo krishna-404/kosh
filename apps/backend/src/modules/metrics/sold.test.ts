@@ -10,7 +10,7 @@ import { createUserAndLogin } from "@backend/test/utils/user-auth.utils";
 import { createRouterClient } from "@orpc/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-// What selling did, judged twice, on sales small enough to check by hand.
+// What selling did, on sales small enough to check by hand.
 // "Today" is 1 Jan 2025. All three shares are bought on 4 Jan 2024; NIFTY is
 // 100 that day, 110 on 4 Mar, 115 on 2 Jul and 126.5 on 30 Dec.
 //
@@ -21,17 +21,21 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 //   ALPHAX  40 of 100 (₹20,000 of ₹50,000) sold 2 Jul for ₹22,000. NIFTY: 200 units
 //           × 115 = ₹23,000. Behind ₹1,000 (10% against 15%).
 //
-// After the sale: the shares kept, against what the money bought (the oldest
-// sale's money first) and against the same money in NIFTY from the sale day.
-//   Kept    BETAX: a 1:1 bonus makes 100 at ₹100 = ₹10,000, + ₹5 a share on 1 Aug
-//           (₹500) = ₹10,500. ALPHAX: 40 × ₹700 = ₹28,000.
-//   Bought  5 GAMMAX on 5 Mar (₹5,000) and 10 on 2 Jul (₹10,000), at ₹960 today.
-//           BETAX's ₹12,000 paid for the 5, then 7 of the 10 → 12 × 960 = ₹11,520:
-//           the switch paid off by ₹1,020. ALPHAX's ₹22,000 paid for the other 3
-//           (₹2,880 today) and ₹19,000 was never spent: ₹21,880, ₹6,120 short of
-//           keeping.
-//   NIFTY   BETAX ₹12,000 × 126.5 / 110 = ₹13,800; ALPHAX ₹22,000 × 126.5 / 115 =
-//           ₹24,200.
+// Had they been kept, to today: the shares kept, against the money from the
+// sale in the rest of the portfolio (its time-weighted return) and in NIFTY.
+//   Kept       BETAX: a 1:1 bonus makes 100 at ₹100 = ₹10,000, + ₹5 a share on
+//              1 Aug (₹500) = ₹10,500. ALPHAX: 40 × ₹700 = ₹28,000.
+//   Portfolio  After 4 Mar it holds 100 ALPHAX at ₹500 and 10 GAMMAX at ₹1,000
+//              (₹60,000), then 5 more GAMMAX on 5 Mar (₹65,000). On 2 Jul ALPHAX is
+//              ₹550, 40 are sold (₹22,000 out) and 10 GAMMAX bought (₹10,000 in):
+//              60 × 550 + 25 × 1,000 = ₹58,000, a day of (58,000 + 22,000) ÷
+//              (65,000 + 10,000) = 80/75. On 31 Dec it is 60 × 700 + 25 × 960 =
+//              ₹66,000: 66/58. From 4 Mar 80/75 × 66/58, so BETAX's ₹12,000 →
+//              ₹14,565.52; from 2 Jul 66/58, so ALPHAX's ₹22,000 → ₹25,034.48.
+//   NIFTY      BETAX ₹12,000 × 126.5 / 110 = ₹13,800; ALPHAX ₹22,000 × 126.5 /
+//              115 = ₹24,200.
+// Selling BETAX was right (kept, ₹4,065.52 behind the portfolio); selling ALPHAX
+// was not (kept, ₹2,965.52 ahead of it).
 
 type Session = Awaited<ReturnType<typeof createUserAndLogin>>;
 const as = (context: Session) => ({
@@ -214,6 +218,43 @@ describe("What selling did", () => {
 		});
 	});
 
+	it("sets the shares, had they been kept, against the portfolio and NIFTY", async () => {
+		const sold = await anil.money.sold({ ...scope(), period: "all" });
+		const [alphax, betax] = sold.scripts;
+		expect(betax?.ifKept).toMatchObject({
+			kept: "10500.00",
+			inPortfolio: "14565.52",
+			inBaseline: "13800.00",
+			vsPortfolio: "-4065.52",
+			vsBaseline: "-3300.00",
+		});
+		expect(betax?.ifKept.keptChange).toBeCloseTo(-0.125, 12);
+		expect(betax?.ifKept.portfolioChange).toBeCloseTo(
+			(80 / 75) * (66 / 58) - 1,
+			12,
+		);
+		expect(betax?.ifKept.baselineChange).toBeCloseTo(0.15, 12);
+		expect(alphax?.ifKept).toMatchObject({
+			kept: "28000.00",
+			inPortfolio: "25034.48",
+			inBaseline: "24200.00",
+			vsPortfolio: "2965.52",
+			vsBaseline: "3800.00",
+		});
+		expect(sold.total.ifKept).toMatchObject({
+			soldFor: "34000.00",
+			kept: "38500.00",
+			inPortfolio: "39600.00",
+			vsPortfolio: "-1100.00",
+			inBaseline: "38000.00",
+			vsBaseline: "500.00",
+			right: 1,
+			wrong: 1,
+			unknown: 0,
+			today: "2025-01-01",
+		});
+	});
+
 	it("leaves out of the comparison what the baseline has no price for", async () => {
 		await db.priceBars
 			.where({ instrumentId: await idOf({ isin: BETAX }) })
@@ -244,6 +285,18 @@ describe("What selling did", () => {
 		});
 		// The profit is still known: it needs no price.
 		expect(sold.total.exits.profit.count).toBe(2);
+		// BETAX has no price today, so kept it has no figure; NIFTY has none either.
+		expect(sold.scripts[1]?.ifKept).toMatchObject({
+			kept: null,
+			vsPortfolio: null,
+			inBaseline: null,
+		});
+		expect(sold.total.ifKept).toMatchObject({
+			right: 0,
+			wrong: 1,
+			unknown: 1,
+			inBaseline: null,
+		});
 	});
 
 	it("answers only for accounts the caller can see", async () => {
