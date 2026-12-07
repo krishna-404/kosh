@@ -38,10 +38,13 @@ const rowLayout = (withMoney: boolean) =>
 		rowGap: 0,
 	}) as const;
 
-/** The captions above the cards. Desktop only; the cells speak for themselves on a phone. */
+/**
+ * The captions above the cards. Desktop only; the cells speak for themselves
+ * on a phone. Their words are hidden from screen readers (each cell says
+ * what it is), but the info button stays reachable.
+ */
 export const ColumnCaptions = ({ withMoney }: { withMoney: boolean }) => (
 	<Box
-		aria-hidden
 		sx={[
 			rowLayout(withMoney),
 			(theme) => ({
@@ -56,18 +59,20 @@ export const ColumnCaptions = ({ withMoney }: { withMoney: boolean }) => (
 			}),
 		]}
 	>
-		<div>{ACCOUNTS.columns.account}</div>
+		<div aria-hidden>{ACCOUNTS.columns.account}</div>
 		{withMoney && (
 			<>
-				<Box sx={{ textAlign: "right" }}>{ACCOUNTS.columns.value}</Box>
+				<Box aria-hidden sx={{ textAlign: "right" }}>
+					{ACCOUNTS.columns.value}
+				</Box>
 				<Box sx={{ textAlign: "right" }}>
-					{ACCOUNTS.columns.returns}
+					<span aria-hidden>{ACCOUNTS.columns.returns}</span>
 					<Explain {...INFO.xirr} />
 				</Box>
 			</>
 		)}
-		<div>{ACCOUNTS.columns.you}</div>
-		<div>{ACCOUNTS.columns.access}</div>
+		<div aria-hidden>{ACCOUNTS.columns.you}</div>
+		<div aria-hidden>{ACCOUNTS.columns.access}</div>
 		<div />
 	</Box>
 );

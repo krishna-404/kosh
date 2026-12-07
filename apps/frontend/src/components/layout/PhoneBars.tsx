@@ -1,5 +1,6 @@
 import { HolderAvatar } from "@connected-repo/ui-mui/kosh/HolderAvatar";
 import { KoshMark } from "@connected-repo/ui-mui/kosh/KoshMark";
+import { VisuallyHidden } from "@connected-repo/ui-mui/kosh/VisuallyHidden";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { IconButton } from "@connected-repo/ui-mui/navigation/IconButton";
 import { NovuInbox } from "@frontend/components/notifications/NovuInbox";
@@ -56,10 +57,13 @@ export const TopBar = ({ leadingRef, titleRef, actionRef }: TopBarProps) => {
 			<Box data-mark sx={{ pl: 0.5, pr: 0.5 }}>
 				<KoshMark size={32} />
 			</Box>
+			{/* The page's one h1 on a phone: the page header's own is shown on desktop only. */}
 			<Box
 				ref={titleRef}
+				component="h1"
 				sx={(theme) => ({
 					...theme.typography.h4,
+					m: 0,
 					flex: 1,
 					minWidth: 0,
 					pl: 0.5,
@@ -71,12 +75,9 @@ export const TopBar = ({ leadingRef, titleRef, actionRef }: TopBarProps) => {
 			<Box ref={actionRef} sx={{ display: "flex", alignItems: "center" }} />
 			<NovuInbox />
 			{user && (
-				<IconButton
-					aria-label="Your menu: more pages, theme, profile, sign out"
-					aria-haspopup="menu"
-					onClick={(event) => setMenuAnchor(event.currentTarget)}
-				>
+				<IconButton aria-haspopup="menu" onClick={(event) => setMenuAnchor(event.currentTarget)}>
 					<HolderAvatar name={user.name || user.email || "You"} colorKey={user.id} size="sm" />
+					<VisuallyHidden>Your menu: more pages, theme, profile, sign out</VisuallyHidden>
 				</IconButton>
 			)}
 			<UserMenu anchorEl={menuAnchor} onClose={() => setMenuAnchor(null)} withDestinations />

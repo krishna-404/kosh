@@ -120,6 +120,7 @@ export const LoginPage = () => {
 
 	return (
 		<Box
+			component="main"
 			sx={{
 				minHeight: "100dvh",
 				display: "grid",

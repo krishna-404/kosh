@@ -2,6 +2,7 @@ import { Typography } from "@connected-repo/ui-mui/data-display/Typography";
 import { HolderAvatar } from "@connected-repo/ui-mui/kosh/HolderAvatar";
 import { IconMore } from "@connected-repo/ui-mui/kosh/icons";
 import { KoshWordmark } from "@connected-repo/ui-mui/kosh/KoshMark";
+import { VisuallyHidden } from "@connected-repo/ui-mui/kosh/VisuallyHidden";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { NovuInbox } from "@frontend/components/notifications/NovuInbox";
 import { sectionsFor } from "@frontend/configs/nav.config";
@@ -83,7 +84,6 @@ export const Sidebar = () => {
 				<Box
 					component="button"
 					type="button"
-					aria-label="Your menu: theme, profile, sign out"
 					aria-haspopup="menu"
 					onClick={(event) => setMenuAnchor(event.currentTarget)}
 					sx={(theme) => ({
@@ -118,6 +118,7 @@ export const Sidebar = () => {
 						</Typography>
 					</Box>
 					<IconMore fontSize="small" />
+					<VisuallyHidden>Your menu: theme, profile, sign out</VisuallyHidden>
 				</Box>
 			)}
 			<UserMenu anchorEl={menuAnchor} onClose={() => setMenuAnchor(null)} placement="above" />

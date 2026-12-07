@@ -10,7 +10,7 @@ export interface LoadingSpinnerProps extends CircularProgressProps {
 export const LoadingSpinner = ({ text, ...props }: LoadingSpinnerProps) => {
 	return (
 		<Box sx={{ display: "flex", alignItems: "center", gap: 2, my: 2 }}>
-			<CircularProgress size={24} {...props} />
+			<CircularProgress size={24} aria-label={text ?? "Loading"} {...props} />
 			{text && <Typography>{text}</Typography>}
 		</Box>
 	);
