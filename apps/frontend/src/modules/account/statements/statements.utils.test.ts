@@ -336,6 +336,11 @@ describe("what Kosh read from a file", () => {
 			"14 lines are already in — they are skipped, not added twice",
 			"Kosh will ask you about 3 of them once they are in",
 		]);
+		expect(previewFacts({ total: 3, new: 0, duplicate: 3, error: 0, questions: 0, sameElsewhere: 2 })[1]).toEqual({
+			key: "sameElsewhere",
+			text: "2 of them are already in from another file or from the broker — the same lines, counted once",
+			tone: "plain",
+		});
 		expect(previewFacts({ total: 2, new: 1, duplicate: 1, error: 1, questions: 1 }, "ledger")).toEqual([
 			{ key: "new", text: "1 line is new and will be added", tone: "plain" },
 			{ key: "duplicate", text: "1 line is already in — it is skipped, not added twice", tone: "plain" },

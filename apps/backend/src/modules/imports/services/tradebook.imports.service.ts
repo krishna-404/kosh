@@ -4,6 +4,7 @@ import type {
 	TradebookMeta,
 	TradeRow,
 } from "@connected-repo/broker-parsers/rows";
+import { sameTradesElsewhere } from "@connected-repo/broker-parsers/same-trades";
 import type { ParseResult } from "@connected-repo/broker-parsers/types";
 import {
 	type Analysis,
@@ -27,14 +28,50 @@ export async function analyzeTradebook(
 ): Promise<Analysis> {
 	const errors = parsed.errors.map((e) => ({ row: e.row, message: e.message }));
 
-	const ids = parsed.rows.map((r) => r.brokerTradeId);
-	const existing =
-		ids.length > 0
-			? await db.rawTrades
-					.where({ accountId, isLive: true, brokerTradeId: { in: ids } })
-					.pluck("brokerTradeId")
-			: [];
-	const seen = new Set(existing.filter((v): v is string => v !== null));
+	// Every live fill on the days the file covers: by id, and through another export.
+	const span = parsed.meta.tradeDateSpan;
+	const existing = span
+		? await db.rawTrades
+				.where({
+					accountId,
+					isLive: true,
+					tradeDate: { gte: span.from, lte: span.to },
+				})
+				.select(
+					"brokerTradeId",
+					"tradeDate",
+					"isin",
+					"brokerSymbol",
+					"side",
+					"quantity",
+					"price",
+				)
+		: [];
+	const seen = new Set(
+		existing.map((e) => e.brokerTradeId).filter((v): v is string => v !== null),
+	);
+	// The same trades already in under other ids: another export of them.
+	const elsewhere = sameTradesElsewhere(
+		parsed.rows.map((t) => ({
+			id: t.brokerTradeId,
+			date: t.tradeDate,
+			isin: t.isin,
+			symbol: t.symbol,
+			side: t.side,
+			quantity: t.quantity,
+			price: t.price,
+		})),
+		existing.map((e, i) => ({
+			id: e.brokerTradeId ?? `existing:${i}`,
+			date: e.tradeDate,
+			isin: e.isin,
+			symbol: e.brokerSymbol,
+			side: e.side,
+			quantity: e.quantity,
+			price: e.price,
+		})),
+	);
+	for (const id of elsewhere) seen.add(id);
 	// The same fill twice in one file is one fill.
 	const fresh = parsed.rows.filter((t) => {
 		if (seen.has(t.brokerTradeId)) return false;
@@ -71,6 +108,7 @@ export async function analyzeTradebook(
 			duplicate: parsed.rows.length - fresh.length,
 			error: errors.length,
 			questions: needsIsin,
+			...(elsewhere.size > 0 ? { sameElsewhere: elsewhere.size } : {}),
 		},
 		span: parsed.meta.tradeDateSpan,
 		errors,

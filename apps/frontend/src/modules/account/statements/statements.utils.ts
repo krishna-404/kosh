@@ -194,7 +194,7 @@ export const previewHeadline = (preview: StatementPreview): string | null => {
 };
 
 export interface PreviewFact {
-	key: "new" | "duplicate" | "questions" | "error";
+	key: "new" | "duplicate" | "sameElsewhere" | "questions" | "error";
 	text: string;
 	/** `plain` is simply so; `ask` and `bad` want the person's eye. */
 	tone: "plain" | "ask" | "bad";
@@ -213,6 +213,8 @@ export const previewFacts = (
 	if (summary.new > 0) facts.push({ key: "new", text: UPLOAD.facts.new(summary.new), tone: "plain" });
 	if (summary.duplicate > 0)
 		facts.push({ key: "duplicate", text: UPLOAD.facts.duplicate(summary.duplicate), tone: "plain" });
+	if (summary.sameElsewhere)
+		facts.push({ key: "sameElsewhere", text: UPLOAD.facts.sameElsewhere(summary.sameElsewhere), tone: "plain" });
 	if (summary.questions > 0)
 		facts.push({ key: "questions", text: UPLOAD.facts.questions(summary.questions), tone: "ask" });
 	else if (summary.new > 0)

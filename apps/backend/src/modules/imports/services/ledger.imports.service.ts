@@ -4,6 +4,7 @@ import type {
 	LedgerLine,
 	LedgerMeta,
 } from "@connected-repo/broker-parsers/rows";
+import { sameLinesElsewhere } from "@connected-repo/broker-parsers/same-lines";
 import type { ParseResult } from "@connected-repo/broker-parsers/types";
 import type { CashFlowClassification } from "@connected-repo/zod-schemas/enums.zod";
 import { type Analysis, chunks, toEpoch } from "../lib/analysis.imports";
@@ -54,6 +55,41 @@ export async function analyzeLedger<TLine extends LedgerLine>(
 		if (left > 0) inAlready.set(hash, left - 1);
 		return { line, duplicate: left > 0, ...classify(line) };
 	});
+	// The same money already in under other words: another export of these lines.
+	const asMoney = (
+		l: {
+			postedDate: string;
+			narration: string;
+			debit: string | null;
+			credit: string | null;
+		},
+		id: string,
+	) => ({
+		id,
+		date: l.postedDate,
+		narration: l.narration,
+		amount: signedFlowAmount(l.debit, l.credit),
+	});
+	const fileLines = entries.map((e, i) =>
+		asMoney(
+			{
+				postedDate: e.line.postingDate,
+				narration: e.line.particulars,
+				debit: e.line.debit,
+				credit: e.line.credit,
+			},
+			String(i),
+		),
+	);
+	const elsewhere = sameLinesElsewhere(
+		fileLines.filter((_, i) => !entries[i]?.duplicate),
+		fileLines,
+		existing.map((l, i) => asMoney(l, `existing:${i}`)),
+	);
+	for (const i of elsewhere) {
+		const entry = entries[Number(i)];
+		if (entry) entry.duplicate = true;
+	}
 	const fresh = entries.filter((e) => !e.duplicate);
 	const questions = fresh.filter((e) => e.classification === null).length;
 
@@ -64,6 +100,7 @@ export async function analyzeLedger<TLine extends LedgerLine>(
 			duplicate: entries.length - fresh.length,
 			error: errors.length,
 			questions,
+			...(elsewhere.size > 0 ? { sameElsewhere: elsewhere.size } : {}),
 		},
 		span: parsed.meta.postingDateSpan,
 		errors,

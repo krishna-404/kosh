@@ -64,6 +64,8 @@ export const statementPreviewZod = z.object({
 		error: z.number().int(),
 		/** New lines Kosh will ask about once they are in. */
 		questions: z.number().int(),
+		/** Of the duplicates, trades or ledger lines already in under other ids or words: another export of them. */
+		sameElsewhere: z.number().int().optional(),
 	}),
 	span: z.object({ from: z.string(), to: z.string() }).nullable(),
 	/** Lines that could not be read (first 50). */

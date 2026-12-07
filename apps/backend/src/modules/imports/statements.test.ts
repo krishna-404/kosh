@@ -186,6 +186,60 @@ describe("Statements", () => {
 			).toBe(true);
 		});
 
+		it("counts a trade once when it comes in again through another export, under other ids", async () => {
+			await anil.imports.apply(file(zerodha, "tradebook.csv", TRADEBOOK));
+			// The same three fills typed into Kosh's own layout (no trade ids), and one more.
+			const LAYOUT = [
+				"Date,Type,Symbol,ISIN,Quantity,Price",
+				"2025-09-04,Buy,ALPHAX,INETJ1A01011,10,100",
+				"2025-09-04,Buy,BETAX,INETJ2B01010,5,200",
+				"2025-09-08,Buy,NEWLIST,,50,10",
+				"2025-09-08,Buy,ALPHAX,INETJ1A01011,3,104",
+			].join("\n");
+			const preview = await anil.imports.preview(
+				file(zerodha, "my trades.csv", LAYOUT),
+			);
+			expect(preview.summary).toMatchObject({
+				new: 1,
+				duplicate: 3,
+				sameElsewhere: 3,
+				questions: 0,
+			});
+			expect(preview.rows.map((r) => r.status)).toEqual([
+				"duplicate",
+				"duplicate",
+				"duplicate",
+				"new",
+			]);
+			await anil.imports.apply(file(zerodha, "my trades.csv", LAYOUT));
+			expect(
+				await db.rawTrades.where({ accountId: zerodha, isLive: true }).count(),
+			).toBe(4);
+		});
+
+		it("counts money once when the same ledger lines come in again under other words", async () => {
+			await anil.imports.apply(file(zerodha, "ledger.csv", SEPTEMBER));
+			const MINE = [
+				"date,description,money in,money out,balance,what",
+				"2025-09-01,Transfer from my bank,10000,,10000.00,put in",
+				"2025-09-05,Paid for shares,,2001.50,7998.50,for trades",
+				"2025-09-25,Another transfer,500,,8498.50,put in",
+			].join("\n");
+			const preview = await anil.imports.preview(
+				file(zerodha, "cash.csv", MINE),
+			);
+			expect(preview.summary).toMatchObject({
+				new: 1,
+				duplicate: 2,
+				sameElsewhere: 2,
+			});
+			expect(preview.rows.map((r) => r.status)).toEqual([
+				"duplicate",
+				"duplicate",
+				"new",
+			]);
+		});
+
 		it("takes the cash table, uses what each line is said to be, and asks about the rest", async () => {
 			const preview = await anil.imports.preview(file(groww, "cash.csv", CASH));
 			expect(preview.detected).toEqual({ broker: "template", kind: "ledger" });

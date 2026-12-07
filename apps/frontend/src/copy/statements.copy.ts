@@ -229,6 +229,8 @@ export const UPLOAD = {
 		new: (n: number): string => `${lines(n)} ${plural(n, "is", "are")} new and will be added`,
 		duplicate: (n: number): string =>
 			`${lines(n)} ${plural(n, "is", "are")} already in — ${plural(n, "it is", "they are")} skipped, not added twice`,
+		sameElsewhere: (n: number): string =>
+			`${n === 1 ? "1 of them is" : `${n.toLocaleString("en-IN")} of them are`} already in from another file or from the broker — the same ${plural(n, "line", "lines")}, counted once`,
 		questions: (n: number): string =>
 			`Kosh will ask you about ${n === 1 ? "1 of them" : `${n.toLocaleString("en-IN")} of them`} once ${plural(n, "it is", "they are")} in`,
 		noQuestions: "Kosh recognises every new line, so it will have nothing to ask",
