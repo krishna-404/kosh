@@ -38,6 +38,7 @@ const SOURCE_INFO: Record<GainSource, Note> = {
 	dividends: INFO.dividends,
 	interest: INFO.interest,
 	fees: INFO.fees,
+	fno: INFO.fnoCounted,
 };
 
 /**

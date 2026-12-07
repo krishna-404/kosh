@@ -70,7 +70,7 @@ export const firstToUpload = (accounts: readonly DirectoryAccount[] | null): Dir
 // ─── How the money moved ────────────────────────────────────────────────
 
 /** What made the gain, as the card names it. */
-export type GainSource = "priceGains" | "dividends" | "interest" | "fees";
+export type GainSource = "priceGains" | "dividends" | "interest" | "fees" | "fno";
 
 interface MoneyStory {
 	/** Worth when the period starts; 0 when it starts at the beginning. */
@@ -79,7 +79,7 @@ interface MoneyStory {
 	takenOut: number;
 	/** Of `takenOut`: dividends, paid straight to the holder's bank. */
 	dividendsToBank: number;
-	/** Cash F&O took from the account's money (its losses and charges), and cash it added: kept apart from shares. */
+	/** Cash F&O took from the account's money (its losses and charges), and cash it added, while it is kept apart from shares. */
 	toFno: number;
 	fromFno: number;
 	today: number;
@@ -102,8 +102,9 @@ export const moneyStory = (moved: Returns["moved"]): MoneyStory => {
 	const putIn = num(moved.putIn);
 	const takenOut = num(moved.takenOut);
 	const today = num(moved.closing);
-	// F&O is kept apart from shares: what it took from the cash went out of
-	// the shares' money, what it added came in — neither is the shares' gain.
+	// F&O kept apart from shares: what it took from the cash went out of the
+	// shares' money, what it added came in — neither is the shares' gain.
+	// Counted in the return instead (`fnoGain`), it is one of the gain's sources.
 	const fno = num(moved.fno ?? null);
 	const toFno = fno < 0 ? -fno : 0;
 	const fromFno = fno > 0 ? fno : 0;
@@ -111,10 +112,12 @@ export const moneyStory = (moved: Returns["moved"]): MoneyStory => {
 	const dividends = num(moved.dividends);
 	const interest = num(moved.interest);
 	const fees = num(moved.fees);
+	const fnoGain = num(moved.fnoGain ?? null);
 	const sources: MoneyStory["sources"] = [
-		{ key: "priceGains", amount: made - dividends - interest + fees },
+		{ key: "priceGains", amount: made - dividends - interest + fees - fnoGain },
 		{ key: "dividends", amount: dividends },
 		{ key: "interest", amount: interest },
+		{ key: "fno", amount: fnoGain },
 		{ key: "fees", amount: -fees },
 	];
 	return {

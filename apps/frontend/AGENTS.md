@@ -150,10 +150,12 @@ Rules, enforced by `yarn lint:design` (blocking in CI):
   first in `benchmarks`; words take its name from `useBaseline()`
   (`modules/money/baseline.queries.ts`), so copy that says "ahead of" takes it
   as an argument. Never write NIFTY into a sentence.
-- F&O stays on its own card (`modules/money/overview/FnoCard.tsx`, words in
-  `copy/fno.copy.ts`; ADR-032): rupees only, never a percentage, never inside
-  the shares' return or gains. Shares and F&O are added up only when the
-  header's F&O kind is on; the card has no switch of its own. Which files to download from a broker, and where, is
+- F&O has its own card (`modules/money/overview/FnoCard.tsx`, words in
+  `copy/fno.copy.ts`; ADR-032): rupees only, never a percentage of its own.
+  With the header's F&O kind on beside equity and commodity (`fnoInReturn`)
+  the return already counts it (`moved.fnoGain`, a source of what was made)
+  and the card says so; beside one kind only, the card adds shares and F&O in
+  rupees. The card has no switch of its own; the header's note says which. Which files to download from a broker, and where, is
   `copy/download-guide.copy.ts` (a broker Kosh reads gets an entry, its
   files tagged with the plan's `kind` and what its site does with dates);
   "What Kosh still needs" (`HistoryCard`, words in `copy/history.copy.ts`)

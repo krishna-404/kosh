@@ -188,6 +188,10 @@ export const INFO = {
 		title: "F&O, kept apart",
 		body: "F&O trading runs through the same cash as the shares, but Kosh keeps it apart so the shares’ return and their comparison with your baseline are theirs alone. Money F&O lost or spent on charges is counted as gone to F&O; money it made, as come from F&O. Its own result is in the F&O card.",
 	},
+	fnoCounted: {
+		title: "F&O",
+		body: "What F&O trading made or lost, after its charges. It counts in your return because F&O is chosen with equity and commodity in the header, so your accounts count as their statements show them.",
+	},
 	takenOut: {
 		title: "Taken out",
 		body: "Money that left the accounts: withdrawals to the bank, and dividends, which companies pay straight to your bank.",

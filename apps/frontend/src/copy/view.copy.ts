@@ -70,7 +70,10 @@ export const VIEW = {
 		} satisfies Record<ViewKind, string>,
 		/** Shown under the chips when they cut the money. */
 		cashLeftOut: "Only some kinds count, so cash is left out.",
-		fnoAdded: "F&O is added in rupees: it has no percentage, since its money is margin.",
+		/** F&O beside one kind only: it cannot be part of a return without the cash. */
+		fnoApart: "Only some kinds count: cash is left out, and F&O is shown on its own.",
+		/** F&O with equity and commodity: the accounts as their statements show them. */
+		fnoCounted: "F&O’s result counts in your return, as your statements show it.",
 		fnoOnly: "Only F&O counts: its result is shown on its own.",
 		atLeastOne: "Keep at least one.",
 	},

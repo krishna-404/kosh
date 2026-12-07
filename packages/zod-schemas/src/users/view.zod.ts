@@ -44,6 +44,14 @@ export const VIEW_KINDS = ["equity", "fno", "commodity"] as const;
 export const viewKindZod = z.enum(VIEW_KINDS);
 export type ViewKind = z.infer<typeof viewKindZod>;
 
+/**
+ * F&O counts in the return only beside both equity and commodity: then the
+ * figures are the account as its statements show it, F&O's result a gain or
+ * a loss like any other. Otherwise F&O is kept apart (ADR-032).
+ */
+export const fnoInReturn = (kinds: readonly ViewKind[]): boolean =>
+	VIEW_KINDS.every((k) => kinds.includes(k));
+
 export const viewZod = z.object({
 	period: periodZod,
 	/** Days picked by hand; while set, it is shown instead of the period. */
