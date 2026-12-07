@@ -163,7 +163,7 @@ export const figures = (accountId: string, period: Period) =>
 		return requestContext.run(access, async () => ({
 			asUser: owner.email ?? owner.userId,
 			returns: await getReturns(scope, period),
-			holdings: await getHoldings(scope, true),
+			holdings: await getHoldings(scope, true, period, null),
 			charges: await getCharges(scope, period),
 		}));
 	});

@@ -131,7 +131,7 @@ describe("Hand-entered assets", () => {
 	});
 
 	it("shows in Holdings as one line, valued on the day it was last entered", async () => {
-		const h = await anil.money.holdings(scope());
+		const h = await anil.money.holdings({ ...scope(), period: "all" });
 		expect(h.total).toBe("160000.00");
 		expect(h.byClass).toEqual([
 			{ assetClass: "deposits", value: "160000.00", weight: 1 },
@@ -171,6 +171,7 @@ describe("Hand-entered assets", () => {
 		});
 		const h = await anil.money.holdings({
 			scope: { kind: "account", id: bond },
+			period: "all",
 		});
 		expect(h.holdings[0]).toMatchObject({
 			value: "50000.00",

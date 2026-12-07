@@ -96,7 +96,10 @@ describe("Corporate actions", () => {
 		symbol = "ALPHAX",
 	) =>
 		(
-			await who.money.holdings({ scope: { kind: "account", id: accountId } })
+			await who.money.holdings({
+				scope: { kind: "account", id: accountId },
+				period: "all",
+			})
 		).holdings.find((h) => h.symbol === symbol);
 	const bars = async (instrumentId: string, closes: [string, number][]) => {
 		await db.priceBars.createMany(
@@ -211,6 +214,7 @@ describe("Corporate actions", () => {
 		await syncCorporateActions();
 		const { history } = await anil.money.script({
 			scope: { kind: "account", id: account },
+			period: "all",
 			instrumentId: alphax,
 		});
 		expect(history.map((e) => [e.kind, e.date])).toEqual([
@@ -728,6 +732,7 @@ describe("Corporate actions", () => {
 		// A sale like any other: on the Sold tab, its ₹12,000 taken out that day.
 		const sold = await anil.money.sold({
 			scope: { kind: "account", id: tendered },
+			period: "all",
 		});
 		expect(sold.scripts.map((s) => s.symbol)).toEqual(["ALPHAX"]);
 		const after = await anil.money.returns({
@@ -800,6 +805,7 @@ describe("Corporate actions", () => {
 		});
 		const { holdings } = await anil.money.holdings({
 			scope: { kind: "account", id: account },
+			period: "all",
 		});
 		expect(
 			holdings.map((h) => [h.symbol, h.quantity, h.value, h.invested]),

@@ -2,40 +2,40 @@ import { db } from "@backend/db/db";
 import {
 	type CloseSeries,
 	closeOn,
-	closeOnOrAfter,
 	loadCloses,
 } from "@backend/modules/market-data/services/prices.market.service";
 import { costShares } from "@connected-repo/corporate-actions/holdings";
-import type { Flow } from "@connected-repo/finance-math/flows";
 import type {
+	DateRange,
+	FiguresWindow,
 	Holding,
 	Holdings,
+	Period,
 	Scope,
-	Script,
 } from "@connected-repo/zod-schemas/kosh/money.zod";
-import { ORPCError } from "@orpc/server";
 import { assetClassOf } from "./asset_class.metrics";
 import { assetHoldings } from "./asset_holdings.metrics";
 import { loadBenchmarks } from "./benchmarks.metrics.service";
 import { addDays, money } from "./dates.metrics";
-import { shareHistory } from "./history.metrics.service";
-import { rate } from "./rate.metrics";
 import { pricesLoading } from "./returns.metrics.service";
+import { type ScriptMoney, windowFigures } from "./script_window.metrics";
+import { heldOn, worthOn } from "./script_worth.metrics";
 import {
 	loadSelection,
 	resolveScope,
 	type Selection,
 } from "./selection.metrics.service";
-import type { TradePoint } from "./series.types.metrics";
+import type { DatedAmount, TradePoint } from "./series.types.metrics";
+import { describeWindow, type Window, windowFor } from "./window.metrics";
 
-// Share by share: what each holding is worth, what it has returned, and what
-// the same buys and sells would be worth in the person's baseline (NIFTY 50
-// unless they chose another) — so it is plain which
-// holdings carried the selection and which held it back.
+// Share by share: what each holding is worth, what it returned over the
+// header's window, and what the same money would have done in the person's
+// baseline (NIFTY 50 unless they chose another) on the same dates — so it is
+// plain which holdings carried the selection and which held it back.
 
 const trim = (n: number): string => String(Math.round(n * 1e6) / 1e6);
 
-interface Built {
+export interface Built {
 	holdings: Holding[];
 	closes: Map<string, CloseSeries>;
 	labels: Map<
@@ -73,16 +73,30 @@ function tradesByShare(
 	return out;
 }
 
-async function build(selection: Selection): Promise<Built> {
+/**
+ * Every script the selection has traded, its value today and its figures
+ * over `w`: its value at the window's start as money put in that day, the
+ * trades and dividends inside it, its value at the window's end as money
+ * taken out.
+ */
+export async function buildHoldings(
+	selection: Selection,
+	w: Window,
+	described: FiguresWindow,
+): Promise<Built> {
+	if (selection.start === null)
+		return { holdings: [], closes: new Map(), labels: new Map() };
+	const today = selection.today;
 	const flowsTo = tradesByShare(selection);
+	const atStart = heldOn(selection, w.from);
+	// Days picked in the past end before today: the value they end on is that day's.
+	const atEnd = w.to < today ? heldOn(selection, w.to) : [];
 	const ids = [
 		...new Set([
 			...flowsTo.keys(),
 			...selection.series.flatMap((s) => [...s.quantities.keys()]),
 		]),
 	];
-	if (selection.start === null)
-		return { holdings: [], closes: new Map(), labels: new Map() };
 
 	const instruments =
 		ids.length === 0
@@ -90,7 +104,11 @@ async function build(selection: Selection): Promise<Built> {
 			: await db.instruments
 					.where({ id: { in: ids } })
 					.select("id", "symbolCanonical", "name", "isin", "kind");
-	const closes = await loadCloses(ids, addDays(selection.start, -14));
+	const priced = new Set([
+		...ids,
+		...[...atStart, ...atEnd].map((h) => h.instrumentId),
+	]);
+	const closes = await loadCloses([...priced], addDays(selection.start, -14));
 	const { closes: benchmarkCloses, baseline } = await loadBenchmarks();
 	const baselineCloses = benchmarkCloses.get(baseline?.instrumentId ?? "");
 	const accounts = await db.brokerAccounts
@@ -99,7 +117,9 @@ async function build(selection: Selection): Promise<Built> {
 	const labels = new Map(
 		accounts.map((a) => [a.id, { label: a.label, broker: a.broker }]),
 	);
-	const today = selection.today;
+	const opening = worthOn(atStart, w.from, closes);
+	const ending = worthOn(atEnd, w.to, closes);
+	const inWindow = (date: string) => date > w.from && date <= w.to;
 
 	const holdings: Holding[] = [];
 	for (const instrument of instruments) {
@@ -111,35 +131,38 @@ async function build(selection: Selection): Promise<Built> {
 				: null;
 
 		let quantity = 0;
-		let bought = 0;
-		let sold = 0;
 		let lastTradePrice = 0;
-		let received = 0; // dividends: income only
-		let capitalBack = 0; // a trust's capital paid back: lowers what was invested
-		let units = 0; // what the same buys and sells would hold of the baseline
-		const flows: Flow[] = [];
+		const m: ScriptMoney = {
+			opening: opening.get(instrument.id) ?? 0,
+			flows: [],
+			closing: 0,
+			bought: 0,
+			sold: 0,
+			received: 0, // dividends: income only
+			capitalBack: 0, // a trust's capital paid back: lowers what was invested
+		};
+		const flows: DatedAmount[] = [];
 		const heldIn: Holding["heldIn"] = [];
 		for (const s of selection.series) {
 			const mine = flowsTo.get(instrument.id)?.get(s.accountId) ?? [];
 			if (mine.length === 0 && !s.quantities.has(instrument.id)) continue;
 			for (const t of mine) {
-				const signed = t.side === "buy" ? t.value : -t.value;
-				if (t.side === "buy") bought += t.value;
-				else sold += t.value;
-				flows.push({ date: t.date, amount: -signed });
-				const index = closeOnOrAfter(baselineCloses, t.date);
-				if (index) units += signed / index;
 				// Money carried from another company says nothing about this one's price.
 				if (t.instrumentId === instrument.id) lastTradePrice = t.price;
+				if (!inWindow(t.date)) continue;
+				if (t.side === "buy") m.bought += t.value;
+				else m.sold += t.value;
+				flows.push({
+					date: t.date,
+					amount: t.side === "buy" ? t.value : -t.value,
+				});
 			}
 			// A dividend is money this share handed back; the same money comes out of the baseline that day.
 			for (const d of s.dividends) {
-				if (d.instrumentId !== instrument.id) continue;
-				received += d.amount - d.capital;
-				capitalBack += d.capital;
-				flows.push({ date: d.date, amount: d.amount });
-				const index = closeOnOrAfter(baselineCloses, d.date);
-				if (index) units -= d.amount / index;
+				if (d.instrumentId !== instrument.id || !inWindow(d.date)) continue;
+				m.received += d.amount - d.capital;
+				m.capitalBack += d.capital;
+				flows.push({ date: d.date, amount: -d.amount });
 			}
 			const held = s.quantities.get(instrument.id) ?? 0;
 			quantity += held;
@@ -158,14 +181,8 @@ async function build(selection: Selection): Promise<Built> {
 
 		const price = market ?? lastTradePrice;
 		const value = quantity * price;
-		const indexNow = closeOn(baselineCloses, today);
-		const benchmarkValue =
-			indexNow === null || !baselineCloses ? null : units * indexNow;
-		flows.sort((a, b) => a.date.localeCompare(b.date));
-		const closeOut = (terminal: number): Flow[] => [
-			...flows,
-			{ date: today, amount: terminal },
-		];
+		m.flows = flows.sort((a, b) => a.date.localeCompare(b.date));
+		m.closing = w.to < today ? (ending.get(instrument.id) ?? 0) : value;
 
 		holdings.push({
 			instrumentId: instrument.id,
@@ -182,19 +199,15 @@ async function build(selection: Selection): Promise<Built> {
 			priceDate,
 			value: money(value),
 			weight: 0,
-			invested: money(bought - capitalBack),
-			gain: money(value + sold + received - (bought - capitalBack)),
-			xirr: rate(closeOut(value)),
-			benchmarkXirr:
-				benchmarkValue === null ? null : rate(closeOut(benchmarkValue)),
-			benchmarkValue: benchmarkValue === null ? null : money(benchmarkValue),
-			effect: benchmarkValue === null ? null : money(value - benchmarkValue),
+			...windowFigures(m, w, described, baselineCloses),
 			heldIn,
 			sold: quantity <= 1e-9,
 		});
 	}
 
-	holdings.push(...assetHoldings(selection, labels, baselineCloses));
+	holdings.push(
+		...assetHoldings(selection, labels, baselineCloses, w, described),
+	);
 
 	const total = holdings.reduce((sum, h) => sum + Number(h.value), 0);
 	for (const h of holdings) h.weight = total > 0 ? Number(h.value) / total : 0;
@@ -208,10 +221,14 @@ async function build(selection: Selection): Promise<Built> {
 export async function getHoldings(
 	scopeInput: Scope,
 	includeSold: boolean,
+	period: Period,
+	range: DateRange | null,
 ): Promise<Holdings> {
 	const scope = await resolveScope(scopeInput);
 	const selection = await loadSelection(scope.accountIds);
-	const { holdings } = await build(selection);
+	const w = windowFor(selection, period, range);
+	const described = describeWindow(selection, w);
+	const { holdings } = await buildHoldings(selection, w, described);
 	const held = holdings.filter((h) => !h.sold);
 	const total = held.reduce((sum, h) => sum + Number(h.value), 0);
 
@@ -243,9 +260,13 @@ export async function getHoldings(
 				weight: total > 0 ? value / total : 0,
 			}))
 			.sort((a, b) => Number(b.value) - Number(a.value)),
-		holdings: includeSold ? holdings : held,
+		// What is no longer held is listed only when it was held at some point in the window.
+		holdings: includeSold
+			? holdings.filter((h) => !h.sold || h.since !== null)
+			: held,
 		ahead: judged.filter((h) => Number(h.effect) >= 0).length,
 		behind: judged.filter((h) => Number(h.effect) < 0).length,
+		window: described,
 		flags: {
 			empty: selection.start === null,
 			unpricedHoldings: held.filter((h) => h.price === null && !h.asset).length,
@@ -253,45 +274,5 @@ export async function getHoldings(
 				selection.series.flatMap((x) => x.unpriced),
 			),
 		},
-	};
-}
-
-export async function getScript(
-	scopeInput: Scope,
-	instrumentId: string,
-): Promise<Script> {
-	const scope = await resolveScope(scopeInput);
-	const selection = await loadSelection(scope.accountIds);
-	const { holdings, closes, labels } = await build(selection);
-	const holding = holdings.find((h) => h.instrumentId === instrumentId);
-	// Not traded in anything the caller can see: as far as they can tell, it is not there.
-	if (!holding)
-		throw new ORPCError("NOT_FOUND", {
-			status: 404,
-			message: "Holding not found",
-		});
-
-	const history = await shareHistory({
-		instrumentId,
-		series: selection.series,
-		label: (accountId) => labels.get(accountId)?.label ?? "An account",
-	});
-	const firstTrade = history.filter((e) => e.kind === "trade").at(-1);
-
-	const series = closes.get(instrumentId);
-	const from = firstTrade?.date ?? selection.today;
-	const points = series
-		? series.dates
-				.map((d, i) => ({ d, c: series.closes[i] as number }))
-				.filter((p) => p.d >= from)
-		: [];
-	const step = Math.max(1, Math.ceil(points.length / 180));
-	const sampled = points.filter(
-		(_, i) => i % step === 0 || i === points.length - 1,
-	);
-	return {
-		holding,
-		history,
-		chart: { dates: sampled.map((p) => p.d), closes: sampled.map((p) => p.c) },
 	};
 }

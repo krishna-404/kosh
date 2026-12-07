@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { returnsZod, scopeZod } from "./money.zod.js";
+import { figuresWindowZod, returnsZod, scopeZod, spanInputZod } from "./money.zod.js";
 
 /**
  * What selling did, judged twice and apart. Amounts are decimal strings in
@@ -19,6 +19,7 @@ import { returnsZod, scopeZod } from "./money.zod.js";
 
 export const soldInputZod = z.object({
 	scope: scopeZod.default({ kind: "everything" }),
+	...spanInputZod.shape,
 });
 
 export const soldHeldZod = z.object({
@@ -99,8 +100,10 @@ export type SoldScript = z.infer<typeof soldScriptZod>;
 
 export const soldZod = z.object({
 	scope: returnsZod.shape.scope,
+	/** Only the sales made in it (after `since`, up to `to`) are listed and added up; each is still judged in full. */
+	window: figuresWindowZod.pick({ since: true, to: true, whole: true }),
 	total: z.object({
-		/** Every sale. */
+		/** Every sale listed. */
 		soldFor: z.string(),
 		/** The scripts with a comparison while held, added up. */
 		held: z.object({
