@@ -2,6 +2,7 @@ import { db } from "@backend/db/db";
 import { addDays } from "@backend/modules/metrics/services/dates.metrics";
 import {
 	AMFI_NAV_ALL_URL,
+	amfiSchemes,
 	mfapiUrl,
 	parseAmfiNavAll,
 	parseMfapi,
@@ -21,6 +22,106 @@ const minDate = (a: string | null, b: string | null) =>
 const maxDate = (a: string | null, b: string | null) =>
 	a && b ? (a > b ? a : b) : (a ?? b);
 
+/** AMFI's list of schemes by ISIN: kept for a week, fetched again after. Null when there is none. */
+async function amfiList(
+	problems: string[],
+): Promise<Map<string, { code: string; name: string }> | null> {
+	const cached = await db.providerPayloads
+		.where({ source: AMFI_ALL, key: "latest" })
+		.select("fetchedAt", "content")
+		.takeOptional();
+	let text = cached?.content
+		? Buffer.from(cached.content).toString("utf8")
+		: null;
+	if (!text || Date.now() - (cached?.fetchedAt ?? 0) > AMFI_MAX_AGE_MS) {
+		const file = await fetchMarketFile(AMFI_NAV_ALL_URL);
+		if (file.status !== 200) {
+			problems.push(`AMFI answered ${file.status}`);
+			if (!text) return null;
+		} else {
+			text = file.bytes.toString("utf8");
+			await savePayload({
+				source: AMFI_ALL,
+				key: "latest",
+				url: AMFI_NAV_ALL_URL,
+				status: "ok",
+				bytes: file.bytes,
+			});
+		}
+	}
+	return parseAmfiNavAll(text);
+}
+
+/** Funds in AMFI's list whose name has every word typed, index funds first. */
+export async function searchFunds(
+	text: string,
+	limit = 8,
+): Promise<{ code: string; name: string }[]> {
+	const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+	if (words.length === 0) return [];
+	const list = await amfiList([]);
+	if (!list) return [];
+	const index = (name: string) =>
+		/index|nifty|sensex|etf/i.test(name) ? 0 : 1;
+	return amfiSchemes(list)
+		.filter((s) => words.every((w) => s.name.toLowerCase().includes(w)))
+		.sort(
+			(a, b) => index(a.name) - index(b.name) || a.name.localeCompare(b.name),
+		)
+		.slice(0, limit)
+		.map(({ code, name }) => ({ code, name }));
+}
+
+/**
+ * The instrument for an AMFI scheme, made if Kosh has none yet, and tracked
+ * from `since` so the next market sync fetches its NAV history. Null when
+ * AMFI's list has no such scheme.
+ */
+export async function fundInstrument(
+	code: string,
+	since: string,
+): Promise<string | null> {
+	const known = await db.instruments
+		.where({ amfiCode: code })
+		.select("id", "trackedSince")
+		.takeOptional();
+	let id = known?.id;
+	if (!id) {
+		const list = await amfiList([]);
+		const scheme = list && amfiSchemes(list).find((s) => s.code === code);
+		if (!scheme) return null;
+		const byIsin = await db.instruments
+			.where({ isin: scheme.isin })
+			.select("id")
+			.takeOptional();
+		id =
+			byIsin?.id ??
+			(await db.instruments.get("id").create({
+				kind: "mf",
+				isin: scheme.isin,
+				symbolCanonical: scheme.code,
+				name: scheme.name,
+				currency: "INR",
+				amfiCode: scheme.code,
+				priceSource: "amfi",
+			}));
+		if (byIsin)
+			await db.instruments
+				.where({ id })
+				.update({ amfiCode: scheme.code, priceSource: "amfi" });
+	}
+	await trackSince(id, since);
+	return id;
+}
+
+/** Prices wanted for this instrument from `since`, unless already from then or earlier. */
+export async function trackSince(id: string, since: string): Promise<void> {
+	await db.instruments
+		.where({ id })
+		.whereOneOf({ trackedSince: null }, { trackedSince: { gt: since } })
+		.update({ trackedSince: since, pricedFrom: null, pricedThrough: null });
+}
+
 export async function resolveFunds(report: SyncReport): Promise<void> {
 	// Fund ISINs (INF…) that NSE's files have been checked for and do not carry.
 	const unknown = await db.instruments
@@ -33,30 +134,8 @@ export async function resolveFunds(report: SyncReport): Promise<void> {
 		.select("id", "isin");
 	if (unknown.length === 0) return;
 
-	const cached = await db.providerPayloads
-		.where({ source: AMFI_ALL, key: "latest" })
-		.select("fetchedAt", "content")
-		.takeOptional();
-	let text = cached?.content
-		? Buffer.from(cached.content).toString("utf8")
-		: null;
-	if (!text || Date.now() - (cached?.fetchedAt ?? 0) > AMFI_MAX_AGE_MS) {
-		const file = await fetchMarketFile(AMFI_NAV_ALL_URL);
-		if (file.status !== 200) {
-			report.problems.push(`AMFI answered ${file.status}`);
-			if (!text) return;
-		} else {
-			text = file.bytes.toString("utf8");
-			await savePayload({
-				source: AMFI_ALL,
-				key: "latest",
-				url: AMFI_NAV_ALL_URL,
-				status: "ok",
-				bytes: file.bytes,
-			});
-		}
-	}
-	const schemes = parseAmfiNavAll(text);
+	const schemes = await amfiList(report.problems);
+	if (!schemes) return;
 	for (const i of unknown) {
 		const scheme = schemes.get(i.isin as string);
 		if (!scheme) continue;

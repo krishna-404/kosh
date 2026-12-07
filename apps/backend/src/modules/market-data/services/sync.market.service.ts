@@ -97,6 +97,18 @@ async function trackInstruments(): Promise<void> {
 		.filter((d): d is string => typeof d === "string")
 		.sort()[0];
 	if (since) await trackFrom({ slug: { not: null } }, addDays(since, -7));
+
+	// So are the shares and funds people chose to compare with.
+	const views = await db.users.where({ view: { not: null } }).pluck("view");
+	const chosen = new Set(
+		views.flatMap((v) =>
+			(v?.baselines ?? []).flatMap((b) =>
+				b.kind === "instrument" ? [b.id] : [],
+			),
+		),
+	);
+	if (since)
+		for (const id of chosen) await trackFrom({ id }, addDays(since, -7));
 }
 
 /** Track these instruments from `since`, unless already tracked from that day or earlier. */

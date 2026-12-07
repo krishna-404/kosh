@@ -1,3 +1,5 @@
+import type { Period } from "@connected-repo/zod-schemas/kosh/money.zod";
+
 // Calendar-date helpers for the metrics engine. Dates are YYYY-MM-DD strings,
 // compared as strings; arithmetic goes through UTC so there is no time zone in it.
 
@@ -44,6 +46,53 @@ export function yearsBefore(date: string, years: number): string {
 	d.setUTCFullYear(d.getUTCFullYear() - years);
 	if (d.getUTCMonth() !== month) d.setUTCDate(0);
 	return d.toISOString().slice(0, 10);
+}
+
+/** `date` moved back by a number of months (31 Mar less one lands on 28 or 29 Feb). */
+function monthsBefore(date: string, months: number): string {
+	const d = new Date(toMs(date));
+	const day = d.getUTCDate();
+	d.setUTCDate(1);
+	d.setUTCMonth(d.getUTCMonth() - months);
+	const last = new Date(
+		Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0),
+	).getUTCDate();
+	d.setUTCDate(Math.min(day, last));
+	return d.toISOString().slice(0, 10);
+}
+
+/** The latest weekday on or before `date`. */
+function weekdayOnOrBefore(date: string): string {
+	let day = date;
+	while (!isWeekday(day)) day = addDays(day, -1);
+	return day;
+}
+
+/**
+ * Where a rolling period starts, as the day whose close it is measured from:
+ * "1d" the weekday before the latest one, "1w" seven days back, "1m"/"3m" a
+ * month or three, "1y"/"3y"/"5y" whole years.
+ */
+export function rollingFrom(
+	period: Exclude<Period, "all">,
+	to: string,
+): string {
+	switch (period) {
+		case "1d":
+			return weekdayOnOrBefore(addDays(weekdayOnOrBefore(to), -1));
+		case "1w":
+			return addDays(to, -7);
+		case "1m":
+			return monthsBefore(to, 1);
+		case "3m":
+			return monthsBefore(to, 3);
+		case "1y":
+			return yearsBefore(to, 1);
+		case "3y":
+			return yearsBefore(to, 3);
+		case "5y":
+			return yearsBefore(to, 5);
+	}
 }
 
 /** Two-decimal money string from a number. */

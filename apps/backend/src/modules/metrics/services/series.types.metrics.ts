@@ -64,6 +64,10 @@ export interface AccountSeries {
 	dates: string[];
 	/** Holdings at the day's close. */
 	securities: Float64Array;
+	/** The part of `securities` that is gold or silver (`isCommodity`); the rest is equity. */
+	commodity: Float64Array;
+	/** The instruments that make up `commodity`. */
+	commodityIds: ReadonlySet<string>;
 	/** Ledger balance at the end of the day, less trades not yet settled. */
 	cash: Float64Array;
 	total: Float64Array;

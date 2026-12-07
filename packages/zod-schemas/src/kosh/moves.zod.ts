@@ -1,10 +1,13 @@
 import { z } from "zod";
-import { returnsZod, scopeZod } from "./money.zod.js";
+import { dateRangeZod, PERIODS, returnsZod, scopeZod } from "./money.zod.js";
 
 /**
- * How things moved lately: the latest market day, this week, this month,
- * this quarter and this year (each to date), for the selection as a whole and
- * for each script held now, against the person's baseline over the same days.
+ * How things moved over each period the header offers (the latest market day,
+ * the last week, month, three months, year, three and five years, and since
+ * the start), and over the days picked by hand when there are some: for the
+ * selection as a whole and for each script held now, against the person's
+ * main baseline over the same days. Each is measured from the close of the
+ * last market day before it to the latest one.
  * Amounts are decimal strings in rupees; a move is a fraction (0.012 = 1.2%),
  * null when a price it needs is missing.
  *
@@ -15,11 +18,15 @@ import { returnsZod, scopeZod } from "./money.zod.js";
  *   is what that move did to the shares held now.
  */
 
-export const MOVE_PERIODS = ["day", "week", "month", "quarter", "year"] as const;
+/** Every period, and `range` for days picked by hand. */
+export const MOVE_PERIODS = [...PERIODS, "range"] as const;
 export const movePeriodZod = z.enum(MOVE_PERIODS);
 export type MovePeriod = z.infer<typeof movePeriodZod>;
 
-export const movesInputZod = z.object({ scope: scopeZod.default({ kind: "everything" }) });
+export const movesInputZod = z.object({
+	scope: scopeZod.default({ kind: "everything" }),
+	range: dateRangeZod.nullable().default(null),
+});
 
 const scriptMoveZod = z.object({
 	instrumentId: z.string(),

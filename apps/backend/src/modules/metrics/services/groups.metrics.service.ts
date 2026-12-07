@@ -1,6 +1,6 @@
 import { db } from "@backend/db/db";
-import type { CloseSeries } from "@backend/modules/market-data/services/prices.market.service";
 import type {
+	DateRange,
 	GroupsCompared,
 	Period,
 	WhatIf,
@@ -13,6 +13,7 @@ import {
 	coreReturns,
 	loadSelection,
 	type Selection,
+	selectionIndex,
 	shadowOf,
 	windowFor,
 } from "./returns.metrics.service";
@@ -51,6 +52,7 @@ async function loadGroups(): Promise<GroupData[]> {
 
 export async function getGroupsCompared(
 	period: Period,
+	range: DateRange | null = null,
 ): Promise<GroupsCompared> {
 	const groups = await loadGroups();
 	const { closes, baseline } = await loadBenchmarks();
@@ -108,7 +110,7 @@ export async function getGroupsCompared(
 	return {
 		period,
 		groups: groups.map((g) => {
-			const w = windowFor(g.selection, period);
+			const w = windowFor(g.selection, period, range);
 			const gross = coreReturns(g.selection, w);
 			const net = afterFees(g.selection, gross, w);
 			const core = net ?? gross;
@@ -158,21 +160,6 @@ export async function getGroupsCompared(
 	};
 }
 
-/** A group's own performance as a price series: ₹1 at its start, grown by its daily returns. */
-function indexOf(selection: Selection): CloseSeries | undefined {
-	const twr = coreReturns(selection, windowFor(selection, "all")).twr;
-	if (!twr || twr.dailyReturns.length === 0) return undefined;
-	const dates: string[] = [];
-	const closes: number[] = [];
-	let level = 1;
-	for (const r of twr.dailyReturns) {
-		level *= 1 + r.value;
-		dates.push(r.date);
-		closes.push(level);
-	}
-	return { dates, closes };
-}
-
 /**
  * "What if this group's money had followed another group?" — the group's
  * own deposits and withdrawals, earning what each other group earned.
@@ -180,6 +167,7 @@ function indexOf(selection: Selection): CloseSeries | undefined {
 export async function getWhatIf(
 	groupId: string,
 	period: Period,
+	range: DateRange | null = null,
 ): Promise<WhatIf> {
 	const groups = await loadGroups();
 	const mine = groups.find((g) => g.id === groupId);
@@ -188,7 +176,7 @@ export async function getWhatIf(
 			status: 404,
 			message: "Group not found",
 		});
-	const w = windowFor(mine.selection, period);
+	const w = windowFor(mine.selection, period, range);
 	const core = coreReturns(mine.selection, w);
 	const { list, closes } = await loadBenchmarks();
 
@@ -203,7 +191,7 @@ export async function getWhatIf(
 					!g.accountIds.some((id) => mine.accountIds.includes(id)),
 			)
 			.map((g) => {
-				const shadow = shadowOf(core, w, indexOf(g.selection));
+				const shadow = shadowOf(core, w, selectionIndex(g.selection));
 				// Only fair if the other group was already running when this money first arrived.
 				const fair = shadow.value !== null && shadow.availableFrom === null;
 				return {

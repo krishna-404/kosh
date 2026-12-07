@@ -10,7 +10,7 @@ import { useFno, useReturns } from "@frontend/modules/money/money.queries";
 import { FnoCard } from "@frontend/modules/money/overview/FnoCard";
 import { MoneyMoved } from "@frontend/modules/money/overview/MoneyMoved";
 import { moneyStory } from "@frontend/modules/money/overview/overview.utils";
-import { useScope } from "@frontend/modules/money/scope";
+import { useSpan } from "@frontend/modules/money/view.queries";
 import { useMemo } from "react";
 import type { AccountInfo } from "../account.types";
 import { PeriodRow } from "../components/PeriodRow";
@@ -34,10 +34,10 @@ const card = { borderRadius: 2.5 } as const;
  * carries its own ⓘ; there is no separate page of workings.
  */
 export const ReturnsTab = ({ info }: { info: AccountInfo }) => {
-	const { period } = useScope();
+	const span = useSpan();
 	const scope = useMemo(() => ({ kind: "account" as const, id: info.account.id }), [info.account.id]);
-	const returns = useReturns(scope, period);
-	const fno = useFno(scope, period);
+	const returns = useReturns(scope, span);
+	const fno = useFno(scope, span);
 	const data = returns.data;
 	const { linkTo } = useTabLink();
 	// Something entered by hand: no holdings to list, no F&O, no manager, and no market ride to measure.

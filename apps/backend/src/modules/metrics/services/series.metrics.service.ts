@@ -9,6 +9,7 @@ import {
 	type HoldingEvent,
 } from "@connected-repo/corporate-actions/holdings";
 import { matchSettlements } from "@connected-repo/finance-math/settlement";
+import { isCommodity } from "./asset_class.metrics";
 import { buildAssetSeries } from "./assets.metrics";
 import {
 	type ChargePoint,
@@ -42,6 +43,8 @@ const EMPTY = (accountId: string): AccountSeries => ({
 	start: null,
 	dates: [],
 	securities: new Float64Array(0),
+	commodity: new Float64Array(0),
+	commodityIds: new Set(),
 	cash: new Float64Array(0),
 	total: new Float64Array(0),
 	oldPrice: new Uint8Array(0),
@@ -126,6 +129,17 @@ async function buildSeries(
 		]),
 	];
 	const closes = await loadCloses(instrumentIds, addDays(start, -14));
+	const commodities = new Set(
+		instrumentIds.length === 0
+			? []
+			: (
+					await db.instruments
+						.where({ id: { in: instrumentIds } })
+						.select("id", "kind", "name", "symbolCanonical")
+				)
+					.filter((i) => isCommodity(i.kind, i.name, i.symbolCanonical))
+					.map((i) => i.id),
+	);
 
 	// ── Money in and out, fees, interest ──────────────────────────────────
 	const hasLedger = lines.length > 0;
@@ -240,6 +254,7 @@ async function buildSeries(
 
 	// ── Day by day ────────────────────────────────────────────────────────
 	const securities = new Float64Array(n);
+	const commodity = new Float64Array(n);
 	const cash = new Float64Array(n);
 	const total = new Float64Array(n);
 	const oldPrice = new Uint8Array(n);
@@ -280,6 +295,7 @@ async function buildSeries(
 		unsettled += pending[d] as number;
 
 		let held = 0;
+		let heldCommodity = 0;
 		for (const [id, q] of quantity) {
 			// More sold than Kosh has seen bought means earlier history is
 			// missing; such a holding is worth nothing here rather than less than nothing.
@@ -305,8 +321,10 @@ async function buildSeries(
 				oldPrice[d] = 1;
 			}
 			held += q * price;
+			if (commodities.has(id)) heldCommodity += q * price;
 		}
 		securities[d] = held;
+		commodity[d] = heldCommodity;
 		cash[d] = hasLedger ? balance - unsettled : 0;
 		total[d] = (securities[d] as number) + (cash[d] as number);
 	}
@@ -326,6 +344,8 @@ async function buildSeries(
 		start,
 		dates,
 		securities,
+		commodity,
+		commodityIds: commodities,
 		cash,
 		total,
 		oldPrice,

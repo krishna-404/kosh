@@ -1,7 +1,7 @@
 import type { CloseSeries } from "@backend/modules/market-data/services/prices.market.service";
 import { closeOn } from "@backend/modules/market-data/services/prices.market.service";
-import type { MovePeriod } from "@connected-repo/zod-schemas/kosh/moves.zod";
-import { addDays } from "./dates.metrics";
+import type { Period } from "@connected-repo/zod-schemas/kosh/money.zod";
+import { addDays, rollingFrom } from "./dates.metrics";
 
 // The arithmetic of "how it moved lately": where each period starts, and a
 // share's own price move through the splits and bonuses in between. No
@@ -19,34 +19,31 @@ export function latestMarketDay(
 	return latest && previous ? { latest, previous } : null;
 }
 
+/** The last day `market` traded on or before `date`; `date` itself when it has none. */
+export function marketDayOnOrBefore(
+	market: CloseSeries | undefined,
+	date: string,
+): string {
+	return market?.dates.filter((d) => d <= date).at(-1) ?? date;
+}
+
 /**
- * The day whose close a period is measured from: the day before it starts.
- * Each period is to date and holds `latest`, the latest market day: its week
- * (from Monday), month, quarter (Jan, Apr, Jul, Oct) or calendar year; the
- * day is measured from the market day before it.
+ * The market day whose close a period is measured from, rolling back from
+ * `latest`: "1d" is the market day before it, "1w" the last close seven days
+ * back or earlier, and so on, but never before the last close before `start`,
+ * the selection's first day (which is where "all" starts).
  */
 export function periodFrom(
-	period: MovePeriod,
-	latest: string,
-	previous: string,
+	period: Period,
+	market: CloseSeries | undefined,
+	days: { latest: string; previous: string },
+	start: string,
 ): string {
-	const [year, month] = latest.split("-").map(Number) as [number, number];
-	const pad = (n: number) => String(n).padStart(2, "0");
-	switch (period) {
-		case "day":
-			return previous;
-		case "week": {
-			// 0 = Sunday; the week starts on Monday.
-			const weekday = new Date(`${latest}T00:00:00Z`).getUTCDay();
-			return addDays(latest, -((weekday + 6) % 7) - 1);
-		}
-		case "month":
-			return addDays(`${year}-${pad(month)}-01`, -1);
-		case "quarter":
-			return addDays(`${year}-${pad(month - ((month - 1) % 3))}-01`, -1);
-		case "year":
-			return addDays(`${year}-01-01`, -1);
-	}
+	if (period === "1d") return days.previous;
+	// No further back than the selection goes: "3y" of a year-old account is all of it.
+	const first = addDays(start, -1);
+	const rolled = period === "all" ? first : rollingFrom(period, days.latest);
+	return marketDayOnOrBefore(market, rolled < first ? first : rolled);
 }
 
 /** A change to how many shares one holds: 2 for a 1:1 bonus or a split in two. */

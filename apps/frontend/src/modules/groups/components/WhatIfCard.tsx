@@ -14,6 +14,7 @@ import type { Group } from "@connected-repo/zod-schemas/kosh/people.zod";
 import { GROUPS } from "@frontend/copy/groups.copy";
 import { errorWords } from "@frontend/modules/access/people.utils";
 import { useWhatIf } from "@frontend/modules/money/money.queries";
+import { useSpan } from "@frontend/modules/money/view.queries";
 import { type ReactNode, useId, useState } from "react";
 import { sharingWith, smallButAhead, type WhatIfLine, whatIfLines } from "../groups.utils";
 
@@ -51,11 +52,12 @@ export const WhatIfCard = ({ choices, groups, worth, phone }: WhatIfCardProps) =
 	const menuId = useId();
 	const [anchor, setAnchor] = useState<HTMLElement | null>(null);
 	const [picked, setPicked] = useState<string | null>(null);
+	const span = useSpan();
 
 	const available = choices.filter((choice) => choice.hasFigures);
 	// The first group with figures, until the person picks — or when their pick is gone.
 	const chosen = available.find((choice) => choice.id === picked) ?? available[0];
-	const query = useWhatIf(chosen?.id ?? null, "all");
+	const query = useWhatIf(chosen?.id ?? null, span);
 	if (!chosen) return null;
 
 	// While another group's answer is still on its way, the last one is not shown under the new name.

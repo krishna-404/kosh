@@ -4,10 +4,10 @@ import { FIRST_ROWS, shownScripts, spanWords } from "./moves.utils";
 
 describe("Recent moves", () => {
 	it("says which days a period covers", () => {
-		expect(spanWords({ period: "month", from: "2024-11-30", to: "2024-12-31" })).toBe(
-			"This month, compared with the close on 30 Nov 2024",
+		expect(spanWords({ period: "1m", from: "2024-11-29", to: "2024-12-31" })).toBe(
+			"The last month, compared with the close on 29 Nov 2024",
 		);
-		expect(spanWords({ period: "day", from: "2024-12-30", to: "2024-12-31" })).toBe(
+		expect(spanWords({ period: "1d", from: "2024-12-30", to: "2024-12-31" })).toBe(
 			"31 Dec 2024, compared with the close on 30 Dec 2024",
 		);
 	});

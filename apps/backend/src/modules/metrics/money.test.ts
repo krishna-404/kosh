@@ -260,12 +260,23 @@ describe("Money", () => {
 			["2024-07-01", 105],
 			["2024-12-31", 140],
 		]);
-		expect((await anil.me.baseline()).chosen.slug).toBe("nifty50");
-		await expect(anil.me.setBaseline({ slug: "bitcoin" })).rejects.toThrow();
+		const before = await anil.me.view();
+		expect(before.view).toMatchObject({ period: "all", range: null });
+		expect(before.baselines.map((b) => b.key)).toEqual(["nifty50", "gold"]);
+		await expect(
+			anil.me.setView({ baselines: [{ kind: "benchmark", slug: "bitcoin" }] }),
+		).rejects.toThrow();
 
-		const state = await anil.me.setBaseline({ slug: "gold" });
-		expect(state.chosen).toMatchObject({ slug: "gold" });
-		expect(state.options.map((o) => o.slug)).toEqual(["nifty50", "gold"]);
+		const state = await anil.me.setView({
+			baselines: [
+				{ kind: "benchmark", slug: "gold" },
+				{ kind: "benchmark", slug: "nifty50" },
+			],
+		});
+		expect(state.baselines.map((b) => [b.key, b.name])).toEqual([
+			["gold", "Gold"],
+			["nifty50", "NIFTY 50"],
+		]);
 
 		// The hero, the money card and the risk notes lead with gold now.
 		const r = await anil.money.returns(account(anilAccount));
@@ -285,6 +296,50 @@ describe("Money", () => {
 			r.benchmarks[0]?.xirr as number,
 			9,
 		);
+	});
+
+	it("compares with a share, or with the person's own account, as baselines too", async () => {
+		const alpha = await db.instruments
+			.where({ isin: { not: null }, slug: null })
+			.select("id", "name")
+			.take();
+		const state = await anil.me.setView({
+			baselines: [
+				{ kind: "benchmark", slug: "nifty50" },
+				{ kind: "instrument", id: alpha.id },
+				{ kind: "scope", scope: { kind: "account", id: anilAccount } },
+			],
+		});
+		expect(state.baselines.map((b) => b.kind)).toEqual([
+			"index",
+			"share",
+			"yours",
+		]);
+		const r = await anil.money.returns(account(anilAccount));
+		expect(r.benchmarks.map((b) => b.slug)).toEqual([
+			"nifty50",
+			`i:${alpha.id}`,
+			`s:account:${anilAccount}`,
+		]);
+		// The account against itself ends near where it did: the same money,
+		// following its daily returns, bought in at each day's close.
+		const itself = Number(r.benchmarks[2]?.value);
+		expect(Math.abs(itself / Number(r.value) - 1)).toBeLessThan(0.02);
+
+		// What can be picked: one's own account by its name, and the share by its symbol.
+		const found = await anil.me.baselineSearch({ text: "" });
+		expect(found.some((c) => c.key === `s:account:${anilAccount}`)).toBe(true);
+
+		await expect(
+			anil.me.setView({
+				baselines: [
+					{
+						kind: "scope",
+						scope: { kind: "account", id: "01NOTMINE00000000000000000" },
+					},
+				],
+			}),
+		).rejects.toThrow();
 	});
 
 	it("says what stands behind the ride figures, in the account's own money", async () => {

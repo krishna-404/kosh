@@ -6,13 +6,11 @@ import { Banner } from "@connected-repo/ui-mui/kosh/Banner";
 import { DivergingBar } from "@connected-repo/ui-mui/kosh/Bars";
 import { Money, Percent } from "@connected-repo/ui-mui/kosh/Money";
 import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
-import { Segmented } from "@connected-repo/ui-mui/kosh/Segmented";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
-import {
-	MOVE_PERIODS,
-	type MovePeriod,
-	type Moves,
-	type ScriptMove,
+import type {
+	MovePeriod,
+	Moves,
+	ScriptMove,
 } from "@connected-repo/zod-schemas/kosh/moves.zod";
 import { INFO } from "@frontend/copy/info.copy";
 import { MONEY } from "@frontend/copy/money.copy";
@@ -22,6 +20,7 @@ import { type ComponentProps, type ReactNode, useState } from "react";
 import { Link as RouterLink } from "react-router";
 import { useBaseline } from "../baseline.queries";
 import { Explain } from "../components/Explain";
+import { useSpan } from "../view.queries";
 import { shownScripts, spanWords } from "./moves.utils";
 import { largest, staleSx } from "./overview.utils";
 
@@ -136,7 +135,7 @@ const Row = ({ script, max, search, phone }: { script: ScriptMove; max: number; 
 );
 
 /**
- * Recent moves — the latest market day, this week, month, quarter or year:
+ * How it moved over the header's period (or the days picked on a chart):
  * what the person made or lost and their return against the baseline over
  * the same days, then each script held now by its own price change, the
  * weakest against the baseline first, so the ones falling behind are seen.
@@ -144,7 +143,9 @@ const Row = ({ script, max, search, phone }: { script: ScriptMove; max: number; 
  */
 export const RecentMovesCard = ({ moves, isPending, failed, onRetry, stale, search, phone }: RecentMovesCardProps) => {
 	const baseline = useBaseline();
-	const [chosen, setChosen] = useState<MovePeriod>("day");
+	const span = useSpan();
+	// The header's period, or the days picked on a chart.
+	const chosen: MovePeriod = span.range ? "range" : span.period;
 	const [all, setAll] = useState(false);
 
 	if (failed)
@@ -163,19 +164,6 @@ export const RecentMovesCard = ({ moves, isPending, failed, onRetry, stale, sear
 	if (isPending || !moves) return <Skeleton variant="rounded" height={320} sx={{ borderRadius: 2.5 }} />;
 	if (moves.empty) return null;
 
-	const switcher = (
-		<Segmented<MovePeriod>
-			ariaLabel={WORDS.periodLabel}
-			value={chosen}
-			onChange={(period) => {
-				setChosen(period);
-				setAll(false);
-			}}
-			size="sm"
-			fullWidth={phone}
-			options={MOVE_PERIODS.map((period) => ({ value: period, label: WORDS.period[period] }))}
-		/>
-	);
 	const period = moves.periods.find((p) => p.period === chosen);
 	const change = Number(period?.portfolio.change ?? 0);
 	const lost = change < 0;
@@ -186,9 +174,7 @@ export const RecentMovesCard = ({ moves, isPending, failed, onRetry, stale, sear
 			padding="none"
 			title={WORDS.title}
 			subtitle={period ? spanWords(period) : undefined}
-			action={phone ? undefined : switcher}
 		>
-			{phone && <Box sx={{ px: 2.5, pb: 1.5 }}>{switcher}</Box>}
 			{!period ? (
 				<Typography variant="body2" sx={{ px: 2.5, pb: 2.5 }}>
 					{WORDS.noMarket(baseline.name)}

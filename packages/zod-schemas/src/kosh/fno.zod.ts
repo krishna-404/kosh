@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { chargeTypeZod } from "../enums.zod.js";
-import { periodZod, scopeZod } from "./money.zod.js";
+import { scopeZod, spanInputZod } from "./money.zod.js";
 
 // F&O, kept apart from shares. The money is the ledger's: each F&O day's net
 // ("Net obligation for Equity F&O"), charges already in it. What made it up —
@@ -10,7 +10,7 @@ import { periodZod, scopeZod } from "./money.zod.js";
 
 export const fnoInputZod = z.object({
 	scope: scopeZod.default({ kind: "everything" }),
-	period: periodZod.default("all"),
+	...spanInputZod.shape,
 });
 
 const fnoYearZod = z.object({

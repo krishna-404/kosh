@@ -1,16 +1,20 @@
 import { db } from "@backend/db/db";
 import { loadCloses } from "@backend/modules/market-data/services/prices.market.service";
-import type { Scope } from "@connected-repo/zod-schemas/kosh/money.zod";
-import {
-	MOVE_PERIODS,
-	type Moves,
-	type PeriodMoves,
-	type ScriptMove,
+import type {
+	DateRange,
+	Scope,
+} from "@connected-repo/zod-schemas/kosh/money.zod";
+import type {
+	MovePeriod,
+	Moves,
+	PeriodMoves,
+	ScriptMove,
 } from "@connected-repo/zod-schemas/kosh/moves.zod";
 import { loadBenchmarks } from "./benchmarks.metrics.service";
 import { addDays, money } from "./dates.metrics";
 import {
 	latestMarketDay,
+	marketDayOnOrBefore,
 	periodFrom,
 	priceMove,
 	type ShareFactor,
@@ -21,12 +25,17 @@ import {
 	resolveScope,
 } from "./returns.metrics.service";
 
-// How things moved lately (`money.moves`): the latest market day, this week,
-// month, quarter and year, for the selection and for each script held now,
-// each against the person's baseline over the same days. Weak scripts first,
-// so the ones falling behind are the ones seen.
+// How things moved (`money.moves`): over each rolling period the header
+// offers, and over the days picked by hand, for the selection and for each
+// script held now, each against the person's main baseline over the same
+// days. Weak scripts first, so the ones falling behind are the ones seen.
 
-export async function getMoves(scopeInput: Scope): Promise<Moves> {
+const ROLLING = ["1d", "1w", "1m", "3m", "1y", "3y", "5y", "all"] as const;
+
+export async function getMoves(
+	scopeInput: Scope,
+	range: DateRange | null = null,
+): Promise<Moves> {
 	const scope = await resolveScope(scopeInput);
 	const selection = await loadSelection(scope.accountIds);
 	const { closes: benchmarkCloses, baseline } = await loadBenchmarks();
@@ -60,8 +69,21 @@ export async function getMoves(scopeInput: Scope): Promise<Moves> {
 		}
 	}
 	const ids = [...held].filter(([, q]) => q > 1e-9).map(([id]) => id);
-	const yearFrom = periodFrom("year", days.latest, days.previous);
-	const closes = await loadCloses(ids, addDays(yearFrom, -14));
+	const start = selection.start;
+	const spans: { period: MovePeriod; from: string; to: string }[] = ROLLING.map(
+		(period) => ({
+			period,
+			from: periodFrom(period, market, days, start),
+			to: days.latest,
+		}),
+	);
+	if (range) {
+		const to = marketDayOnOrBefore(market, range.to);
+		const from = marketDayOnOrBefore(market, addDays(range.from, -1));
+		if (from < to) spans.push({ period: "range", from, to });
+	}
+	const earliest = spans.map((s) => s.from).sort()[0] as string;
+	const closes = await loadCloses(ids, addDays(earliest, -14));
 	const instruments =
 		ids.length === 0
 			? []
@@ -69,9 +91,7 @@ export async function getMoves(scopeInput: Scope): Promise<Moves> {
 					.where({ id: { in: ids } })
 					.select("id", "symbolCanonical", "name");
 
-	for (const period of MOVE_PERIODS) {
-		const from = periodFrom(period, days.latest, days.previous);
-		const to = days.latest;
+	for (const { period, from, to } of spans) {
 		const base = priceMove(market, from, to, []);
 		const core = coreReturns(selection, { from, to });
 		const moved = core.flows.reduce((sum, f) => sum + f.amount, 0);
@@ -81,6 +101,7 @@ export async function getMoves(scopeInput: Scope): Promise<Moves> {
 		for (const instrument of instruments) {
 			const series = closes.get(instrument.id);
 			const price = series?.closes.at(-1);
+			// Held now, priced at the latest close; a range in the past moves the same shares.
 			if (price === undefined) continue;
 			const value = (held.get(instrument.id) ?? 0) * price;
 			const move = priceMove(series, from, to, [

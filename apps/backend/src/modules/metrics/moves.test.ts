@@ -14,26 +14,35 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 describe("where a period starts", () => {
 	// Tuesday 31 Dec 2024 is the latest market day; Monday 30 Dec the one before.
-	const from = (period: Parameters<typeof periodFrom>[0]) =>
-		periodFrom(period, "2024-12-31", "2024-12-30");
+	const market = {
+		dates: [
+			"2023-12-29",
+			"2024-09-30",
+			"2024-11-29",
+			"2024-12-24",
+			"2024-12-30",
+			"2024-12-31",
+		],
+		closes: [1, 1, 1, 1, 1, 1],
+	};
+	const days = { latest: "2024-12-31", previous: "2024-12-30" };
+	const from = (
+		period: Parameters<typeof periodFrom>[0],
+		start = "2020-01-01",
+	) => periodFrom(period, market, days, start);
 
-	it("measures each period to date from the day before it starts", () => {
-		expect(from("day")).toBe("2024-12-30");
-		expect(from("week")).toBe("2024-12-29");
-		expect(from("month")).toBe("2024-11-30");
-		expect(from("quarter")).toBe("2024-09-30");
-		expect(from("year")).toBe("2023-12-31");
+	it("rolls back from the latest market day to the last close at or before", () => {
+		expect(from("1d")).toBe("2024-12-30");
+		expect(from("1w")).toBe("2024-12-24");
+		expect(from("1m")).toBe("2024-11-29");
+		expect(from("3m")).toBe("2024-09-30");
+		expect(from("1y")).toBe("2023-12-29");
 	});
 
-	it("starts the week on Monday, and a quarter in Jan, Apr, Jul or Oct", () => {
-		expect(periodFrom("week", "2024-12-30", "2024-12-27")).toBe("2024-12-29");
-		expect(periodFrom("week", "2025-01-05", "2025-01-03")).toBe("2024-12-29");
-		expect(periodFrom("quarter", "2024-05-15", "2024-05-14")).toBe(
-			"2024-03-31",
-		);
-		expect(periodFrom("quarter", "2024-01-02", "2024-01-01")).toBe(
-			"2023-12-31",
-		);
+	it("goes no further back than the selection's first day", () => {
+		expect(from("3y", "2024-01-01")).toBe("2023-12-29");
+		expect(from("all", "2024-01-01")).toBe("2023-12-29");
+		expect(from("1m", "2024-12-26")).toBe("2024-12-24");
 	});
 });
 
@@ -157,17 +166,21 @@ describe("How things moved lately", () => {
 	});
 	afterEach(() => unfix());
 
-	it("gives the latest day, week, month, quarter and year, each against the baseline", async () => {
+	it("gives each period to the latest market day, each against the baseline", async () => {
 		const moves = await money.moves({
 			scope: { kind: "account", id: accountId },
 		});
 		expect(moves.baseline).toMatchObject({ slug: "nifty50" });
+		// Market days: … 29 Nov, 27 Dec, 30 Dec, 31 Dec; the account began 1 Jan 2024.
 		expect(moves.periods.map((p) => [p.period, p.from, p.to])).toEqual([
-			["day", "2024-12-30", "2024-12-31"],
-			["week", "2024-12-29", "2024-12-31"],
-			["month", "2024-11-30", "2024-12-31"],
-			["quarter", "2024-09-30", "2024-12-31"],
-			["year", "2023-12-31", "2024-12-31"],
+			["1d", "2024-12-30", "2024-12-31"],
+			["1w", "2024-11-29", "2024-12-31"],
+			["1m", "2024-11-29", "2024-12-31"],
+			["3m", "2024-09-30", "2024-12-31"],
+			["1y", "2023-12-29", "2024-12-31"],
+			["3y", "2023-12-29", "2024-12-31"],
+			["5y", "2023-12-29", "2024-12-31"],
+			["all", "2023-12-29", "2024-12-31"],
 		]);
 
 		const day = moves.periods[0];
@@ -189,11 +202,21 @@ describe("How things moved lately", () => {
 		expect(day).toMatchObject({ ahead: 1, behind: 1 });
 	});
 
+	it("measures days picked by hand too", async () => {
+		const moves = await money.moves({
+			scope: { kind: "account", id: accountId },
+			range: { from: "2024-10-01", to: "2024-12-28" },
+		});
+		const range = moves.periods.find((p) => p.period === "range");
+		expect(range).toMatchObject({ from: "2024-09-30", to: "2024-12-27" });
+		expect(range?.baseline).toBeCloseTo(118 / 110 - 1, 8);
+	});
+
 	it("leaves money put in out of the year's gain", async () => {
 		const moves = await money.moves({
 			scope: { kind: "account", id: accountId },
 		});
-		const year = moves.periods.find((p) => p.period === "year");
+		const year = moves.periods.find((p) => p.period === "1y");
 		// ₹1,10,700 now, from nothing, with ₹1,00,000 put in.
 		expect(year?.portfolio.change).toBe("10700.00");
 		const alphav = year?.scripts.find((s) => s.symbol === "ALPHAV");

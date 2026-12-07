@@ -90,6 +90,8 @@ export async function buildAssetSeries(
 		start,
 		dates,
 		securities: total,
+		commodity: new Float64Array(dates.length),
+		commodityIds: new Set(),
 		cash: new Float64Array(dates.length),
 		total,
 		oldPrice: new Uint8Array(dates.length),

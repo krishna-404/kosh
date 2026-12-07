@@ -34,6 +34,7 @@ import { useBaseline } from "@frontend/modules/money/baseline.queries";
 import { Explain } from "@frontend/modules/money/components/Explain";
 import { useGroupsCompared, useMarketStatus } from "@frontend/modules/money/money.queries";
 import { scopeSearch } from "@frontend/modules/money/scope";
+import { useSpan } from "@frontend/modules/money/view.queries";
 import { orpc } from "@frontend/utils/orpc.tanstack.client";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { type ReactNode, useMemo, useState } from "react";
@@ -88,7 +89,7 @@ export default function GroupsPage() {
 
 	const groupsQuery = useQuery(orpc.portfolio.listGroups.queryOptions());
 	const directoryQuery = useDirectory();
-	const comparedQuery = useGroupsCompared("all");
+	const comparedQuery = useGroupsCompared(useSpan());
 	const market = useMarketStatus();
 	const remove = useMutation(orpc.portfolio.deleteGroup.mutationOptions());
 

@@ -1,26 +1,27 @@
-import type { Period, Scope } from "@connected-repo/zod-schemas/kosh/money.zod";
+import type { DateRange, Scope } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { orpc } from "@frontend/utils/orpc.tanstack.client";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
+import { ALL_TIME, type Span } from "./span";
 
 /**
  * The money figures, one hook per question. Every one takes the scope (which
- * accounts) and, where it matters, the period — the same pair the address
- * carries (see `scope.ts`). While a new scope or period loads, the figures
+ * accounts, from the address: `scope.ts`) and, where it matters, the span
+ * (the header's period or days picked: `view.queries.ts`). While a new scope or period loads, the figures
  * already on screen stay put (`isPlaceholderData` says they are the old ones).
  */
 
 /** Value, return, the same money elsewhere, how the money moved. */
-export const useReturns = (scope: Scope, period: Period = "all") =>
-	useQuery(orpc.money.returns.queryOptions({ input: { scope, period }, placeholderData: keepPreviousData }));
+export const useReturns = (scope: Scope, span: Span = ALL_TIME) =>
+	useQuery(orpc.money.returns.queryOptions({ input: { scope, ...span }, placeholderData: keepPreviousData }));
 
 /** Each script against the person's baseline on its own buys and sells. */
 export const useHoldings = (scope: Scope, includeSold = false) =>
 	useQuery(orpc.money.holdings.queryOptions({ input: { scope, includeSold }, placeholderData: keepPreviousData }));
 
-/** The latest day, week, month, quarter and year: the selection and each script against the baseline. */
-export const useMoves = (scope: Scope) =>
-	useQuery(orpc.money.moves.queryOptions({ input: { scope }, placeholderData: keepPreviousData }));
+/** Every period the header offers, and the days picked: the selection and each script against the main baseline. */
+export const useMoves = (scope: Scope, range: DateRange | null = null) =>
+	useQuery(orpc.money.moves.queryOptions({ input: { scope, range }, placeholderData: keepPreviousData }));
 
 /** Every script sold, against the same shares kept instead: what selling saved or cost. */
 export const useSold = (scope: Scope) =>
@@ -36,22 +37,22 @@ export const useScript = (instrumentId: string | undefined, scope: Scope) =>
 	);
 
 /** What trading and keeping the demat accounts cost: by kind, financial year and share. */
-export const useCharges = (scope: Scope, period: Period = "all") =>
-	useQuery(orpc.money.charges.queryOptions({ input: { scope, period }, placeholderData: keepPreviousData }));
+export const useCharges = (scope: Scope, span: Span = ALL_TIME) =>
+	useQuery(orpc.money.charges.queryOptions({ input: { scope, ...span }, placeholderData: keepPreviousData }));
 
 /** F&O, kept apart from shares: its result by financial year, underlying and charge. */
-export const useFno = (scope: Scope, period: Period = "all") =>
-	useQuery(orpc.money.fno.queryOptions({ input: { scope, period }, placeholderData: keepPreviousData }));
+export const useFno = (scope: Scope, span: Span = ALL_TIME) =>
+	useQuery(orpc.money.fno.queryOptions({ input: { scope, ...span }, placeholderData: keepPreviousData }));
 
 /** The caller's groups, each judged on its own money. */
-export const useGroupsCompared = (period: Period = "all") =>
-	useQuery(orpc.money.groups.queryOptions({ input: { period }, placeholderData: keepPreviousData }));
+export const useGroupsCompared = (span: Span = ALL_TIME) =>
+	useQuery(orpc.money.groups.queryOptions({ input: span, placeholderData: keepPreviousData }));
 
 /** One group's deposits and withdrawals, run through the others' returns. */
-export const useWhatIf = (groupId: string | null, period: Period = "all") =>
+export const useWhatIf = (groupId: string | null, span: Span = ALL_TIME) =>
 	useQuery(
 		orpc.money.whatIf.queryOptions({
-			input: { groupId: groupId ?? "", period },
+			input: { groupId: groupId ?? "", ...span },
 			enabled: groupId !== null,
 			placeholderData: keepPreviousData,
 		}),

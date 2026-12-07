@@ -7,6 +7,7 @@ import { orchidToTbusQueryAdapter } from "@backend/events/events.utils";
 import { tbus } from "@backend/events/tbus";
 import type { Asks } from "@connected-repo/zod-schemas/device/asks";
 import type { NotificationPreferences } from "@connected-repo/zod-schemas/notifications/notifications";
+import type { View } from "@connected-repo/zod-schemas/users/view.zod";
 
 export class UserTable extends BaseTable {
 	readonly table = "users";
@@ -28,6 +29,8 @@ export class UserTable extends BaseTable {
 		notificationPrefs: t.json<NotificationPreferences>().nullable(),
 		// The benchmark every "ahead of / behind" is against (a benchmark's slug); absent is NIFTY 50.
 		baseline: t.string(40).nullable(),
+		// The period, the baselines (main first) and the kinds every page shows; absent is the default view.
+		view: t.json<View>().nullable(),
 		// The no-risk yearly rate Sharpe and Sortino measure against (0.0650 = 6.5%); absent is 6.5%.
 		safeRate: t.decimal(6, 4).nullable(),
 		// Asked to be deleted at; signing in again clears it (modules/users/services/deletion).

@@ -1,10 +1,9 @@
 import { db } from "@backend/db/db";
-import { rpcProtectedProcedure } from "@backend/procedures/protected.procedure";
-import { userSelectAllZod } from "@connected-repo/zod-schemas/user.zod";
 import {
-	baselineStateZod,
-	setBaselineInputZod,
-} from "@connected-repo/zod-schemas/users/baseline.zod";
+	rpcPortfolioProcedure,
+	rpcProtectedProcedure,
+} from "@backend/procedures/protected.procedure";
+import { userSelectAllZod } from "@connected-repo/zod-schemas/user.zod";
 import {
 	deletionRequestInputZod,
 	deletionStateZod,
@@ -13,14 +12,21 @@ import {
 	safeRateStateZod,
 	setSafeRateInputZod,
 } from "@connected-repo/zod-schemas/users/safe_rate.zod";
+import {
+	baselineSearchInputZod,
+	baselineSearchZod,
+	setViewInputZod,
+	viewStateZod,
+} from "@connected-repo/zod-schemas/users/view.zod";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
-import { baselineState, setBaseline } from "./services/baseline.users.service";
+import { searchBaselines } from "./services/baseline_search.users.service";
 import {
 	deletionState,
 	requestDeletion,
 } from "./services/deletion.users.service";
 import { safeRateState, setSafeRate } from "./services/safe_rate.users.service";
+import { setView, viewState } from "./services/view.users.service";
 
 const profile = rpcProtectedProcedure
 	.route({ method: "GET", tags: ["Me"] })
@@ -55,16 +61,23 @@ const deleteAccount = rpcProtectedProcedure
 		return { ok: true as const };
 	});
 
-// What every "ahead of / behind" is against, and the ones that could be chosen instead.
-const baseline = rpcProtectedProcedure
-	.output(baselineStateZod)
-	.handler(({ context: { user } }) => baselineState(user.id));
+// How every page looks at the money: the period or days picked, what it is
+// compared with (the main baseline first) and which kinds count. Naming one's
+// own accounts, people and groups needs their access, hence the portfolio procedure.
+const view = rpcPortfolioProcedure
+	.output(viewStateZod)
+	.handler(({ context: { user } }) => viewState(user.id));
 
-// Compare with another benchmark from now on, everywhere.
-const setBaselineProcedure = rpcProtectedProcedure
-	.input(setBaselineInputZod)
-	.output(baselineStateZod)
-	.handler(({ input, context: { user } }) => setBaseline(user.id, input.slug));
+const setViewProcedure = rpcPortfolioProcedure
+	.input(setViewInputZod)
+	.output(viewStateZod)
+	.handler(({ input, context: { user } }) => setView(user.id, input));
+
+// What could be compared with, for a few typed letters.
+const baselineSearch = rpcPortfolioProcedure
+	.input(baselineSearchInputZod)
+	.output(baselineSearchZod)
+	.handler(({ input }) => searchBaselines(input.text));
 
 // The no-risk rate Sharpe and Sortino measure against.
 const safeRate = rpcProtectedProcedure
@@ -80,8 +93,9 @@ export const meRouter = {
 	profile,
 	deletion,
 	deleteAccount,
-	baseline,
-	setBaseline: setBaselineProcedure,
+	view,
+	setView: setViewProcedure,
+	baselineSearch,
 	safeRate,
 	setSafeRate: setSafeRateProcedure,
 };

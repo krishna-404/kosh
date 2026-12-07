@@ -23,7 +23,7 @@ import { useBaseline } from "@frontend/modules/money/baseline.queries";
 import { Caveats } from "@frontend/modules/money/components/Caveats";
 import { Explain } from "@frontend/modules/money/components/Explain";
 import { useHoldings } from "@frontend/modules/money/money.queries";
-import { scopeSearch, useScope } from "@frontend/modules/money/scope";
+import { scopeSearch } from "@frontend/modules/money/scope";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import type { AccountInfo } from "../account.types";
@@ -69,14 +69,13 @@ const baselineLine = (holding: Holding, b: string): string => {
 export const HoldingsTab = ({ info }: { info: AccountInfo }) => {
 	const theme = useTheme();
 	const phone = useMediaQuery(theme.breakpoints.down("md"));
-	const { period } = useScope();
 	const [withSold, setWithSold] = useState(false);
 	const b = useBaseline().short;
 	const scope = useMemo(() => ({ kind: "account" as const, id: info.account.id }), [info.account.id]);
 	const holdings = useHoldings(scope, withSold);
 	const data = holdings.data;
 
-	const scriptTo = (holding: Holding) => `${scriptPath(holding.instrumentId)}${scopeSearch(scope, period)}`;
+	const scriptTo = (holding: Holding) => `${scriptPath(holding.instrumentId)}${scopeSearch(scope)}`;
 
 	if (holdings.isPending)
 		return (

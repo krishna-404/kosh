@@ -121,14 +121,19 @@ Rules, enforced by `yarn lint:design` (blocking in CI):
   out" pages or cards. A note's `here` may be sentences and a drawing worked on
   the person's own figures (`account/tabs/returns/RideNotes.tsx` for the ride
   figures), and `parts` add the same figure for the benchmarks.
-- Comparisons are against the person's baseline (ADR-030): the server puts it
+- Over what time, compared with what and which kinds count is one setting per
+  person (ADR-036), set in the header (`modules/money/view/ViewBar.tsx`, shown
+  by `AppShell` on money pages) and read with `useView()` / `useSpan()`
+  (`modules/money/view.queries.ts`). No page has its own period control: pass
+  `useSpan()` to the money hooks. The address carries only the scope (`?in=`).
+- Comparisons are against the person's main baseline: the server puts it
   first in `benchmarks`; words take its name from `useBaseline()`
   (`modules/money/baseline.queries.ts`), so copy that says "ahead of" takes it
   as an argument. Never write NIFTY into a sentence.
 - F&O stays on its own card (`modules/money/overview/FnoCard.tsx`, words in
   `copy/fno.copy.ts`; ADR-032): rupees only, never a percentage, never inside
-  the shares' return or gains. Shares and F&O added up only behind its
-  "together" switch. Which files to download from a broker, and where, is
+  the shares' return or gains. Shares and F&O are added up only when the
+  header's F&O kind is on (its switch on the card is the same setting). Which files to download from a broker, and where, is
   `copy/download-guide.copy.ts` (a broker Kosh reads gets an entry).
 
 ### UI Standards

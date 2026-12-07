@@ -181,15 +181,17 @@ export const OVERVIEW = {
 
 	// ─── Recent moves ─────────────────────────────────────────────────────
 	recentMoves: {
-		title: "Recent moves",
-		periodLabel: "How far back",
-		period: { day: "Day", week: "Week", month: "Month", quarter: "Quarter", year: "Year" },
-		/** "This month, compared with the close on 30 Nov 2026" · "7 Dec 2026, compared with the close on 4 Dec 2026". */
+		title: "How it moved",
+		/** "The last month, compared with the close on 6 Nov 2026" · "7 Dec 2026, compared with the close on 4 Dec 2026". */
 		span: {
-			week: "This week",
-			month: "This month",
-			quarter: "This quarter",
-			year: "This year",
+			"1w": "The last week",
+			"1m": "The last month",
+			"3m": "The last 3 months",
+			"1y": "The last year",
+			"3y": "The last 3 years",
+			"5y": "The last 5 years",
+			all: "Since you started",
+			range: "The days you picked",
 		},
 		compared: (what: string, close: string): string => `${what}, compared with the close on ${close}`,
 		/** The label over the rupees: "You made" or "You lost". */

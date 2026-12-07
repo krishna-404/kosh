@@ -3,6 +3,7 @@ import {
 	CHARGE_KINDS,
 	type ChargeKind,
 	type Charges,
+	type DateRange,
 	type Period,
 	type Scope,
 } from "@connected-repo/zod-schemas/kosh/money.zod";
@@ -53,10 +54,11 @@ const financialYear = (date: string): string => {
 export async function getCharges(
 	scopeInput: Scope,
 	period: Period,
+	range: DateRange | null = null,
 ): Promise<Charges> {
 	const scope = await resolveScope(scopeInput);
 	const selection = await loadSelection(scope.accountIds);
-	const w = windowFor(selection, period);
+	const w = windowFor(selection, period, range);
 	const inWindow = (date: string) => date > w.from && date <= w.to;
 
 	const kinds: Tally = new Map();

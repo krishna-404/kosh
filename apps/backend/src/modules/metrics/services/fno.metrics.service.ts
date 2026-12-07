@@ -1,7 +1,11 @@
 import { db } from "@backend/db/db";
 import type { ChargeType } from "@connected-repo/zod-schemas/enums.zod";
 import type { Fno } from "@connected-repo/zod-schemas/kosh/fno.zod";
-import type { Period, Scope } from "@connected-repo/zod-schemas/kosh/money.zod";
+import type {
+	DateRange,
+	Period,
+	Scope,
+} from "@connected-repo/zod-schemas/kosh/money.zod";
 import { money } from "./dates.metrics";
 import {
 	loadSelection,
@@ -33,10 +37,14 @@ interface YearDetail {
 	charges: number;
 }
 
-export async function getFno(scopeInput: Scope, period: Period): Promise<Fno> {
+export async function getFno(
+	scopeInput: Scope,
+	period: Period,
+	range: DateRange | null = null,
+): Promise<Fno> {
 	const scope = await resolveScope(scopeInput);
 	const selection = await loadSelection(scope.accountIds);
-	const w = windowFor(selection, period);
+	const w = windowFor(selection, period, range);
 
 	// ── The money, from the ledger ────────────────────────────────────────
 	const days = selection.series.flatMap((s) =>

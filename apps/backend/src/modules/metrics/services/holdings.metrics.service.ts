@@ -14,6 +14,7 @@ import type {
 	Script,
 } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { ORPCError } from "@orpc/server";
+import { assetClassOf } from "./asset_class.metrics";
 import { assetHoldings } from "./asset_holdings.metrics";
 import { loadBenchmarks } from "./benchmarks.metrics.service";
 import { addDays, money } from "./dates.metrics";
@@ -31,31 +32,6 @@ import type { TradePoint } from "./series.types.metrics";
 // the same buys and sells would be worth in the person's baseline (NIFTY 50
 // unless they chose another) — so it is plain which
 // holdings carried the selection and which held it back.
-
-type AssetClass = Holding["assetClass"];
-const assetClassOf = (
-	kind: string,
-	name: string,
-	symbol: string,
-): AssetClass => {
-	const gold = /gold/i.test(name) || /gold/i.test(symbol);
-	if (
-		kind === "sgb" ||
-		kind === "commodity" ||
-		((kind === "etf" || kind === "mf") && gold)
-	)
-		return "gold";
-	// A statement does not say a line is an exchange-traded fund; its name does
-	// (NIFTYBEES, an "… ETF"). Listed as a share, it is still a fund.
-	const fund =
-		/BEES$|ETF/i.test(symbol) || /\bETF\b|exchange traded/i.test(name);
-	if (kind === "equity" && fund) return gold ? "gold" : "funds";
-	if (kind === "equity" || kind === "reit_invit")
-		return gold ? "gold" : "stocks";
-	if (kind === "etf" || kind === "mf") return "funds";
-	if (kind === "bond") return "bonds";
-	return "other";
-};
 
 const trim = (n: number): string => String(Math.round(n * 1e6) / 1e6);
 

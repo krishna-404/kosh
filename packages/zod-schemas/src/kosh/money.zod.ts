@@ -25,13 +25,30 @@ export const scopeZod = z.discriminatedUnion("kind", [
 ]);
 export type Scope = z.infer<typeof scopeZod>;
 
-export const PERIODS = ["1y", "3y", "5y", "all"] as const;
+/**
+ * Rolling stretches to the latest close: "1w" is the last 7 days, "1m" the
+ * last month. "1d" is the latest market day against the close before it.
+ */
+export const PERIODS = ["1d", "1w", "1m", "3m", "1y", "3y", "5y", "all"] as const;
 export const periodZod = z.enum(PERIODS);
 export type Period = z.infer<typeof periodZod>;
 
+const isoDateZod = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+/** Days picked by hand (dragged across a chart): both counted, `from` up to `to`. */
+export const dateRangeZod = z
+	.object({ from: isoDateZod, to: isoDateZod })
+	.refine((r) => r.from <= r.to, { message: "The range ends before it starts." });
+export type DateRange = z.infer<typeof dateRangeZod>;
+
+/** The stretch of time asked for: days picked by hand win over the period. */
+export const spanInputZod = z.object({
+	period: periodZod.default("all"),
+	range: dateRangeZod.nullable().default(null),
+});
+
 export const moneyInputZod = z.object({
 	scope: scopeZod.default({ kind: "everything" }),
-	period: periodZod.default("all"),
+	...spanInputZod.shape,
 });
 
 // ─── Returns ────────────────────────────────────────────────────────────
@@ -338,7 +355,7 @@ export const groupsComparedZod = z.object({
 });
 export type GroupsCompared = z.infer<typeof groupsComparedZod>;
 
-export const whatIfInputZod = z.object({ groupId: z.string(), period: periodZod.default("all") });
+export const whatIfInputZod = z.object({ groupId: z.string(), ...spanInputZod.shape });
 
 /** "What if this group's money had followed another group?" */
 export const whatIfZod = z.object({

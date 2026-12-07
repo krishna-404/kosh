@@ -34,6 +34,16 @@ export function parseAmfiNavAll(text: string): Map<string, AmfiScheme> {
 	return byIsin;
 }
 
+/** Every scheme in NAVAll.txt once, with the ISIN of its first plan, for search. */
+export function amfiSchemes(
+	byIsin: ReadonlyMap<string, AmfiScheme>,
+): { code: string; name: string; isin: string }[] {
+	const seen = new Map<string, { code: string; name: string; isin: string }>();
+	for (const [isin, scheme] of byIsin)
+		if (!seen.has(scheme.code)) seen.set(scheme.code, { ...scheme, isin });
+	return [...seen.values()];
+}
+
 /** A scheme's NAV history; `from` (YYYY-MM-DD) asks only for days since then. */
 export const mfapiUrl = (
 	schemeCode: string,

@@ -1,16 +1,16 @@
-import { PERIODS, type Period, type Scope } from "@connected-repo/zod-schemas/kosh/money.zod";
+import type { Scope } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router";
+import { useSpan } from "./view.queries";
 
 /**
- * Which accounts a money page is looking at, and over what stretch of time.
- *
- * Both live in the address (`?in=group:01H…&over=1y`), so a view can be
- * bookmarked, opened in a new tab, and kept when moving between Overview and
- * Holdings. "Everything, since you started" is the plain address.
+ * Which accounts a money page is looking at. It lives in the address
+ * (`?in=group:01H…`), so a selection can be bookmarked, opened in a new tab,
+ * and kept when moving between Overview and Holdings. "Everything" is the
+ * plain address. Over what time is the header's (`view.queries.ts`), kept
+ * with the login rather than in the address.
  */
 const SCOPE_PARAM = "in";
-const PERIOD_PARAM = "over";
 
 export const EVERYTHING: Scope = { kind: "everything" };
 
@@ -22,28 +22,20 @@ export const scopeFromParam = (raw: string | null): Scope => {
 	return id && (kind === "group" || kind === "holder" || kind === "account") ? { kind, id } : EVERYTHING;
 };
 
-export const periodFromParam = (raw: string | null): Period =>
-	(PERIODS as readonly string[]).includes(raw ?? "") ? (raw as Period) : "all";
-
-/** The query string that carries a scope and period to another money page ("" when both are the defaults). */
-export const scopeSearch = (scope: Scope, period: Period = "all"): string => {
-	const params = new URLSearchParams();
+/** The query string that carries a scope to another money page ("" for everything). */
+export const scopeSearch = (scope: Scope): string => {
 	const param = scopeToParam(scope);
-	if (param) params.set(SCOPE_PARAM, param);
-	if (period !== "all") params.set(PERIOD_PARAM, period);
-	const search = params.toString();
-	return search ? `?${search}` : "";
+	return param ? `?${new URLSearchParams({ [SCOPE_PARAM]: param }).toString()}` : "";
 };
 
 export const sameScope = (a: Scope, b: Scope): boolean => scopeToParam(a) === scopeToParam(b);
 
-/** The scope and period in the address, and how to change them. */
+/** The scope in the address and how to change it, with the header's period. */
 export const useScope = () => {
 	const [params, setParams] = useSearchParams();
 	const scopeRaw = params.get(SCOPE_PARAM);
-	const periodRaw = params.get(PERIOD_PARAM);
 	const scope = useMemo(() => scopeFromParam(scopeRaw), [scopeRaw]);
-	const period = periodFromParam(periodRaw);
+	const span = useSpan();
 
 	const set = useCallback(
 		(key: string, value: string | null) =>
@@ -59,7 +51,6 @@ export const useScope = () => {
 		[setParams],
 	);
 	const setScope = useCallback((next: Scope) => set(SCOPE_PARAM, scopeToParam(next)), [set]);
-	const setPeriod = useCallback((next: Period) => set(PERIOD_PARAM, next === "all" ? null : next), [set]);
 
-	return { scope, period, setScope, setPeriod, search: scopeSearch(scope, period) };
+	return { scope, span, period: span.period, setScope, search: scopeSearch(scope) };
 };

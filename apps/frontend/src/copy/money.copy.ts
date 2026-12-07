@@ -7,6 +7,10 @@ import type { Period } from "@connected-repo/zod-schemas/kosh/money.zod";
  */
 export const MONEY = {
 	period: {
+		"1d": "Latest day",
+		"1w": "1 week",
+		"1m": "1 month",
+		"3m": "3 months",
 		"1y": "1 year",
 		"3y": "3 years",
 		"5y": "5 years",

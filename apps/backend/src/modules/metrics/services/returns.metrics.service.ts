@@ -1,5 +1,5 @@
 import { db } from "@backend/db/db";
-import { NO_ROWS } from "@backend/lib/request-context";
+import { getRequestContext, NO_ROWS } from "@backend/lib/request-context";
 import {
 	type CloseSeries,
 	closeOn,
@@ -12,10 +12,12 @@ import {
 } from "@backend/modules/portfolio/services/access.portfolio.service";
 import { countQuestions } from "@backend/modules/questions/questions.service";
 import { callersSafeRate } from "@backend/modules/users/services/safe_rate.users.service";
+import { loadView } from "@backend/modules/users/services/view.users.service";
 import type { Flow } from "@connected-repo/finance-math/flows";
 import { type TwrResult, twr } from "@connected-repo/finance-math/twr";
 import { xirr } from "@connected-repo/finance-math/xirr";
 import type {
+	DateRange,
 	Period,
 	Returns,
 	Scope,
@@ -27,12 +29,13 @@ import {
 	dayRange,
 	daysBetween,
 	money,
+	rollingFrom,
 	todayInIndia,
-	yearsBefore,
 } from "./dates.metrics";
 import { riskOf } from "./risk.metrics.service";
 import { getAccountSeries } from "./series.metrics.service";
 import type { AccountSeries, ExternalFlow } from "./series.types.metrics";
+import { sleeveFor, sleeveOf } from "./sleeves.metrics";
 
 // Returns for any selection of accounts over any window — the same sums
 // whether the selection is one account, a holder, a saved group or
@@ -40,12 +43,6 @@ import type { AccountSeries, ExternalFlow } from "./series.types.metrics";
 // (docs/kosh/03-metrics-spec.md).
 
 const CHART_POINTS = 140;
-
-const PROXY: Record<string, string> = {
-	nifty50:
-		"the NAV of a NIFTY 50 index fund — what an investor could really have earned, dividends included",
-	gold: "the NAV of a gold fund",
-};
 
 // ─── Which accounts ─────────────────────────────────────────────────────
 
@@ -129,8 +126,8 @@ export async function loadSelection(
 	accountIds: readonly string[],
 ): Promise<Selection> {
 	const today = todayInIndia();
-	const series = (await getAccountSeries(accountIds)).filter(
-		(s) => s.start !== null,
+	const series = await sleeved(
+		(await getAccountSeries(accountIds)).filter((s) => s.start !== null),
 	);
 	if (series.length === 0)
 		return {
@@ -189,6 +186,13 @@ export async function loadSelection(
 	return { series, start, today, dates, total, oldPrice, flows, feeFlows };
 }
 
+/** Each account cut to the kinds the caller's header asks for (`sleeves.metrics.ts`). */
+async function sleeved(series: AccountSeries[]): Promise<AccountSeries[]> {
+	const { kinds } = await loadView(getRequestContext()?.userId);
+	if (sleeveFor(kinds) === "whole") return series;
+	return series.map((s) => sleeveOf(s, kinds));
+}
+
 /** The selection's value at the end of `date` (nothing before it starts). */
 const valueOn = (s: Selection, date: string): number => {
 	if (s.start === null || date < s.start) return 0;
@@ -204,11 +208,25 @@ interface Window {
 	to: string;
 }
 
-export function windowFor(s: Selection, period: Period): Window {
+/**
+ * The days a period or a picked range covers, within what the selection has:
+ * a range counts from the close before its first day to its last day; a
+ * period rolls back from today (`rollingFrom`).
+ */
+export function windowFor(
+	s: Selection,
+	period: Period,
+	range: DateRange | null = null,
+): Window {
 	const whole = addDays(s.start ?? s.today, -1);
+	const clamp = (from: string, to: string): Window => {
+		const end = to > s.today ? s.today : to < whole ? whole : to;
+		const start = from < whole ? whole : from > end ? end : from;
+		return { from: start, to: end };
+	};
+	if (range) return clamp(addDays(range.from, -1), range.to);
 	if (period === "all") return { from: whole, to: s.today };
-	const asked = yearsBefore(s.today, Number(period[0]));
-	return { from: asked > whole ? asked : whole, to: s.today };
+	return clamp(rollingFrom(period, s.today), s.today);
 }
 
 interface Core {
@@ -261,6 +279,22 @@ const pocketFlows = (
 	...flows.map((f) => ({ date: f.date, amount: -f.amount })),
 	{ date: w.to, amount: closing },
 ];
+
+/** A selection's own performance as a price series: 1 at its start, grown by its daily returns. */
+export function selectionIndex(selection: Selection): CloseSeries | undefined {
+	const w = windowFor(selection, "all");
+	const twr = coreReturns(selection, w).twr;
+	if (!twr || twr.dailyReturns.length === 0) return undefined;
+	const dates: string[] = [w.from];
+	const closes: number[] = [1];
+	let level = 1;
+	for (const r of twr.dailyReturns) {
+		level *= 1 + r.value;
+		dates.push(r.date);
+		closes.push(level);
+	}
+	return { dates, closes };
+}
 
 export function coreReturns(s: Selection, w: Window): Core {
 	const opening = valueOn(s, w.from);
@@ -431,10 +465,11 @@ export async function pricesLoading(
 export async function getReturns(
 	scopeInput: Scope,
 	period: Period,
+	range: DateRange | null = null,
 ): Promise<Returns> {
 	const scope = await resolveScope(scopeInput);
 	const selection = await loadSelection(scope.accountIds);
-	const w = windowFor(selection, period);
+	const w = windowFor(selection, period, range);
 	// `gross` is the accounts as their statements show them; `core` — what
 	// every headline figure uses — also counts a manager's fees paid from outside.
 	const gross = coreReturns(selection, w);
@@ -543,7 +578,7 @@ export async function getReturns(
 		benchmarks: shadows.map(({ b, shadow }) => ({
 			slug: b.slug,
 			name: b.name,
-			proxy: PROXY[b.slug] ?? b.name,
+			proxy: b.proxy,
 			value: shadow.value === null ? null : money(shadow.value),
 			xirr: shadow.xirr,
 			ahead: shadow.value === null ? null : money(core.closing - shadow.value),

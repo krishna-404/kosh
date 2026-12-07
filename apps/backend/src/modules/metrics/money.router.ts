@@ -24,10 +24,10 @@ import {
 	holdingsZod,
 	marketStatusZod,
 	moneyInputZod,
-	periodZod,
 	returnsZod,
 	scriptInputZod,
 	scriptZod,
+	spanInputZod,
 	whatIfInputZod,
 	whatIfZod,
 } from "@connected-repo/zod-schemas/kosh/money.zod";
@@ -39,7 +39,6 @@ import {
 	soldInputZod,
 	soldZod,
 } from "@connected-repo/zod-schemas/kosh/sold.zod";
-import { z } from "zod";
 
 // Value, returns and "the same money elsewhere". Every endpoint takes a
 // selection of accounts and works only over the ones the caller can see —
@@ -50,7 +49,7 @@ import { z } from "zod";
 const returns = rpcPortfolioProcedure
 	.input(moneyInputZod)
 	.output(returnsZod)
-	.handler(({ input }) => getReturns(input.scope, input.period));
+	.handler(({ input }) => getReturns(input.scope, input.period, input.range));
 
 // Every share and fund held, each against NIFTY on the same buys and sells.
 const holdings = rpcPortfolioProcedure
@@ -63,7 +62,7 @@ const holdings = rpcPortfolioProcedure
 const moves = rpcPortfolioProcedure
 	.input(movesInputZod)
 	.output(movesZod)
-	.handler(({ input }) => getMoves(input.scope));
+	.handler(({ input }) => getMoves(input.scope, input.range));
 
 // Every script sold, against the same shares kept instead: did selling pay?
 const sold = rpcPortfolioProcedure
@@ -79,27 +78,27 @@ const script = rpcPortfolioProcedure
 
 // The caller's groups, side by side.
 const groups = rpcPortfolioProcedure
-	.input(z.object({ period: periodZod.default("all") }))
+	.input(spanInputZod)
 	.output(groupsComparedZod)
-	.handler(({ input }) => getGroupsCompared(input.period));
+	.handler(({ input }) => getGroupsCompared(input.period, input.range));
 
 const whatIf = rpcPortfolioProcedure
 	.input(whatIfInputZod)
 	.output(whatIfZod)
-	.handler(({ input }) => getWhatIf(input.groupId, input.period));
+	.handler(({ input }) => getWhatIf(input.groupId, input.period, input.range));
 
 // What trading and the demat accounts cost, by kind, year and share.
 const charges = rpcPortfolioProcedure
 	.input(moneyInputZod)
 	.output(chargesZod)
-	.handler(({ input }) => getCharges(input.scope, input.period));
+	.handler(({ input }) => getCharges(input.scope, input.period, input.range));
 
 // F&O, apart from shares: its net by year from the ledger, and what made it
 // up (contracts, underlyings, charges) from the tax reports in.
 const fno = rpcPortfolioProcedure
 	.input(fnoInputZod)
 	.output(fnoZod)
-	.handler(({ input }) => getFno(input.scope, input.period));
+	.handler(({ input }) => getFno(input.scope, input.period, input.range));
 
 // Where prices stand, and a nudge to fetch what is missing. Fetching is a
 // background job shared by everyone; asking for it twice does nothing extra.

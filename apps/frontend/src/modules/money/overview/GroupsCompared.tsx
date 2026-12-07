@@ -12,7 +12,7 @@ import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { Tag } from "@connected-repo/ui-mui/kosh/Tag";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { Link } from "@connected-repo/ui-mui/navigation/Link";
-import type { GroupsCompared as GroupsComparedData, Period } from "@connected-repo/zod-schemas/kosh/money.zod";
+import type { GroupsCompared as GroupsComparedData } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { GROUP_KIND_LABEL } from "@frontend/copy/levels.copy";
 import { MONEY } from "@frontend/copy/money.copy";
 import { ROUTES } from "@frontend/copy/nav.copy";
@@ -30,7 +30,6 @@ interface GroupsComparedProps {
 	onRetry: () => void;
 	/** These are still the figures of the period being left. */
 	stale: boolean;
-	period: Period;
 	phone: boolean;
 	/** Room for the "Kind" column. */
 	wide: boolean;
@@ -38,9 +37,9 @@ interface GroupsComparedProps {
 
 const WORDS = OVERVIEW.groups;
 
-/** The Overview narrowed to one group, over the same period. */
-const groupPath = (group: GroupRow, period: Period): string =>
-	`${ROUTES.overview}${scopeSearch({ kind: "group", id: group.groupId }, period)}`;
+/** The Overview narrowed to one group. */
+const groupPath = (group: GroupRow): string =>
+	`${ROUTES.overview}${scopeSearch({ kind: "group", id: group.groupId })}`;
 
 /** "+2.4 pts ahead" — or why there is no such figure. */
 const Versus = ({ group }: { group: GroupRow }) => {
@@ -66,7 +65,6 @@ export const GroupsCompared = ({
 	failed,
 	onRetry,
 	stale,
-	period,
 	phone,
 	wide,
 }: GroupsComparedProps) => {
@@ -91,7 +89,7 @@ export const GroupsCompared = ({
 	const compareAll = (
 		<Link
 			component={RouterLink}
-			to={`${ROUTES.groups}${scopeSearch(EVERYTHING, period)}`}
+			to={`${ROUTES.groups}${scopeSearch(EVERYTHING)}`}
 			variant="body2"
 			sx={[{ flex: "none" }, phone && { display: "inline-flex", alignItems: "center", minHeight: 44, my: -1.5 }]}
 		>
@@ -126,7 +124,7 @@ export const GroupsCompared = ({
 							<li key={group.groupId}>
 								<ButtonBase
 									component={RouterLink}
-									to={groupPath(group, period)}
+									to={groupPath(group)}
 									sx={(theme) => ({
 										display: "flex",
 										alignItems: "center",
@@ -232,7 +230,7 @@ export const GroupsCompared = ({
 								{/* The name is the link; it is stretched over the whole row. */}
 								<Link
 									component={RouterLink}
-									to={groupPath(group, period)}
+									to={groupPath(group)}
 									variant="subtitle2"
 									underline="none"
 									noWrap

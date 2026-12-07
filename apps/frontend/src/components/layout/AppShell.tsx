@@ -4,19 +4,26 @@ import { useMediaQuery, useTheme } from "@connected-repo/ui-mui/theme/useTheme";
 import { PushAsk } from "@frontend/components/notifications/PushAsk";
 import type { SessionInfo } from "@frontend/contexts/UserContext";
 import { userContext } from "@frontend/contexts/UserContext";
+import { ROUTES } from "@frontend/copy/nav.copy";
 import { useRealtime } from "@frontend/hooks/use-realtime";
 import { getDeviceEnv } from "@frontend/lib/device/device-env";
 import { useDeviceReport } from "@frontend/lib/device/use-device-report";
+import { ViewBar } from "@frontend/modules/money/view/ViewBar";
 import { bindPushAccount, syncPushIfGranted } from "@frontend/utils/push.utils";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { Outlet, useLoaderData } from "react-router";
+import { Outlet, useLoaderData, useLocation } from "react-router";
 import { AccessNotices } from "./AccessNotices";
 import { OfflineBanner } from "./OfflineBanner";
 import { BOTTOM_NAV_HEIGHT, BottomTabs, TopBar } from "./PhoneBars";
 import { Sidebar } from "./Sidebar";
 import { type ShellSlots, ShellSlotsContext } from "./shell.context";
 import { TOP_INSET } from "./top-inset";
+
+/** The pages whose figures follow the header's period, baselines and kinds. */
+const showsMoney = (pathname: string): boolean =>
+	pathname === ROUTES.overview ||
+	[ROUTES.holdings, ROUTES.groups, `${ROUTES.accounts}/`].some((p) => pathname.startsWith(p));
 
 /**
  * The frame around every signed-in page.
@@ -47,6 +54,7 @@ export const AppShell = () => {
 	// What this device is and can do, told to the server on start, on return
 	// to the front and when a permission changes (lib/device).
 	const userId = sessionInfo.user?.id ?? null;
+	const { pathname } = useLocation();
 	useDeviceReport(userId);
 	// What others change (an upload on a shared account, new prices, a share)
 	// shows without a reload.
@@ -92,6 +100,7 @@ export const AppShell = () => {
 						>
 							<AccessNotices />
 							<PushAsk />
+							{showsMoney(pathname) && <ViewBar />}
 							<Outlet context={sessionInfo} />
 						</Box>
 					</Box>

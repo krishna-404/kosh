@@ -15,7 +15,6 @@ import { useDirectory } from "@frontend/modules/access/people.queries";
 import { errorWords, firstNameOf, possessive } from "@frontend/modules/access/people.utils";
 import { type ReactNode, useEffect, useState } from "react";
 import { Caveats } from "../components/Caveats";
-import { PeriodToggle } from "../components/PeriodToggle";
 import { ScopePicker, useMyGroups, useScopeLabel } from "../components/ScopePicker";
 import { useCharges, useFno, useGroupsCompared, useHoldings, useMoves, useReturns } from "../money.queries";
 import { ChargesCard } from "../overview/ChargesCard";
@@ -30,6 +29,7 @@ import { RecentMovesCard } from "../overview/RecentMovesCard";
 import { ScopeChips } from "../overview/ScopeChips";
 import { ScriptLists } from "../overview/ScriptLists";
 import { EVERYTHING, scopeSearch, useScope } from "../scope";
+import { useView } from "../view.queries";
 
 /** The same rhythm as the page itself, for a block that is dimmed as one. */
 const stack = { display: "flex", flexDirection: "column", gap: { xs: 2, md: 2.75 } } as const;
@@ -47,7 +47,7 @@ export default function OverviewPage() {
 	const phone = useMediaQuery(theme.breakpoints.down("md"));
 	const wide = useMediaQuery(theme.breakpoints.up("lg"));
 	const session = useSessionInfo();
-	const { scope: asked, period, setScope, setPeriod } = useScope();
+	const { scope: asked, span, setScope } = useScope();
 
 	const directory = useDirectory();
 	const myGroups = useMyGroups();
@@ -66,12 +66,14 @@ export default function OverviewPage() {
 		setScope(EVERYTHING);
 	}, [gone, setScope]);
 
-	const returns = useReturns(scope, period);
+	const { view } = useView();
+	const fnoOnly = view.kinds.length === 1 && view.kinds[0] === "fno";
+	const returns = useReturns(scope, span);
 	const holdings = useHoldings(scope);
-	const moves = useMoves(scope);
-	const charges = useCharges(scope, period);
-	const fno = useFno(scope, period);
-	const compared = useGroupsCompared(period);
+	const moves = useMoves(scope, span.range);
+	const charges = useCharges(scope, span);
+	const fno = useFno(scope, span);
+	const compared = useGroupsCompared(span);
 
 	const me = directory.data?.me;
 	const inScope = accountsInScope(scope, directory.data, myGroups.data);
@@ -95,10 +97,7 @@ export default function OverviewPage() {
 	}
 
 	const controls = !welcome && (
-		<>
-			<ScopePicker value={scope} onChange={setScope} />
-			<PeriodToggle value={period} onChange={setPeriod} />
-		</>
+		<ScopePicker value={scope} onChange={setScope} />
 	);
 
 	const data = returns.data;
@@ -119,6 +118,18 @@ export default function OverviewPage() {
 			>
 				{errorWords(returns.error, MONEY.loadFailed)}
 			</Banner>
+		);
+	} else if (fnoOnly) {
+		// Only F&O counts: it has no value to chart and no percentage, so its own card is the page.
+		body = (
+			<FnoCard
+				fno={fno.data}
+				isPending={fno.isPending}
+				failed={fno.isError ? errorWords(fno.error, FNO.loadFailed) : null}
+				onRetry={() => void fno.refetch()}
+				stale={fno.isPlaceholderData}
+				sharesMade={null}
+			/>
 		);
 	} else if (data.flags.empty) {
 		body = directory.isPending ? <OverviewSkeleton phone={phone} wide={wide} /> : <NoStatements accounts={inScope} />;
@@ -142,7 +153,7 @@ export default function OverviewPage() {
 					failed={moves.isError ? errorWords(moves.error, OVERVIEW.recentMoves.loadFailed) : null}
 					onRetry={() => void moves.refetch()}
 					stale={moves.isPlaceholderData && !stale}
-					search={scopeSearch(scope, period)}
+					search={scopeSearch(scope)}
 					phone={phone}
 				/>
 				<MoneyMoved
@@ -165,7 +176,7 @@ export default function OverviewPage() {
 					failed={holdings.isError ? errorWords(holdings.error, OVERVIEW.scripts.loadFailed) : null}
 					onRetry={() => void holdings.refetch()}
 					stale={holdings.isPlaceholderData && !stale}
-					search={scopeSearch(scope, period)}
+					search={scopeSearch(scope)}
 					phone={phone}
 					wide={wide}
 				/>
@@ -175,7 +186,7 @@ export default function OverviewPage() {
 					failed={charges.isError ? errorWords(charges.error, OVERVIEW.charges.loadFailed) : null}
 					onRetry={() => void charges.refetch()}
 					stale={charges.isPlaceholderData && !stale}
-					search={scopeSearch(scope, period)}
+					search={scopeSearch(scope)}
 				/>
 				{/* Left out for someone with no groups. */}
 				{myGroups.data?.length !== 0 && (
@@ -185,7 +196,6 @@ export default function OverviewPage() {
 						failed={compared.isError ? errorWords(compared.error, OVERVIEW.groups.loadFailed) : null}
 						onRetry={() => void compared.refetch()}
 						stale={compared.isPlaceholderData && !stale}
-						period={period}
 						phone={phone}
 						wide={wide}
 					/>
