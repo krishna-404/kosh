@@ -102,6 +102,8 @@ export const OVERVIEW = {
 			priceGains: "Price gains",
 			dividends: "Dividends",
 			interest: "Interest",
+			/** Only when F&O counts in the return. */
+			fno: "F&O",
 			fees: "Fees and charges",
 		},
 		/** The sum behind the answer, in the ⓘ. */

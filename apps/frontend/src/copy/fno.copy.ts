@@ -11,6 +11,8 @@ const plural = (n: number, one: string, many: string): string => (n === 1 ? one 
 export const FNO = {
 	title: "F&O trading",
 	subtitle: "Kept apart from your shares: their return and their comparison with your baseline leave F&O out.",
+	/** F&O chosen in the header with equity and commodity. */
+	subtitleCounted: "Counted in your return above, as your statements show it.",
 	/** The answer first, after charges. */
 	made: "F&O made",
 	lost: "F&O lost",
@@ -71,7 +73,7 @@ export const FNO = {
 		other: "Other charges",
 	} satisfies Record<ChargeType, string>,
 
-	/** Shares and F&O added up: only when F&O is chosen in the header. */
+	/** Shares and F&O added up: only when F&O is chosen in the header beside one kind only. */
 	sharesMade: "Shares",
 	fnoMade: "F&O",
 	bothMade: "Together",

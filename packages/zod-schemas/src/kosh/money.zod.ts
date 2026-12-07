@@ -90,11 +90,17 @@ export const movedZod = z.object({
 	 */
 	dividendsToBank: z.string().optional(),
 	/**
-	 * What F&O added to (+) or took from (−) the account's cash: F&O is kept
-	 * apart from shares, so it is neither put in, taken out nor earned here.
-	 * Its own result is `money.fno`.
+	 * What F&O added to (+) or took from (−) the account's cash, while F&O is
+	 * kept apart from shares: neither put in, taken out nor earned here. Its
+	 * own result is `money.fno`. Absent when F&O counts in the return.
 	 */
 	fno: z.string().optional(),
+	/**
+	 * F&O's result over the window, when the header counts it in the return
+	 * (`fnoInReturn`): part of what the money made, beside price gains and
+	 * dividends. Then `fno` is absent, so nothing counts it twice.
+	 */
+	fnoGain: z.string().optional(),
 	/** How many separate times money was put in, and taken out (dividends not counted). */
 	deposits: z.number().int().optional(),
 	withdrawals: z.number().int().optional(),

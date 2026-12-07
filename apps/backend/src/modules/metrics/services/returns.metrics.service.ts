@@ -138,12 +138,17 @@ export async function getReturns(
 		0,
 	);
 	const dividends = dividendsToBank - capitalBack;
-	// F&O's net moves in and out of the same cash: it is neither money the
-	// holder put in nor took out, and not something the shares earned.
+	// F&O's net moves in and out of the same cash. Kept apart, it is neither
+	// money the holder put in nor took out, and not something the shares
+	// earned. Counted in the return (the header's F&O kind with equity and
+	// commodity), it is no flow at all but part of the gain: `fnoGain`.
 	const fnoNet = gross.flows.reduce(
 		(sum, f) => (f.what === "fno" ? sum + f.amount : sum),
 		0,
 	);
+	const fnoGain = selection.fnoCounted
+		? selection.series.reduce((sum, s) => sum + sumIn(s.fno, w), 0)
+		: 0;
 	const putIn = gross.flows.reduce(
 		(sum, f) => (f.amount > 0 && f.what !== "fno" ? sum + f.amount : sum),
 		0,
@@ -220,10 +225,11 @@ export async function getReturns(
 			opening: money(core.opening),
 			putIn: money(putIn),
 			takenOut: money(takenOut),
-			priceGains: money(gains + fees - interest - dividends),
+			priceGains: money(gains + fees - interest - dividends - fnoGain),
 			dividends: money(dividends),
 			dividendsToBank: money(dividendsToBank),
 			...(Math.abs(fnoNet) >= 0.005 ? { fno: money(fnoNet) } : {}),
+			...(Math.abs(fnoGain) >= 0.005 ? { fnoGain: money(fnoGain) } : {}),
 			deposits: gross.flows.filter(
 				(f) => f.amount > 0 && f.what !== "manager_fee" && f.what !== "fno",
 			).length,

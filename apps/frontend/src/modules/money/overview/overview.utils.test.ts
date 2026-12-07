@@ -205,6 +205,20 @@ describe("how the money moved", () => {
 		expect(story.made).toBeCloseTo(200, 9);
 	});
 
+	it("F&O counted in the return: its loss is part of what was made, beside price gains", () => {
+		// ₹1,00,000 in; prices made ₹10,000 and F&O lost ₹2,000 of the cash.
+		const story = moneyStory(
+			moved({ putIn: "100000.00", takenOut: "0", dividends: "0", interest: "0", fees: "0", fnoGain: "-2000.00", closing: "108000.00" }),
+		);
+		expect(story.toFno).toBe(0);
+		expect(story.fromFno).toBe(0);
+		expect(story.made).toBeCloseTo(8000, 9);
+		expect(story.sources).toEqual([
+			{ key: "priceGains", amount: 10000 },
+			{ key: "fno", amount: -2000 },
+		]);
+	});
+
 	it("nothing in, nothing out, nothing held: nothing to tell", () => {
 		const story = moneyStory(
 			moved({ opening: "0", putIn: "0.00", takenOut: "0.00", priceGains: "0", dividends: "0", fees: "0", closing: "0.00" }),

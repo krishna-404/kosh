@@ -6,11 +6,20 @@ import { IconChevronDown, IconClose } from "@connected-repo/ui-mui/kosh/icons";
 import { Segmented } from "@connected-repo/ui-mui/kosh/Segmented";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { PERIODS, type Period } from "@connected-repo/zod-schemas/kosh/money.zod";
-import { VIEW_KINDS, type ViewKind } from "@connected-repo/zod-schemas/users/view.zod";
+import { fnoInReturn, VIEW_KINDS, type ViewKind } from "@connected-repo/zod-schemas/users/view.zod";
 import { VIEW } from "@frontend/copy/view.copy";
 import { useState } from "react";
 import { useSetView, useView } from "../view.queries";
 import { BaselineDialog } from "./BaselineDialog";
+
+/** What the kinds chosen mean for the figures, under the chips; null for the usual equity and commodity. */
+const kindsNote = (kinds: readonly ViewKind[]): string | null => {
+	const fno = kinds.includes("fno");
+	if (fno && kinds.length === 1) return VIEW.kinds.fnoOnly;
+	if (fnoInReturn(kinds)) return VIEW.kinds.fnoCounted;
+	if (kinds.includes("equity") && kinds.includes("commodity")) return null;
+	return fno ? VIEW.kinds.fnoApart : VIEW.kinds.cashLeftOut;
+};
 
 /**
  * The header of every money page: over what time, compared with what, and
@@ -29,14 +38,7 @@ export const ViewBar = () => {
 		if (on && view.kinds.length === 1) return;
 		set({ kinds: on ? view.kinds.filter((k) => k !== kind) : VIEW_KINDS.filter((k) => k === kind || view.kinds.includes(k)) });
 	};
-	const some = !(view.kinds.includes("equity") && view.kinds.includes("commodity"));
-	const note = view.kinds.length === 1 && view.kinds[0] === "fno"
-		? VIEW.kinds.fnoOnly
-		: some
-			? VIEW.kinds.cashLeftOut
-			: view.kinds.includes("fno")
-				? VIEW.kinds.fnoAdded
-				: null;
+	const note = kindsNote(view.kinds);
 
 	return (
 		<Box

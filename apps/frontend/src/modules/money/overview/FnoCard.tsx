@@ -9,6 +9,7 @@ import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { Stat } from "@connected-repo/ui-mui/kosh/Stat";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import type { Fno } from "@connected-repo/zod-schemas/kosh/fno.zod";
+import { fnoInReturn } from "@connected-repo/zod-schemas/users/view.zod";
 import { FNO } from "@frontend/copy/fno.copy";
 import { MONEY } from "@frontend/copy/money.copy";
 import { useState } from "react";
@@ -23,7 +24,7 @@ interface FnoCardProps {
 	onRetry: () => void;
 	/** These are still the figures of the selection being left. */
 	stale: boolean;
-	/** What the shares made in the same period (moneyStory's `made`), added to F&O when F&O is chosen in the header. */
+	/** What the shares made in the same period (moneyStory's `made`), added to F&O when F&O is chosen in the header beside one kind only. */
 	sharesMade: number | null;
 }
 
@@ -41,14 +42,18 @@ const lineSx = { display: "flex", justifyContent: "space-between", alignItems: "
 
 /**
  * F&O, on its own card: what it made or lost after charges, year by year, on
- * what, and what it cost. Never folded into the shares' return — F&O money is
- * margin, so a percentage on it would mislead. With F&O chosen in the
- * header the two are also added, in rupees only. Everything follows the
- * header's period: the years it touches, and the Tax P&L of those years.
- * Hidden for anyone with no F&O at all.
+ * what, and what it cost. F&O alone gets no percentage — its money is
+ * margin. With F&O chosen in the header beside equity and commodity, the
+ * return above already counts it (the accounts as stated), and the card says
+ * so; beside one kind only, the two are added here, in rupees only.
+ * Everything follows the header's period: the years it touches, and the Tax
+ * P&L of those years. Hidden for anyone with no F&O at all.
  */
 export const FnoCard = ({ fno, isPending, failed, onRetry, stale, sharesMade }: FnoCardProps) => {
-	const together = useView().view.kinds.includes("fno");
+	const { kinds } = useView().view;
+	// In the return above already: adding it again here would count it twice.
+	const counted = fnoInReturn(kinds);
+	const together = kinds.includes("fno") && !counted;
 	const [allUnderlyings, setAllUnderlyings] = useState(false);
 	if (failed)
 		return (
@@ -79,7 +84,7 @@ export const FnoCard = ({ fno, isPending, failed, onRetry, stale, sharesMade }: 
 	const underlyings = allUnderlyings ? fno.underlyings : fno.underlyings.slice(0, FIRST);
 
 	return (
-		<SectionCard title={FNO.title} subtitle={FNO.subtitle}>
+		<SectionCard title={FNO.title} subtitle={counted ? FNO.subtitleCounted : FNO.subtitle}>
 			<Box aria-busy={stale} sx={[{ display: "flex", flexDirection: "column", gap: 2.5 }, staleSx(stale)]}>
 				<Stat
 					size="lg"

@@ -6,14 +6,15 @@ import {
 } from "@backend/modules/portfolio/services/access.portfolio.service";
 import { loadView } from "@backend/modules/users/services/view.users.service";
 import type { Scope } from "@connected-repo/zod-schemas/kosh/money.zod";
+import { fnoInReturn } from "@connected-repo/zod-schemas/users/view.zod";
 import { ORPCError } from "@orpc/server";
 import { dayRange, daysBetween, todayInIndia } from "./dates.metrics";
 import { getAccountSeries } from "./series.metrics.service";
 import type { AccountSeries, ExternalFlow } from "./series.types.metrics";
-import { sleeveFor, sleeveOf } from "./sleeves.metrics";
+import { sleeveOf } from "./sleeves.metrics";
 
 // Which accounts a scope means, and those accounts added up into one
-// selection cut to the kinds the caller's header asks for.
+// selection cut to the kinds the caller's header asks for (`sleeveOf`).
 
 // ─── Which accounts ─────────────────────────────────────────────────────
 
@@ -91,15 +92,20 @@ export interface Selection {
 	flows: SelectionFlow[];
 	/** What fund managers charged from outside the accounts — money the holder also paid. */
 	feeFlows: SelectionFlow[];
+	/** F&O's result is part of the return (the header's `fnoInReturn`), not money moved. */
+	fnoCounted: boolean;
 }
 
 export async function loadSelection(
 	accountIds: readonly string[],
 ): Promise<Selection> {
 	const today = todayInIndia();
-	const series = await sleeved(
-		(await getAccountSeries(accountIds)).filter((s) => s.start !== null),
-	);
+	// Each account cut to the kinds the caller's header asks for.
+	const { kinds } = await loadView(getRequestContext()?.userId);
+	const fnoCounted = fnoInReturn(kinds);
+	const series = (await getAccountSeries(accountIds))
+		.filter((s) => s.start !== null)
+		.map((s) => sleeveOf(s, kinds));
 	if (series.length === 0)
 		return {
 			series: [],
@@ -110,6 +116,7 @@ export async function loadSelection(
 			oldPrice: new Uint8Array(0),
 			flows: [],
 			feeFlows: [],
+			fnoCounted,
 		};
 
 	const start = series.map((s) => s.start as string).sort()[0] as string;
@@ -154,14 +161,17 @@ export async function loadSelection(
 		)
 		.sort((a, b) => a.date.localeCompare(b.date));
 
-	return { series, start, today, dates, total, oldPrice, flows, feeFlows };
-}
-
-/** Each account cut to the kinds the caller's header asks for (`sleeves.metrics.ts`). */
-async function sleeved(series: AccountSeries[]): Promise<AccountSeries[]> {
-	const { kinds } = await loadView(getRequestContext()?.userId);
-	if (sleeveFor(kinds) === "whole") return series;
-	return series.map((s) => sleeveOf(s, kinds));
+	return {
+		series,
+		start,
+		today,
+		dates,
+		total,
+		oldPrice,
+		flows,
+		feeFlows,
+		fnoCounted,
+	};
 }
 
 /** The selection's value at the end of `date` (nothing before it starts). */
