@@ -37,6 +37,7 @@ const ROWS_AT_FIRST = 5;
 const FACT_ICON: Record<PreviewFact["key"], ReactNode> = {
 	new: <IconAdd />,
 	duplicate: <IconCopy />,
+	sameElsewhere: <IconCopy />,
 	questions: <IconHelp />,
 	error: <IconAlert />,
 };
