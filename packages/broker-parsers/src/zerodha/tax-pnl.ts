@@ -8,11 +8,11 @@ import { isDecimalString, isValidDate, type ParseResult, type RowError } from ".
  * → what F&O did that year: the profit or loss on each contract, options and
  * futures apart, and the year's charges by kind.
  *
- * Only the "F&O" sheet is read. The ledger already holds every F&O day's
- * money ("Net obligation for Equity F&O"); this sheet says what made it up.
- * Shares are worked out from the tradebook, and dividends from the
- * exchange's announcements (ADR-026), so the workbook's other sheets are
- * left alone. The workbook names the holder and their PAN: none of that is
+ * Only the "F&O" sheet is read here. The ledger already holds every F&O
+ * day's money ("Net obligation for Equity F&O"); this sheet says what made
+ * it up. The sales of shares ("Tradewise Exits") are read apart, by
+ * `tax-pnl-exits.ts` (ADR-036); dividends come from the exchange's
+ * announcements (ADR-026), so the workbook's other sheets are left alone. The workbook names the holder and their PAN: none of that is
  * read here.
  *
  * Observed layout (FY 2020-21 to FY 2026-27 exports), one column per cell,

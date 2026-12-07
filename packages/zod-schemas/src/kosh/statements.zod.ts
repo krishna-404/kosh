@@ -27,6 +27,9 @@ export const statementUploadZod = z.object({
 });
 export type StatementUpload = z.infer<typeof statementUploadZod>;
 
+/** A stretch of days, both ends included. */
+const stretchZod = z.object({ from: z.string(), to: z.string() });
+
 export const PREVIEW_PROBLEMS = [
 	"unreadable", // not a CSV or XLSX Kosh can open
 	"unrecognised", // opened, but not a statement Kosh knows
@@ -67,7 +70,13 @@ export const statementPreviewZod = z.object({
 		/** Of the duplicates, trades or ledger lines already in under other ids or words: another export of them. */
 		sameElsewhere: z.number().int().optional(),
 	}),
-	span: z.object({ from: z.string(), to: z.string() }).nullable(),
+	span: stretchZod.nullable(),
+	/**
+	 * The dates the file says it was downloaded for (the title above its
+	 * table), whether or not anything happened in them. Null when it says none
+	 * (a CSV). For a file already in, the dates it came in with.
+	 */
+	covers: stretchZod.nullable(),
 	/** Lines that could not be read (first 50). */
 	errors: z.array(z.object({ row: z.number().int(), message: z.string() })),
 	/** The first lines, each with what will happen to it. */
@@ -95,7 +104,9 @@ export const uploadZod = z.object({
 	byName: z.string(),
 	byMe: z.boolean(),
 	added: z.number().int(),
-	span: z.object({ from: z.string(), to: z.string() }).nullable(),
+	span: stretchZod.nullable(),
+	/** The dates the file says it was downloaded for; null when it says none. */
+	covers: stretchZod.nullable(),
 	/** The caller may undo it: an owner any upload, an editor their own. */
 	canUndo: z.boolean(),
 	/** Why not, when they could in principle (an editor looking at someone else's). */
@@ -104,6 +115,70 @@ export const uploadZod = z.object({
 export type Upload = z.infer<typeof uploadZod>;
 
 // ─── How complete the history is ────────────────────────────────────────
+
+/** The files the plan asks for, as the person downloads them. */
+export const PLAN_FILES = ["ledger", "tradebook", "tax_pnl", "holdings"] as const;
+export type PlanFile = (typeof PLAN_FILES)[number];
+
+/**
+ * Why a file is asked for:
+ * `missing` — nothing is in for that stretch;
+ * `partly` — lines are missing inside a stretch otherwise in;
+ * `since` — nothing since the newest file: bring it up to date;
+ * `before` — the ledger starts with money already in, so the time before is needed;
+ * `fno` — the ledger shows F&O that year (optional: what made it up);
+ * `holdings` — no holdings statement yet (optional: Kosh's check).
+ */
+export const PLAN_REASONS = ["missing", "partly", "since", "before", "fno", "holdings"] as const;
+
+export const planStepZod = z.object({
+	file: z.enum(PLAN_FILES),
+	from: z.string(),
+	to: z.string(),
+	why: z.enum(PLAN_REASONS),
+	/** Not needed for true returns. */
+	optional: z.boolean(),
+});
+export type PlanStep = z.infer<typeof planStepZod>;
+
+export const PLAN_LEDGER_STATES = ["in", "partly", "missing"] as const;
+export const PLAN_TRADEBOOK_STATES = ["in", "missing", "not_needed", "unknown"] as const;
+export const PLAN_TAX_PNL_STATES = ["in", "wanted", "not_needed"] as const;
+
+export const planYearZod = z.object({
+	/** The financial year's first calendar year: 2021 is FY 2021-22 (1 Apr 2021 to 31 Mar 2022). */
+	year: z.number().int(),
+	/** The days of it that count: from the account's first day, up to today. */
+	from: z.string(),
+	to: z.string(),
+	ledger: z.object({
+		state: z.enum(PLAN_LEDGER_STATES),
+		/** Stretches inside the year no ledger covers, or where the balance jumps. */
+		missing: z.array(stretchZod),
+	}),
+	tradebook: z.object({
+		/** `unknown`: the ledger for the year is not all in, so Kosh can't tell yet. */
+		state: z.enum(PLAN_TRADEBOOK_STATES),
+		/** Months (YYYY-MM) the ledger shows shares being paid for with no tradebook covering them. */
+		months: z.array(z.string()),
+		/** Sales counted from the year's Tax P&L until a tradebook covers their days. */
+		salesFromTaxPnl: z.number().int(),
+	}),
+	/** `wanted`: the ledger shows F&O that year and no Tax P&L is in. */
+	taxPnl: z.enum(PLAN_TAX_PNL_STATES),
+});
+export type PlanYear = z.infer<typeof planYearZod>;
+
+export const planZod = z.object({
+	/** Oldest first, from the account's first day to today. */
+	years: z.array(planYearZod),
+	/** What to download next: the needed files first, oldest first; then the optional ones. */
+	next: z.array(planStepZod),
+	/** The newest day the ledger and the tradebook reach. */
+	ledgerTo: z.string().nullable(),
+	tradebookTo: z.string().nullable(),
+});
+export type Plan = z.infer<typeof planZod>;
 
 export const historyZod = z.object({
 	ledger: z
@@ -128,7 +203,9 @@ export const historyZod = z.object({
 		})
 		.nullable(),
 	holdings: z.object({ asOf: z.string(), lines: z.number().int() }).nullable(),
-	/** Everything needed for true returns is in, from the account's first day. */
+	/** What is in, year by year, and which files to download next. */
+	plan: planZod,
+	/** Everything needed for true returns is in, from the account's first day to today. */
 	complete: z.boolean(),
 });
 export type History = z.infer<typeof historyZod>;
