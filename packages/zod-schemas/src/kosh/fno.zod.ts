@@ -1,0 +1,67 @@
+import { z } from "zod";
+import { chargeTypeZod } from "../enums.zod.js";
+import { periodZod, scopeZod } from "./money.zod.js";
+
+// F&O, kept apart from shares. The money is the ledger's: each F&O day's net
+// ("Net obligation for Equity F&O"), charges already in it. What made it up —
+// each contract's profit or loss and the charges by kind — comes from the
+// broker's tax report for that year, when it is in. Amounts are decimal
+// strings: + made, − lost.
+
+export const fnoInputZod = z.object({
+	scope: scopeZod.default({ kind: "everything" }),
+	period: periodZod.default("all"),
+});
+
+const fnoYearZod = z.object({
+	/** "2024-25": India's financial year, April to March. */
+	year: z.string(),
+	/** The ledger's F&O net for the year, after charges. */
+	net: z.string(),
+	/** Days with an F&O line in the ledger. */
+	days: z.number().int(),
+	/** From the tax report, when one is in for the year; null otherwise. */
+	detail: z
+		.object({
+			/** The last day the report covers (before 31 March: the year so far). */
+			to: z.string(),
+			options: z.string(),
+			futures: z.string(),
+			/** What the year's charges came to, as a positive amount. */
+			charges: z.string(),
+			/** Options + futures − charges agrees with the ledger's net to the rupee. */
+			agrees: z.boolean(),
+		})
+		.nullable(),
+});
+
+const fnoUnderlyingZod = z.object({
+	/** "NIFTY", "BANKNIFTY", a company's symbol — or "Other" for names Kosh can't read. */
+	name: z.string(),
+	/** Realised profit or loss on its contracts, before charges. */
+	amount: z.string(),
+	contracts: z.number().int(),
+});
+
+export const fnoZod = z.object({
+	scope: z.object({ label: z.string(), accounts: z.number().int() }),
+	/** The selection has any F&O at all, in the ledger or a tax report. */
+	any: z.boolean(),
+	window: z.object({ from: z.string(), to: z.string() }),
+	/** F&O's net in the window, after charges: what it added to (+) or took from (−) the money. */
+	net: z.string(),
+	/** The same since the first F&O line, whatever the window. */
+	netAllTime: z.string(),
+	first: z.string().nullable(),
+	last: z.string().nullable(),
+	/** Newest year first. */
+	years: z.array(fnoYearZod),
+	/** From the tax reports in: best first, worst last. */
+	underlyings: z.array(fnoUnderlyingZod),
+	charges: z.array(z.object({ kind: chargeTypeZod, amount: z.string() })),
+	/** Years with F&O in the ledger but no tax report: what made them up is not known. */
+	yearsWithoutDetail: z.array(z.string()),
+	/** Accounts in the selection with F&O, each with its all-time net. */
+	accounts: z.array(z.object({ id: z.string(), label: z.string(), net: z.string() })),
+});
+export type Fno = z.infer<typeof fnoZod>;

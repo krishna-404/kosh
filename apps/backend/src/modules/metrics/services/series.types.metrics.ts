@@ -16,7 +16,10 @@ export interface ExternalFlow {
 		| "bought"
 		| "sold"
 		| "dividend"
-		| "manager_fee";
+		| "manager_fee"
+		// An F&O day's net: + F&O added to the cash, − it took from it. F&O is
+		// kept apart from shares, so for their figures it is money moved.
+		| "fno";
 }
 
 /** A dividend counted for an account: positive, on the day it is counted. */
@@ -66,6 +69,8 @@ export interface AccountSeries {
 	/** Brokerage, taxes and charges, as positive amounts on the day they were debited, each with what it was. */
 	fees: ChargePoint[];
 	interest: DatedAmount[];
+	/** F&O's net, day by day, as the ledger shows it (+ made, − lost, charges in it). Also in `flows`. */
+	fno: DatedAmount[];
 	/**
 	 * Dividends, which go to the holder's bank rather than into the account:
 	 * each is also in `flows` as money that left on the day it is counted.

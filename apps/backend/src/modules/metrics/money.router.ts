@@ -2,6 +2,7 @@ import { db } from "@backend/db/db";
 import { getMarketState } from "@backend/modules/market-data/services/prices.market.service";
 import { requestMarketSync } from "@backend/modules/market-data/services/sync.market.service";
 import { getCharges } from "@backend/modules/metrics/services/charges.metrics.service";
+import { getFno } from "@backend/modules/metrics/services/fno.metrics.service";
 import {
 	getGroupsCompared,
 	getWhatIf,
@@ -14,6 +15,7 @@ import { marketSyncEnabled } from "@backend/modules/metrics/services/ledger_chan
 import { getReturns } from "@backend/modules/metrics/services/returns.metrics.service";
 import { getSold } from "@backend/modules/metrics/services/sold.metrics.service";
 import { rpcPortfolioProcedure } from "@backend/procedures/protected.procedure";
+import { fnoInputZod, fnoZod } from "@connected-repo/zod-schemas/kosh/fno.zod";
 import {
 	chargesZod,
 	groupsComparedZod,
@@ -80,6 +82,13 @@ const charges = rpcPortfolioProcedure
 	.output(chargesZod)
 	.handler(({ input }) => getCharges(input.scope, input.period));
 
+// F&O, apart from shares: its net by year from the ledger, and what made it
+// up (contracts, underlyings, charges) from the tax reports in.
+const fno = rpcPortfolioProcedure
+	.input(fnoInputZod)
+	.output(fnoZod)
+	.handler(({ input }) => getFno(input.scope, input.period));
+
 // Where prices stand, and a nudge to fetch what is missing. Fetching is a
 // background job shared by everyone; asking for it twice does nothing extra.
 const market = rpcPortfolioProcedure
@@ -123,4 +132,5 @@ export const moneyRouter = {
 	whatIf,
 	market,
 	charges,
+	fno,
 };

@@ -66,9 +66,15 @@ export async function getHistory(accountId: string): Promise<History> {
 		for (const line of lines.slice(1)) {
 			// A line whose balance does not follow from the one before it means
 			// lines are missing in between — a statement was never uploaded.
+			// Kosh keeps amounts to the paisa, rounded one by one, so two lines
+			// that follow exactly can still be a paisa or two apart.
 			const expected = balanceBefore(line);
 			const have = toMoney(previous.runningBalance);
-			if (compareMoney(expected, have) !== 0)
+			const apart = addMoney(expected, negateMoney(have));
+			if (
+				compareMoney(apart, "0.02") > 0 ||
+				compareMoney(apart, "-0.02") < 0
+			)
 				gaps.push({
 					after: previous.postedDate,
 					before: line.postedDate,

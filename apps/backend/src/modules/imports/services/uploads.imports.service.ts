@@ -91,6 +91,9 @@ export async function undoUpload(input: {
 		await db.rawShareCredits
 			.where({ batchId: batch.id })
 			.update({ isLive: false });
+		await db.rawFnoResults
+			.where({ batchId: batch.id })
+			.update({ isLive: false });
 		await db.importBatches
 			.where({ id: batch.id })
 			.update({ status: "retracted", retractionEventId: retraction.id });

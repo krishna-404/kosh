@@ -63,7 +63,7 @@ export async function applyAnalysis(input: {
 	fileName: string;
 	bytes: Buffer;
 	sha256: string;
-	kind: "tradebook" | "ledger" | "holdings" | "manual_entry";
+	kind: "tradebook" | "ledger" | "holdings" | "tax_pnl" | "manual_entry";
 	broker: string;
 	analysis: Analysis;
 }) {

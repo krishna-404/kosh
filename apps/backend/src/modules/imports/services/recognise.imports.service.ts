@@ -10,7 +10,9 @@ import {
 import type { LedgerLine } from "@connected-repo/broker-parsers/rows";
 import {
 	findHeaderRow,
+	isBlankRow,
 	type Sheet,
+	snakeHeader,
 } from "@connected-repo/broker-parsers/table";
 import {
 	parseTemplateCash,
@@ -19,6 +21,7 @@ import {
 import { parseZerodhaHoldings } from "@connected-repo/broker-parsers/zerodha/holdings";
 import { parseZerodhaLedger } from "@connected-repo/broker-parsers/zerodha/ledger";
 import { classifyZerodhaLedgerLine } from "@connected-repo/broker-parsers/zerodha/ledger-classifier";
+import { parseZerodhaTaxPnl } from "@connected-repo/broker-parsers/zerodha/tax-pnl";
 import { parseZerodhaTradebook } from "@connected-repo/broker-parsers/zerodha/tradebook";
 import type {
 	StatementPreview,
@@ -33,6 +36,7 @@ import {
 } from "../lib/statement_reader.imports";
 import { analyzeHoldingRows } from "./holdings.imports.service";
 import { analyzeLedger, type Classify } from "./ledger.imports.service";
+import { analyzeTaxPnl } from "./tax_pnl.imports.service";
 import { analyzeTradebook } from "./tradebook.imports.service";
 
 // An uploaded file read and recognised — which broker, which kind — handed
@@ -52,7 +56,12 @@ const BROKER_NAME: Record<string, string> = {
 	template: "Kosh’s own layout",
 };
 
-/** Rebuild CSV text from a sheet, starting at its header row — for the CSV-based parsers. */
+/**
+ * Rebuild CSV text from a sheet, starting at its header row — for the
+ * CSV-based parsers. The header is named as Console's CSV names it
+ * (`posting_date`), whether the file said that or "Posting Date" (its
+ * spreadsheet); blank rows a spreadsheet leaves between lines are dropped.
+ */
 function sheetToCsv(sheet: Sheet, header: readonly string[]): string | null {
 	const found = findHeaderRow(sheet.rows, header);
 	if (!found) return null;
@@ -60,10 +69,9 @@ function sheetToCsv(sheet: Sheet, header: readonly string[]): string | null {
 		/[",\n\r]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell;
 	return sheet.rows
 		.slice(found.rowIndex)
+		.filter((row, i) => i === 0 || !isBlankRow(row))
 		.map((row, i) =>
-			(i === 0 ? row.map((c) => c.trim().toLowerCase()) : row)
-				.map(quote)
-				.join(","),
+			(i === 0 ? row.map(snakeHeader) : row).map(quote).join(","),
 		)
 		.join("\n");
 }
@@ -82,6 +90,7 @@ const KIND_WORDS: Record<DetectedStatement["kind"], string> = {
 	ledger: "ledger",
 	holdings: "holdings statement",
 	dividends: "dividend statement",
+	tax_pnl: "Tax P&L",
 };
 
 interface Analysed {
@@ -144,14 +153,14 @@ export async function analyse(input: StatementUpload): Promise<Analysed> {
 		return stopped({
 			code: "unrecognised",
 			message:
-				"Kosh doesn’t recognise this file. It reads Zerodha’s tradebook, ledger and holdings statements as downloaded from Console, and — for any other broker — a table in Kosh’s own layout (date, type, symbol, isin, quantity, price for trades; date, description, money in, money out, balance for cash).",
+				"Kosh doesn’t recognise this file. It reads Zerodha’s tradebook, ledger, holdings statement and Tax P&L as downloaded from Console, and — for any other broker — a table in Kosh’s own layout (date, type, symbol, isin, quantity, price for trades; date, description, money in, money out, balance for cash).",
 		});
 	if (detected.kind === "dividends")
 		return stopped(
 			{
 				code: "unsupported",
 				message:
-					"This is a dividend statement. Kosh can’t read those yet — upload the tradebook, ledger or holdings statement.",
+					"This is a dividend statement. Kosh doesn’t need it: dividends are counted from the exchange’s announcements and the shares held on the day.",
 			},
 			detected,
 		);
@@ -190,7 +199,9 @@ export async function analyse(input: StatementUpload): Promise<Analysed> {
 
 	const sheet = file.sheets.find((s) => s.name === detected.sheet) as Sheet;
 	let analysis: Analysis;
-	if (detected.kind === "holdings") {
+	if (detected.kind === "tax_pnl") {
+		analysis = await analyzeTaxPnl(account.id, parseZerodhaTaxPnl(file.sheets));
+	} else if (detected.kind === "holdings") {
 		analysis = await analyzeHoldingRows(
 			account.id,
 			parseZerodhaHoldings(sheet.rows),
@@ -215,9 +226,9 @@ export async function analyse(input: StatementUpload): Promise<Analysed> {
 	} else {
 		const header =
 			detected.kind === "tradebook"
-				? ["symbol", "isin", "trade_date", "trade_id"]
-				: ["particulars", "posting_date", "net_balance"];
-		const text = file.text ?? sheetToCsv(sheet, header);
+				? ["symbol", "isin", "trade date", "trade id"]
+				: ["particulars", "posting date", "net balance"];
+		const text = sheetToCsv(sheet, header);
 		if (text === null)
 			return stopped(
 				{
@@ -269,7 +280,9 @@ export async function analyse(input: StatementUpload): Promise<Analysed> {
 			code: "nothing_new",
 			message:
 				analysis.summary.total === 0
-					? `This ${KIND_WORDS[detected.kind]} has no lines in it.`
+					? detected.kind === "tax_pnl"
+						? "This Tax P&L shows no F&O trading in its year, so there is nothing to add. Kosh reads only its F&O part — shares come from the tradebook."
+						: `This ${KIND_WORDS[detected.kind]} has no lines in it.`
 					: `All ${analysis.summary.duplicate} lines in this file are already in. Nothing was added.`,
 		};
 

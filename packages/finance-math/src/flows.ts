@@ -68,6 +68,9 @@ export function isExternalFlow(classification: CashFlowClassification): boolean 
 		case "charge":
 		case "interest":
 		case "other_internal":
+		// F&O's net stays inside the investor's pocket; only the shares' own
+		// figures treat it as money moved (see the metrics series).
+		case "fno":
 			return false;
 		default: {
 			const unmapped = classification satisfies never;

@@ -9,7 +9,7 @@ import { findHeaderRow, type Sheet } from "./table.js";
  */
 /** `template` is Kosh's own layout, for an account at any broker. */
 export type DetectedBroker = "zerodha" | "template";
-export type DetectedKind = "tradebook" | "ledger" | "holdings" | "dividends";
+export type DetectedKind = "tradebook" | "ledger" | "holdings" | "dividends" | "tax_pnl";
 
 export interface DetectedStatement {
 	broker: DetectedBroker;
@@ -26,15 +26,24 @@ interface Rule {
 }
 
 const RULES: readonly Rule[] = [
+	// Header cells are compared normalised (`normaliseCell`): Console's CSV says
+	// `trade_date`, its spreadsheet "Trade Date" — both read as "trade date".
 	{
 		broker: "zerodha",
 		kind: "tradebook",
-		header: ["symbol", "isin", "trade_date", "trade_type", "quantity", "price", "trade_id"],
+		header: ["symbol", "isin", "trade date", "trade type", "quantity", "price", "trade id"],
 	},
 	{
 		broker: "zerodha",
 		kind: "ledger",
-		header: ["particulars", "posting_date", "voucher_type", "debit", "credit", "net_balance"],
+		header: ["particulars", "posting date", "voucher type", "debit", "credit", "net balance"],
+	},
+	// Console's Tax P&L: the first sheet lists every exit with its entry. Before
+	// the dividend rule, because the same workbook carries a dividends sheet.
+	{
+		broker: "zerodha",
+		kind: "tax_pnl",
+		header: ["symbol", "entry date", "exit date", "quantity", "buy value", "sell value", "profit"],
 	},
 	{
 		broker: "zerodha",

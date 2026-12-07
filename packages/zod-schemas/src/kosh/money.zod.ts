@@ -68,6 +68,12 @@ export const movedZod = z.object({
 	 * and that left it the same day.
 	 */
 	dividendsToBank: z.string().optional(),
+	/**
+	 * What F&O added to (+) or took from (−) the account's cash: F&O is kept
+	 * apart from shares, so it is neither put in, taken out nor earned here.
+	 * Its own result is `money.fno`.
+	 */
+	fno: z.string().optional(),
 	/** How many separate times money was put in, and taken out (dividends not counted). */
 	deposits: z.number().int().optional(),
 	withdrawals: z.number().int().optional(),

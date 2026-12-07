@@ -49,6 +49,7 @@ const EMPTY = (accountId: string): AccountSeries => ({
 	trades: [],
 	fees: [],
 	interest: [],
+	fno: [],
 	dividends: [],
 	managerFees: [],
 	quantities: new Map(),
@@ -131,6 +132,7 @@ async function buildSeries(
 		traded,
 	);
 	const interest: DatedAmount[] = [];
+	const fno: DatedAmount[] = [];
 	const settlements = new Map<string, number>();
 	for (const f of flowRows) {
 		const amount = Number(f.amount);
@@ -151,6 +153,13 @@ async function buildSeries(
 			});
 		else if (f.classification === "interest")
 			interest.push({ date: f.flowDate, amount });
+		else if (f.classification === "fno") {
+			// F&O's money sits in the same cash balance as the shares'. Counting
+			// it as moved in or out keeps the shares' return their own; F&O's
+			// result is added up apart (`fno.metrics.service.ts`).
+			fno.push({ date: f.flowDate, amount });
+			flows.push({ id: f.id, date: f.flowDate, amount, what: "fno" });
+		}
 		else if (f.classification === "trade_settlement")
 			settlements.set(f.flowDate, (settlements.get(f.flowDate) ?? 0) + amount);
 	}
@@ -312,6 +321,7 @@ async function buildSeries(
 		trades,
 		fees,
 		interest,
+		fno,
 		dividends: dividends.filter((d) => d.date >= start),
 		managerFees,
 		quantities,

@@ -37,6 +37,11 @@ const cellText = (value: unknown): string => {
 	if (value === null || value === undefined) return "";
 	if (value instanceof Date)
 		return `${value.getUTCFullYear()}-${pad(value.getUTCMonth() + 1)}-${pad(value.getUTCDate())}`;
+	// A spreadsheet keeps numbers as numbers: a balance of 0.0000004 would
+	// come out as "4e-7", which no parser reads as a decimal. Ten places is
+	// past any amount a statement carries.
+	if (typeof value === "number" && /e/i.test(String(value)))
+		return value.toFixed(10).replace(/\.?0+$/, "");
 	return String(value).trim();
 };
 

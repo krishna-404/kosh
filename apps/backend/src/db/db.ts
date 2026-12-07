@@ -13,6 +13,7 @@ import { FeePaymentTable } from "@backend/modules/fees/tables/fee_payments.table
 import { FileTable } from "@backend/modules/files/tables/files.table";
 import { ImportBatchTable } from "@backend/modules/imports/tables/import_batches.table";
 import { ImportFileTable } from "@backend/modules/imports/tables/import_files.table";
+import { RawFnoResultTable } from "@backend/modules/imports/tables/raw_fno_results.table";
 import { RawHoldingsSnapshotTable } from "@backend/modules/imports/tables/raw_holdings_snapshots.table";
 import { RawLedgerLineTable } from "@backend/modules/imports/tables/raw_ledger_lines.table";
 import { RawShareCreditTable } from "@backend/modules/imports/tables/raw_share_credits.table";
@@ -64,6 +65,7 @@ export const db = orchidORM(
 		rawLedgerLines: RawLedgerLineTable,
 		rawHoldingsSnapshots: RawHoldingsSnapshotTable,
 		rawShareCredits: RawShareCreditTable,
+		rawFnoResults: RawFnoResultTable,
 		sourceHealth: SourceHealthTable,
 		teamDigests: TeamDigestsTable,
 		instruments: InstrumentTable,

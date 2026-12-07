@@ -10,7 +10,7 @@ import { cashFlowClassificationZod, tradeSideZod } from "../enums.zod.js";
  * epoch milliseconds.
  */
 
-export const STATEMENT_KINDS = ["tradebook", "ledger", "holdings", "dividends"] as const;
+export const STATEMENT_KINDS = ["tradebook", "ledger", "holdings", "dividends", "tax_pnl"] as const;
 export const statementKindZod = z.enum(STATEMENT_KINDS);
 export type StatementKind = z.infer<typeof statementKindZod>;
 
@@ -140,6 +140,7 @@ export const LINE_ANSWERS = [
 	"charge",
 	"interest",
 	"trade_settlement",
+	"fno",
 	"other_internal",
 ] as const satisfies readonly z.infer<typeof cashFlowClassificationZod>[];
 export const lineAnswerZod = z.enum(LINE_ANSWERS);

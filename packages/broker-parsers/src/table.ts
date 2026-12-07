@@ -11,9 +11,16 @@ export interface Sheet {
 	rows: Table;
 }
 
-/** Lower-case, trim and collapse inner whitespace: "Quantity  Available " → "quantity available". */
+/**
+ * Lower-case, trim and collapse inner whitespace, with an underscore read as
+ * a space: "Quantity  Available " → "quantity available", and "Posting Date"
+ * (Console's spreadsheet) and "posting_date" (its CSV) are the same column.
+ */
 export const normaliseCell = (cell: string | undefined): string =>
-	(cell ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+	(cell ?? "").trim().toLowerCase().replace(/_/g, " ").replace(/\s+/g, " ");
+
+/** A header cell as the CSV-based parsers name it: "Posting Date" → "posting_date". */
+export const snakeHeader = (cell: string | undefined): string => normaliseCell(cell).replace(/ /g, "_");
 
 export interface HeaderMatch {
 	/** Index of the header row in the table. */

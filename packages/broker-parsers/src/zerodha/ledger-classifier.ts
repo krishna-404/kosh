@@ -15,6 +15,8 @@ interface Rule {
 	name: string;
 	voucherType: string;
 	pattern: RegExp;
+	/** When set, the line's cost center must match too (Console's segment: "NSE-F&O - Z"). */
+	costCenter?: RegExp;
 	classify: (m: RegExpMatchArray) => Omit<LedgerClassification, "rule">;
 }
 
@@ -60,7 +62,8 @@ const RULES: Rule[] = [
 		// not in or out of the account — excluded from external flows.
 		name: "net_settlement",
 		voucherType: "Book Voucher",
-		pattern: /^Net settlement for .*? settlement number:\s*(\S+)/i,
+		// Older lines read "Net settlement  for  NSE-Equity" — spaces doubled.
+		pattern: /^Net settlement\s+for\s+.*?settlement number:\s*(\S+)/i,
 		classify: (m) => ({
 			classification: "trade_settlement",
 			confidence: "high",
@@ -79,6 +82,32 @@ const RULES: Rule[] = [
 		}),
 	},
 	{
+		// Interest on a debit balance: "Delayed payment charges for May - 2025".
+		name: "delayed_payment",
+		voucherType: "Journal Entry",
+		pattern: /^Delayed payment charges/i,
+		classify: () => ({ classification: "interest", confidence: "high" }),
+	},
+	{
+		// An F&O day's money: premiums paid and received, futures' profit or
+		// loss, and that day's charges, netted — "Net obligation for (NSE)
+		// Equity F&O". Kept apart from shares (`fno`), never a share's payment.
+		name: "fno_obligation",
+		voucherType: "Book Voucher",
+		costCenter: /F&O/i,
+		pattern: /^Net obligation for .*F&O/i,
+		classify: () => ({ classification: "fno", confidence: "high" }),
+	},
+	{
+		// What Zerodha charges when it squares off an F&O position itself or
+		// takes an order by phone — "Call and Trade charges(Auto Square Off)".
+		name: "fno_call_and_trade",
+		voucherType: "Journal Entry",
+		costCenter: /F&O/i,
+		pattern: /^Call and Trade charges/i,
+		classify: () => ({ classification: "fno", confidence: "high" }),
+	},
+	{
 		name: "demat_amc",
 		voucherType: "Journal Entry",
 		pattern: /^AMC for Demat Account/i,
@@ -89,6 +118,7 @@ const RULES: Rule[] = [
 export function classifyZerodhaLedgerLine(line: LedgerLine): LedgerClassification {
 	for (const rule of RULES) {
 		if (line.voucherType !== rule.voucherType) continue;
+		if (rule.costCenter && !rule.costCenter.test(line.costCenter)) continue;
 		const m = line.particulars.match(rule.pattern);
 		if (m) return { ...rule.classify(m), rule: rule.name };
 	}

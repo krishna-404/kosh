@@ -113,6 +113,34 @@ export interface LedgerClassification {
 	rule: string;
 }
 
+// ─── F&O, a year at a time ──────────────────────────────────────────────
+
+/**
+ * One line of what F&O did in a year, as a broker's tax report states it: a
+ * contract's realised profit or loss, or one kind of charge. The ledger has
+ * the money day by day; this says what made it up.
+ */
+export interface FnoResultRow {
+	/** 1-based row in the sheet. */
+	row: number;
+	section: "option" | "future" | "charge";
+	/** The contract ("NIFTY2461323400PE"), or for a charge its kind (`brokerage`, `stt`…). */
+	symbol: string;
+	/** What the contract is on ("NIFTY"); null for a charge, or a name Kosh can't read. */
+	underlying: string | null;
+	quantity: string | null;
+	buyValue: string | null;
+	sellValue: string | null;
+	/** Decimal string. A contract: its realised profit (− a loss). A charge: what it cost (+). */
+	amount: string;
+}
+
+export interface FnoYearMeta {
+	/** The period the report covers, YYYY-MM-DD. A year so far ends before 31 March. */
+	from: string | null;
+	to: string | null;
+}
+
 // ─── Holdings ───────────────────────────────────────────────────────────
 
 /** What the broker says is held: the cross-check, never the source of positions. */

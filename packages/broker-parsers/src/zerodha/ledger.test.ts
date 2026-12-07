@@ -85,6 +85,47 @@ describe("classifyZerodhaLedgerLine", () => {
 		});
 	});
 
+	// Wording as Console writes it (lines made up, amounts synthetic).
+	const line = (particulars: string, costCenter: string, voucherType: string) =>
+		classifyZerodhaLedgerLine({
+			row: 1,
+			particulars,
+			postingDate: "2022-04-06",
+			costCenter,
+			voucherType,
+			debit: "10.000000",
+			credit: "0.000000",
+			netBalance: "0.000000",
+		});
+
+	it("reads an F&O day's net as F&O, in either wording, and only on the F&O segment", () => {
+		expect(line("Net obligation for Equity F&O", "NSE-F&O - Z", "Book Voucher")).toMatchObject({
+			classification: "fno",
+			rule: "fno_obligation",
+		});
+		expect(line("Net obligation for NSE Equity F&O", "NSE-F&O - Z", "Book Voucher")).toMatchObject({
+			classification: "fno",
+		});
+		expect(
+			line("Call and Trade charges(Auto Square Off) for 2022-04-06", "NSE-F&O - Z", "Journal Entry"),
+		).toMatchObject({ classification: "fno", rule: "fno_call_and_trade" });
+		// The same words on the equity segment are not taken on trust.
+		expect(line("Net obligation for Equity F&O", "NSE-EQ - Z", "Book Voucher").classification).toBeNull();
+	});
+
+	it("reads older settlement lines with doubled spaces", () => {
+		expect(
+			line("Net settlement  for  NSE-Equity with settlement number: 2020234", "NSE-EQ - Z", "Book Voucher"),
+		).toMatchObject({ classification: "trade_settlement", reference: "2020234" });
+	});
+
+	it("reads delayed payment charges as interest", () => {
+		expect(line("Delayed payment charges for May - 2025", "NSE-EQ - Z", "Journal Entry")).toMatchObject({
+			classification: "interest",
+			rule: "delayed_payment",
+		});
+	});
+
 	it("refuses to guess on unknown narrations", () => {
 		expect(byStart("Reversal of payment gateway")).toEqual({
 			classification: null,
@@ -101,6 +142,27 @@ describe("validateLedgerBalances", () => {
 		expect(v.errors).toEqual([]);
 		expect(v.ok).toBe(true);
 		expect(v.warnings).toEqual([]);
+	});
+
+	it("allows the spreadsheet's four-place rounding, but not a missing line", () => {
+		// Console's spreadsheet writes 0.00004 + 2100.00004 as 2100.0001 — its
+		// own running balance is right, each cell is rounded.
+		const meta = { openingBalance: "0.0889", closingBalance: "31.6998", postingDateSpan: null, voucherTypes: [] };
+		const at = (row: number, debit: string, credit: string, netBalance: string) => ({
+			row,
+			particulars: "x",
+			postingDate: "2026-04-09",
+			costCenter: "NSE-EQ - Z",
+			voucherType: "Book Voucher",
+			debit,
+			credit,
+			netBalance,
+		});
+		const lines = [at(1, "0.0", "2100.0", "2100.0889"), at(2, "2068.3892", "0.0", "31.6998")];
+		expect(validateLedgerBalances(lines, meta).errors).toEqual([]);
+		// A line of a rupee gone missing is far past rounding.
+		const short = [at(1, "0.0", "2100.0", "2100.0889"), at(2, "2068.3892", "0.0", "30.6998")];
+		expect(validateLedgerBalances(short, meta).ok).toBe(false);
 	});
 
 	it("fails the whole file on a single tampered balance", () => {

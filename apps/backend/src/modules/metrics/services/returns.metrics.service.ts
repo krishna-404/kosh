@@ -470,12 +470,18 @@ export async function getReturns(
 		0,
 	);
 	const dividends = dividendsToBank - capitalBack;
+	// F&O's net moves in and out of the same cash: it is neither money the
+	// holder put in nor took out, and not something the shares earned.
+	const fnoNet = gross.flows.reduce(
+		(sum, f) => (f.what === "fno" ? sum + f.amount : sum),
+		0,
+	);
 	const putIn = gross.flows.reduce(
-		(sum, f) => (f.amount > 0 ? sum + f.amount : sum),
+		(sum, f) => (f.amount > 0 && f.what !== "fno" ? sum + f.amount : sum),
 		0,
 	);
 	const takenOut = gross.flows.reduce(
-		(sum, f) => (f.amount < 0 ? sum - f.amount : sum),
+		(sum, f) => (f.amount < 0 && f.what !== "fno" ? sum - f.amount : sum),
 		0,
 	);
 	const baselineBefore = shadowOf(
@@ -483,7 +489,7 @@ export async function getReturns(
 		w,
 		closes.get(baseline?.instrumentId ?? ""),
 	);
-	const gains = core.closing - core.opening - putIn + takenOut;
+	const gains = core.closing - core.opening - putIn + takenOut - fnoNet;
 
 	const labels = new Map(
 		(scope.accountIds.length > 0
@@ -516,6 +522,7 @@ export async function getReturns(
 		sold: "Sold (no ledger in — counted as taken out)",
 		dividend: "Dividend, paid to the holder’s bank",
 		manager_fee: "Fund manager’s fee, paid from outside the account",
+		fno: "F&O’s net that day — kept apart from shares, so counted as money moved",
 	};
 
 	return {
@@ -546,11 +553,12 @@ export async function getReturns(
 			priceGains: money(gains + fees - interest - dividends),
 			dividends: money(dividends),
 			dividendsToBank: money(dividendsToBank),
+			...(Math.abs(fnoNet) >= 0.005 ? { fno: money(fnoNet) } : {}),
 			deposits: gross.flows.filter(
-				(f) => f.amount > 0 && f.what !== "manager_fee",
+				(f) => f.amount > 0 && f.what !== "manager_fee" && f.what !== "fno",
 			).length,
 			withdrawals: gross.flows.filter(
-				(f) => f.amount < 0 && f.what !== "dividend",
+				(f) => f.amount < 0 && f.what !== "dividend" && f.what !== "fno",
 			).length,
 			interest: money(interest),
 			fees: money(fees),

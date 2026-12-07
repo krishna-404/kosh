@@ -124,6 +124,9 @@ export const CASH_FLOW_CLASSIFICATION_ENUM = [
 	"charge",
 	"interest",
 	"other_internal",
+	// An F&O day's net in the ledger (premiums, profit or loss and its charges).
+	// Kept apart from shares: for their figures it is money moved to or from F&O.
+	"fno",
 ] as const;
 export const cashFlowClassificationZod = z.enum(CASH_FLOW_CLASSIFICATION_ENUM);
 export type CashFlowClassification = z.infer<typeof cashFlowClassificationZod>;
@@ -186,6 +189,7 @@ export const IMPORT_BATCH_KIND_ENUM = [
 	"contract_note",
 	"cas",
 	"manual_entry",
+	"tax_pnl",
 ] as const;
 export const importBatchKindZod = z.enum(IMPORT_BATCH_KIND_ENUM);
 export type ImportBatchKind = z.infer<typeof importBatchKindZod>;
