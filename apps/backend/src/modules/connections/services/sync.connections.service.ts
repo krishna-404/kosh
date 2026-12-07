@@ -236,6 +236,15 @@ export async function syncAccount(
 				today,
 			)),
 		};
+		// Kept as soon as the read is in: anything that fails after this must
+		// not send the next sync back to the account's first day.
+		if (
+			facts.trades &&
+			facts.ledger &&
+			!facts.trades.problem &&
+			!facts.ledger.problem
+		)
+			await db.brokerConnections.find(row.id).update({ syncedThrough: today });
 		result = { ...describe(connector.name, facts), ...facts };
 		await recordSource(`broker:${connector.name}`, []);
 	} catch (error) {
@@ -269,17 +278,11 @@ export async function syncAccount(
 				.update({ accessTokenSealed: null, tokenExpiresAt: Date.now() });
 	}
 
-	const complete =
-		!!result.trades &&
-		!!result.ledger &&
-		!result.trades.problem &&
-		!result.ledger.problem;
 	await db.brokerConnections.find(row.id).update({
 		syncingSince: null,
 		syncProgress: null,
 		lastSyncAt: Date.now(),
 		lastSync: result,
-		...(complete ? { syncedThrough: today } : {}),
 	});
 	const questions =
 		(result.trades?.questions ?? 0) + (result.ledger?.questions ?? 0);
