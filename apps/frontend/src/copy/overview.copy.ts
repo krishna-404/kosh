@@ -180,6 +180,9 @@ export const OVERVIEW = {
 	},
 
 	// ─── Recent moves ─────────────────────────────────────────────────────
+	/** The value chart's own line, for a selection wider than one account. */
+	chartYou: { name: "Your money", short: "You" },
+
 	recentMoves: {
 		title: "How it moved",
 		/** "The last month, compared with the close on 6 Nov 2026" · "7 Dec 2026, compared with the close on 4 Dec 2026". */

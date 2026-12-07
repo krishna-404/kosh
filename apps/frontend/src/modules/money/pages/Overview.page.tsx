@@ -13,6 +13,7 @@ import { accountTabPath, NAV } from "@frontend/copy/nav.copy";
 import { OVERVIEW } from "@frontend/copy/overview.copy";
 import { useDirectory } from "@frontend/modules/access/people.queries";
 import { errorWords, firstNameOf, possessive } from "@frontend/modules/access/people.utils";
+import { SameMoneyCard } from "@frontend/modules/account/tabs/returns/SameMoneyCard";
 import { type ReactNode, useEffect, useState } from "react";
 import { Caveats } from "../components/Caveats";
 import { ScopePicker, useMyGroups, useScopeLabel } from "../components/ScopePicker";
@@ -29,7 +30,7 @@ import { RecentMovesCard } from "../overview/RecentMovesCard";
 import { ScopeChips } from "../overview/ScopeChips";
 import { ScriptLists } from "../overview/ScriptLists";
 import { EVERYTHING, scopeSearch, useScope } from "../scope";
-import { useView } from "../view.queries";
+import { usePickRange, useView } from "../view.queries";
 
 /** The same rhythm as the page itself, for a block that is dimmed as one. */
 const stack = { display: "flex", flexDirection: "column", gap: { xs: 2, md: 2.75 } } as const;
@@ -67,6 +68,7 @@ export default function OverviewPage() {
 	}, [gone, setScope]);
 
 	const { view } = useView();
+	const pickRange = usePickRange();
 	const fnoOnly = view.kinds.length === 1 && view.kinds[0] === "fno";
 	const returns = useReturns(scope, span);
 	const holdings = useHoldings(scope);
@@ -146,6 +148,11 @@ export default function OverviewPage() {
 					scopeLabel={data.scope.label}
 					phone={phone}
 					wide={wide}
+				/>
+				<SameMoneyCard
+					returns={data}
+					onSelectRange={pickRange}
+					you={scope.kind === "account" ? undefined : OVERVIEW.chartYou}
 				/>
 				<RecentMovesCard
 					moves={moves.data}

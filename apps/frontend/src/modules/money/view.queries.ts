@@ -76,3 +76,9 @@ export const useBaselineSearch = (text: string, enabled: boolean) =>
 			placeholderData: keepPreviousData,
 		}),
 	);
+
+/** Days dragged across on a chart become every page's days, until cleared in the header. */
+export const usePickRange = () => {
+	const { set } = useSetView();
+	return useCallback((from: string, to: string) => set({ range: { from, to } }), [set]);
+};

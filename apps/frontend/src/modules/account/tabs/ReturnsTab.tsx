@@ -10,7 +10,7 @@ import { useFno, useReturns } from "@frontend/modules/money/money.queries";
 import { FnoCard } from "@frontend/modules/money/overview/FnoCard";
 import { MoneyMoved } from "@frontend/modules/money/overview/MoneyMoved";
 import { moneyStory } from "@frontend/modules/money/overview/overview.utils";
-import { useSpan } from "@frontend/modules/money/view.queries";
+import { usePickRange, useSpan } from "@frontend/modules/money/view.queries";
 import { useMemo } from "react";
 import type { AccountInfo } from "../account.types";
 import { PeriodRow } from "../components/PeriodRow";
@@ -35,6 +35,7 @@ const card = { borderRadius: 2.5 } as const;
  */
 export const ReturnsTab = ({ info }: { info: AccountInfo }) => {
 	const span = useSpan();
+	const pickRange = usePickRange();
 	const scope = useMemo(() => ({ kind: "account" as const, id: info.account.id }), [info.account.id]);
 	const returns = useReturns(scope, span);
 	const fno = useFno(scope, span);
@@ -108,7 +109,7 @@ export const ReturnsTab = ({ info }: { info: AccountInfo }) => {
 							<ReturnStats returns={data} />
 							{/* Questions are said in their own card, beside. */}
 							<Caveats flags={data.flags} hideQuestions />
-							<SameMoneyCard returns={data} />
+							<SameMoneyCard returns={data} onSelectRange={pickRange} />
 							<MoneyMoved moved={data.moved} baseline={data.benchmarks[0]} from={data.window.from} cashFlowsPath={linkTo("cash").search} />
 							{!asset && (
 							<FnoCard

@@ -81,6 +81,8 @@ interface SameMoneyCardProps {
 	returns: Returns;
 	/** Lets a period be picked on the chart: its first and last ISO date. Without it nothing can be picked. */
 	onSelectRange?: (from: string, to: string) => void;
+	/** What the person's own line is called: this account, unless it is a wider selection. */
+	you?: { name: string; short: string };
 }
 
 /**
@@ -89,7 +91,7 @@ interface SameMoneyCardProps {
  * pin on each day money went in or out, one row each with what it would be
  * worth and its rate, and the difference in rupees.
  */
-export const SameMoneyCard = ({ returns, onSelectRange }: SameMoneyCardProps) => {
+export const SameMoneyCard = ({ returns, onSelectRange, you = { name: ACCOUNT.thisAccount, short: ACCOUNT.thisShort } }: SameMoneyCardProps) => {
 	const theme = useTheme();
 	const baseline = useBaseline();
 	const phone = useMediaQuery(theme.breakpoints.down("md"));
@@ -99,8 +101,8 @@ export const SameMoneyCard = ({ returns, onSelectRange }: SameMoneyCardProps) =>
 	const rows: Row[] = [
 		{
 			key: "you",
-			name: ACCOUNT.thisAccount,
-			short: ACCOUNT.thisShort,
+			name: you.name,
+			short: you.short,
 			tone: "you",
 			value: returns.value,
 			rate: returns.xirr,
@@ -119,7 +121,7 @@ export const SameMoneyCard = ({ returns, onSelectRange }: SameMoneyCardProps) =>
 	const longest = Math.max(0, ...rows.map((row) => (row.value === null ? 0 : toNumber(row.value))));
 
 	const series: LineSeries[] = [
-		{ key: "you", name: ACCOUNT.thisAccount, tone: "you", emphasis: true, values: returns.chart.you },
+		{ key: "you", name: you.name, tone: "you", emphasis: true, values: returns.chart.you },
 		...returns.chart.benchmarks.map((line) => ({
 			key: line.slug,
 			name: returns.benchmarks.find((b) => b.slug === line.slug)?.name ?? line.slug,
