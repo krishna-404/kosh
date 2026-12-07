@@ -12,6 +12,7 @@ import {
 	getScript,
 } from "@backend/modules/metrics/services/holdings.metrics.service";
 import { marketSyncEnabled } from "@backend/modules/metrics/services/ledger_changed";
+import { getMoves } from "@backend/modules/metrics/services/moves.metrics.service";
 import { getReturns } from "@backend/modules/metrics/services/returns.metrics.service";
 import { getSold } from "@backend/modules/metrics/services/sold.metrics.service";
 import { rpcPortfolioProcedure } from "@backend/procedures/protected.procedure";
@@ -30,6 +31,10 @@ import {
 	whatIfInputZod,
 	whatIfZod,
 } from "@connected-repo/zod-schemas/kosh/money.zod";
+import {
+	movesInputZod,
+	movesZod,
+} from "@connected-repo/zod-schemas/kosh/moves.zod";
 import {
 	soldInputZod,
 	soldZod,
@@ -52,6 +57,13 @@ const holdings = rpcPortfolioProcedure
 	.input(holdingsInputZod)
 	.output(holdingsZod)
 	.handler(({ input }) => getHoldings(input.scope, input.includeSold));
+
+// The latest day, week, month, quarter and year: the selection and each
+// script held now, against the baseline over the same days, weakest first.
+const moves = rpcPortfolioProcedure
+	.input(movesInputZod)
+	.output(movesZod)
+	.handler(({ input }) => getMoves(input.scope));
 
 // Every script sold, against the same shares kept instead: did selling pay?
 const sold = rpcPortfolioProcedure
@@ -126,6 +138,7 @@ const SYNC_TROUBLE =
 export const moneyRouter = {
 	returns,
 	holdings,
+	moves,
 	sold,
 	script,
 	groups,

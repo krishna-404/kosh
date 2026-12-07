@@ -179,6 +179,37 @@ export const OVERVIEW = {
 		loadFailed: "Couldn’t load the scripts.",
 	},
 
+	// ─── Lately ───────────────────────────────────────────────────────────
+	lately: {
+		title: "Lately",
+		periodLabel: "How far back",
+		period: { day: "Day", week: "Week", month: "Month", quarter: "Quarter", year: "Year" },
+		/** What the figures cover: "This month, since the close on 30 Nov 2024". */
+		span: {
+			day: (on: string): string => `On ${on}`,
+			week: "This week",
+			month: "This month",
+			quarter: "This quarter",
+			year: "This year",
+		},
+		since: (close: string): string => `since the close on ${close}`,
+		gain: "Gain",
+		gainNote: "money put in or taken out left aside",
+		yours: "Yours",
+		baseline: (b: string): string => b,
+		versus: (b: string): string => `vs ${b}`,
+		scriptsTitle: (b: string): string => `Each script’s own price, weakest against ${b} first`,
+		colMove: "Price",
+		colChange: "On what you hold",
+		behindCount: (behind: number, total: number, b: string): string =>
+			`${behind} of ${total} behind ${b}`,
+		showAll: (count: number): string => `Show all ${count}`,
+		showFewer: "Show fewer",
+		noScripts: "Nothing held now has a price to compare.",
+		noMarket: (b: string): string => `${b}’s prices are not in yet, so there is nothing to measure by.`,
+		loadFailed: "Couldn’t load how things moved lately.",
+	},
+
 	// ─── Your groups, compared ────────────────────────────────────────────
 	groups: {
 		title: "Your groups, compared",

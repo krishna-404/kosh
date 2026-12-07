@@ -17,10 +17,11 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Caveats } from "../components/Caveats";
 import { PeriodToggle } from "../components/PeriodToggle";
 import { ScopePicker, useMyGroups, useScopeLabel } from "../components/ScopePicker";
-import { useCharges, useFno, useGroupsCompared, useHoldings, useReturns } from "../money.queries";
+import { useCharges, useFno, useGroupsCompared, useHoldings, useMoves, useReturns } from "../money.queries";
 import { ChargesCard } from "../overview/ChargesCard";
 import { FnoCard } from "../overview/FnoCard";
 import { GroupsCompared } from "../overview/GroupsCompared";
+import { LatelyCard } from "../overview/LatelyCard";
 import { MoneyMoved } from "../overview/MoneyMoved";
 import { NoStatements, Welcome } from "../overview/NothingYet";
 import { OverviewHero } from "../overview/OverviewHero";
@@ -35,8 +36,8 @@ const stack = { display: "flex", flexDirection: "column", gap: { xs: 2, md: 2.75
 
 /**
  * Overview: what the selection is worth, how it has done against the same
- * money in the person's baseline and the other benchmarks, how the money
- * moved, which scripts did most either way (above the costs: it matters
+ * money in the person's baseline and the other benchmarks, how it and each
+ * script moved lately (day to year), how the money moved, which scripts did most either way (above the costs: it matters
  * more), what trading cost, and the person's groups side by side. Every
  * figure is the server's; this page only lays them out and says what stands
  * behind them.
@@ -67,6 +68,7 @@ export default function OverviewPage() {
 
 	const returns = useReturns(scope, period);
 	const holdings = useHoldings(scope);
+	const moves = useMoves(scope);
 	const charges = useCharges(scope, period);
 	const fno = useFno(scope, period);
 	const compared = useGroupsCompared(period);
@@ -133,6 +135,15 @@ export default function OverviewPage() {
 					scopeLabel={data.scope.label}
 					phone={phone}
 					wide={wide}
+				/>
+				<LatelyCard
+					moves={moves.data}
+					isPending={moves.isPending}
+					failed={moves.isError ? errorWords(moves.error, OVERVIEW.lately.loadFailed) : null}
+					onRetry={() => void moves.refetch()}
+					stale={moves.isPlaceholderData && !stale}
+					search={scopeSearch(scope, period)}
+					phone={phone}
 				/>
 				<MoneyMoved
 					moved={data.moved}
