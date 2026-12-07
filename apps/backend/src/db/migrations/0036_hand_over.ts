@@ -10,21 +10,36 @@ change(async (db) => {
 			id: t.string(26).primaryKey(),
 			personId: t
 				.string(26)
-				.foreignKey("persons", "id", { onUpdate: "RESTRICT", onDelete: "CASCADE" })
+				.foreignKey("persons", "id", {
+					onUpdate: "RESTRICT",
+					onDelete: "CASCADE",
+				})
 				.nullable(),
 			accountId: t
 				.string(26)
-				.foreignKey("broker_accounts", "id", { onUpdate: "RESTRICT", onDelete: "CASCADE" })
+				.foreignKey("broker_accounts", "id", {
+					onUpdate: "RESTRICT",
+					onDelete: "CASCADE",
+				})
 				.nullable(),
-			fromUserId: t.uuid().foreignKey("users", "id", { onUpdate: "RESTRICT", onDelete: "RESTRICT" }),
-			toUserId: t.uuid().foreignKey("users", "id", { onUpdate: "RESTRICT", onDelete: "RESTRICT" }),
+			fromUserId: t.uuid().foreignKey("users", "id", {
+				onUpdate: "RESTRICT",
+				onDelete: "RESTRICT",
+			}),
+			toUserId: t.uuid().foreignKey("users", "id", {
+				onUpdate: "RESTRICT",
+				onDelete: "RESTRICT",
+			}),
 			keepView: t.boolean().default(false),
 			expiresAt: t.timestamp(),
 			endedAt: t.timestamp().nullable(),
 			endReason: t.string(12).nullable(),
 			...t.timestamps(),
 		}),
-		(t) => [t.index(["toUserId", "endedAt"]), t.index(["fromUserId", "endedAt"])],
+		(t) => [
+			t.index(["toUserId", "endedAt"]),
+			t.index(["fromUserId", "endedAt"]),
+		],
 	);
 });
 

@@ -21,7 +21,10 @@ change(async (db) => {
 			note: t.string(200).nullable(),
 			createdByUserId: t
 				.uuid()
-				.foreignKey("users", "id", { onUpdate: "RESTRICT", onDelete: "SET NULL" })
+				.foreignKey("users", "id", {
+					onUpdate: "RESTRICT",
+					onDelete: "SET NULL",
+				})
 				.nullable(),
 			...t.timestamps(),
 		}),

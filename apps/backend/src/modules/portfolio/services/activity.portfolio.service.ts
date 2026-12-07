@@ -213,16 +213,25 @@ export async function listActivity(
 	// A hand-over shows once, as the end of the giver's owner row (ended
 	// `handed_over` by whoever took it): that row is the one both sides can
 	// read. The new owner's row and the giver's View after it are told with it.
-	const handOverKey = (g: { accountId: string | null; personId: string | null }, from: string, to: string) =>
-		`${g.accountId ?? ""}:${g.personId ?? ""}:${from}:${to}`;
+	const handOverKey = (
+		g: { accountId: string | null; personId: string | null },
+		from: string,
+		to: string,
+	) => `${g.accountId ?? ""}:${g.personId ?? ""}:${from}:${to}`;
 	const handedOver = new Map(
 		grants
-			.filter((g) => g.endReason === "handed_over" && g.userId && g.revokedByUserId)
-			.map((g) => [handOverKey(g, g.userId as string, g.revokedByUserId as string), g.id]),
+			.filter(
+				(g) => g.endReason === "handed_over" && g.userId && g.revokedByUserId,
+			)
+			.map((g) => [
+				handOverKey(g, g.userId as string, g.revokedByUserId as string),
+				g.id,
+			]),
 	);
 	const viewKept = new Set(
 		grants.flatMap((g) =>
-			g.supersedesGrantId && byId.get(g.supersedesGrantId)?.endReason === "handed_over"
+			g.supersedesGrantId &&
+			byId.get(g.supersedesGrantId)?.endReason === "handed_over"
 				? [g.supersedesGrantId]
 				: [],
 		),

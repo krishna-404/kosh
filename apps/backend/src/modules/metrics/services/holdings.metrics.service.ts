@@ -32,7 +32,6 @@ import type { TradePoint } from "./series.types.metrics";
 // unless they chose another) — so it is plain which
 // holdings carried the selection and which held it back.
 
-
 type AssetClass = Holding["assetClass"];
 const assetClassOf = (
 	kind: string,

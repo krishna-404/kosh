@@ -34,9 +34,19 @@ export async function listEntries(accountId: string): Promise<AssetEntries> {
 	const rows = await db.assetEntries
 		.where({ accountId })
 		.order({ entryDate: "DESC", createdAt: "DESC" })
-		.select("id", "kind", "entryDate", "amount", "note", "createdAt", "createdByUserId");
+		.select(
+			"id",
+			"kind",
+			"entryDate",
+			"amount",
+			"note",
+			"createdAt",
+			"createdByUserId",
+		);
 	const userIds = [
-		...new Set(rows.flatMap((r) => (r.createdByUserId ? [r.createdByUserId] : []))),
+		...new Set(
+			rows.flatMap((r) => (r.createdByUserId ? [r.createdByUserId] : [])),
+		),
 	];
 	const names = new Map(
 		userIds.length === 0

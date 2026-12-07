@@ -2,7 +2,10 @@ import { db } from "@backend/db/db";
 import { assetsRouter } from "@backend/modules/assets/assets.router";
 import { moneyRouter } from "@backend/modules/metrics/money.router";
 import { assetValues } from "@backend/modules/metrics/services/assets.metrics";
-import { dayRange, useFixedToday } from "@backend/modules/metrics/services/dates.metrics";
+import {
+	dayRange,
+	useFixedToday,
+} from "@backend/modules/metrics/services/dates.metrics";
 import { clearSeriesCache } from "@backend/modules/metrics/services/series.metrics.service";
 import { accessRouter } from "@backend/modules/portfolio/access.router";
 import { portfolioRouter } from "@backend/modules/portfolio/portfolio.router";
@@ -60,9 +63,12 @@ describe("Hand-entered assets", () => {
 		if (!defaultContext) throw new Error("defaultContext not initialized");
 		unfix = useFixedToday("2025-01-01");
 		clearSeriesCache();
-		await db.users.where({ id: defaultContext.user.id }).update({ emailVerified: true });
+		await db.users
+			.where({ id: defaultContext.user.id })
+			.update({ emailVerified: true });
 		anil = as(defaultContext);
-		const holder = (await anil.portfolio.createPerson({ displayName: "Anil" })).id;
+		const holder = (await anil.portfolio.createPerson({ displayName: "Anil" }))
+			.id;
 		deposit = (
 			await anil.portfolio.createAccount({
 				personId: holder,
@@ -101,7 +107,9 @@ describe("Hand-entered assets", () => {
 			["in", "2024-01-01", "100000.00"],
 		]);
 		const directory = await anil.portfolio.directory();
-		expect(directory.accounts.find((a) => a.id === deposit)?.assetKind).toBe("fixed_deposit");
+		expect(directory.accounts.find((a) => a.id === deposit)?.assetKind).toBe(
+			"fixed_deposit",
+		);
 	});
 
 	it("works out its return from the money in and out and the value entered", async () => {
@@ -116,7 +124,8 @@ describe("Hand-entered assets", () => {
 			{ date: "2024-10-01", amount: 2000 },
 			{ date: "2025-01-01", amount: 160000 },
 		]);
-		if (expected.status !== "converged") throw new Error("fixture should have a return");
+		if (expected.status !== "converged")
+			throw new Error("fixture should have a return");
 		expect(r.xirr).toBeCloseTo(expected.rate, 6);
 		expect(r.flags.unpricedHoldings).toBe(0);
 	});
@@ -124,7 +133,9 @@ describe("Hand-entered assets", () => {
 	it("shows in Holdings as one line, valued on the day it was last entered", async () => {
 		const h = await anil.money.holdings(scope());
 		expect(h.total).toBe("160000.00");
-		expect(h.byClass).toEqual([{ assetClass: "deposits", value: "160000.00", weight: 1 }]);
+		expect(h.byClass).toEqual([
+			{ assetClass: "deposits", value: "160000.00", weight: 1 },
+		]);
 		expect(h.flags.unpricedHoldings).toBe(0);
 		expect(h.pricesAsOf).toBeNull();
 		const [line] = h.holdings;
@@ -133,12 +144,17 @@ describe("Hand-entered assets", () => {
 			name: "SBI fixed deposit",
 			invested: "150000.00",
 			gain: "12000.00",
-			asset: { accountId: deposit, kind: "fixed_deposit", valuedOn: "2024-12-31" },
+			asset: {
+				accountId: deposit,
+				kind: "fixed_deposit",
+				valuedOn: "2024-12-31",
+			},
 		});
 	});
 
 	it("gives no return before a value is entered", async () => {
-		const holder = (await anil.portfolio.createPerson({ displayName: "Riya" })).id;
+		const holder = (await anil.portfolio.createPerson({ displayName: "Riya" }))
+			.id;
 		const bond = (
 			await anil.portfolio.createAccount({
 				personId: holder,
@@ -147,8 +163,15 @@ describe("Hand-entered assets", () => {
 				label: "REC bond",
 			})
 		).id;
-		await anil.assets.add({ accountId: bond, kind: "in", date: "2024-06-01", amount: 50000 });
-		const h = await anil.money.holdings({ scope: { kind: "account", id: bond } });
+		await anil.assets.add({
+			accountId: bond,
+			kind: "in",
+			date: "2024-06-01",
+			amount: 50000,
+		});
+		const h = await anil.money.holdings({
+			scope: { kind: "account", id: bond },
+		});
 		expect(h.holdings[0]).toMatchObject({
 			value: "50000.00",
 			xirr: null,
@@ -170,43 +193,97 @@ describe("Hand-entered assets", () => {
 		const viewer = await signUp();
 		const editor = await signUp();
 		const stranger = await signUp();
-		await anil.access.grant({ target: { accountId: deposit }, email: viewer.email, level: "view" });
-		await anil.access.grant({ target: { accountId: deposit }, email: editor.email, level: "edit" });
+		await anil.access.grant({
+			target: { accountId: deposit },
+			email: viewer.email,
+			level: "view",
+		});
+		await anil.access.grant({
+			target: { accountId: deposit },
+			email: editor.email,
+			level: "edit",
+		});
 
-		expect((await viewer.assets.entries({ accountId: deposit })).entries).toHaveLength(5);
+		expect(
+			(await viewer.assets.entries({ accountId: deposit })).entries,
+		).toHaveLength(5);
 		await expect(
-			viewer.assets.add({ accountId: deposit, kind: "in", date: "2024-12-01", amount: 1 }),
+			viewer.assets.add({
+				accountId: deposit,
+				kind: "in",
+				date: "2024-12-01",
+				amount: 1,
+			}),
 		).rejects.toMatchObject({ status: 403 });
-		const entryId = (await viewer.assets.entries({ accountId: deposit })).entries[0]?.id ?? "";
-		await expect(viewer.assets.remove({ entryId })).rejects.toMatchObject({ status: 403 });
+		const entryId =
+			(await viewer.assets.entries({ accountId: deposit })).entries[0]?.id ??
+			"";
+		await expect(viewer.assets.remove({ entryId })).rejects.toMatchObject({
+			status: 403,
+		});
 
-		await editor.assets.add({ accountId: deposit, kind: "in", date: "2024-12-01", amount: 1 });
-		expect((await editor.assets.entries({ accountId: deposit })).entries).toHaveLength(6);
+		await editor.assets.add({
+			accountId: deposit,
+			kind: "in",
+			date: "2024-12-01",
+			amount: 1,
+		});
+		expect(
+			(await editor.assets.entries({ accountId: deposit })).entries,
+		).toHaveLength(6);
 
 		// Someone it is not shared with cannot tell it is there.
-		await expect(stranger.assets.entries({ accountId: deposit })).rejects.toMatchObject({
+		await expect(
+			stranger.assets.entries({ accountId: deposit }),
+		).rejects.toMatchObject({
 			status: 404,
 		});
-		await expect(stranger.assets.remove({ entryId })).rejects.toMatchObject({ status: 404 });
+		await expect(stranger.assets.remove({ entryId })).rejects.toMatchObject({
+			status: 404,
+		});
 		await expect(
-			stranger.assets.add({ accountId: deposit, kind: "in", date: "2024-12-01", amount: 1 }),
+			stranger.assets.add({
+				accountId: deposit,
+				kind: "in",
+				date: "2024-12-01",
+				amount: 1,
+			}),
 		).rejects.toMatchObject({ status: 404 });
-		expect((await anil.assets.entries({ accountId: deposit })).entries).toHaveLength(6);
+		expect(
+			(await anil.assets.entries({ accountId: deposit })).entries,
+		).toHaveLength(6);
 	});
 
 	it("refuses entries on an account a broker reports, and money in of nothing", async () => {
-		const holder = (await anil.portfolio.createPerson({ displayName: "Riya" })).id;
+		const holder = (await anil.portfolio.createPerson({ displayName: "Riya" }))
+			.id;
 		const broker = (
-			await anil.portfolio.createAccount({ personId: holder, broker: "zerodha", label: "Riya" })
+			await anil.portfolio.createAccount({
+				personId: holder,
+				broker: "zerodha",
+				label: "Riya",
+			})
 		).id;
 		await expect(
-			anil.assets.add({ accountId: broker, kind: "in", date: "2024-12-01", amount: 5 }),
+			anil.assets.add({
+				accountId: broker,
+				kind: "in",
+				date: "2024-12-01",
+				amount: 5,
+			}),
 		).rejects.toMatchObject({ status: 404 });
-		await expect(anil.assets.entries({ accountId: broker })).rejects.toMatchObject({
+		await expect(
+			anil.assets.entries({ accountId: broker }),
+		).rejects.toMatchObject({
 			status: 404,
 		});
 		await expect(
-			anil.assets.add({ accountId: deposit, kind: "in", date: "2024-12-01", amount: 0 }),
+			anil.assets.add({
+				accountId: deposit,
+				kind: "in",
+				date: "2024-12-01",
+				amount: 0,
+			}),
 		).rejects.toThrow();
 	});
 });

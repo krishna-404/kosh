@@ -1,7 +1,11 @@
 import { db } from "@backend/db/db";
 import type { AssetKind } from "@connected-repo/zod-schemas/kosh/assets.zod";
 import { dayRange } from "./dates.metrics";
-import type { AccountSeries, DatedAmount, ExternalFlow } from "./series.types.metrics";
+import type {
+	AccountSeries,
+	DatedAmount,
+	ExternalFlow,
+} from "./series.types.metrics";
 
 // The day-by-day series of something no broker reports, from what the person
 // entered. Its value on a day is the newest value entered on or before it,
@@ -69,7 +73,12 @@ export async function buildAssetSeries(
 		if (e.kind === "in")
 			flows.push({ id: e.id, date: e.date, amount: e.amount, what: "deposit" });
 		else if (e.kind === "out")
-			flows.push({ id: e.id, date: e.date, amount: -e.amount, what: "withdrawal" });
+			flows.push({
+				id: e.id,
+				date: e.date,
+				amount: -e.amount,
+				what: "withdrawal",
+			});
 		else if (e.kind === "income") {
 			flows.push({ id: e.id, date: e.date, amount: -e.amount, what: "income" });
 			interest.push({ date: e.date, amount: e.amount });

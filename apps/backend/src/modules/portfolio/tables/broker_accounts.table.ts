@@ -25,7 +25,10 @@ export class BrokerAccountTable extends BaseTable {
 			brokerName: t.string(60).nullable(),
 			label: t.string(),
 			/** Set for something no broker reports (a bond, a property): its value comes from `asset_entries`. */
-			assetKind: t.string(20).narrowType((t) => t<AssetKind>()).nullable(),
+			assetKind: t
+				.string(20)
+				.narrowType((t) => t<AssetKind>())
+				.nullable(),
 			createdByUserId: t
 				.uuid()
 				.foreignKey("users", "id", {

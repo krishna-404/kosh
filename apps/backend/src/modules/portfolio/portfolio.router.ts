@@ -113,7 +113,9 @@ const createAccount = rpcPortfolioProcedure
 			// A hand-entered asset has no broker: it is kept as "manual", told apart by its kind.
 			broker: input.assetKind ? "manual" : input.broker,
 			brokerName:
-				!input.assetKind && input.broker === "manual" ? (input.brokerName ?? null) : null,
+				!input.assetKind && input.broker === "manual"
+					? (input.brokerName ?? null)
+					: null,
 			assetKind: input.assetKind ?? null,
 			label: input.label,
 			createdByUserId: user.id,

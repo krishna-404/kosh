@@ -24,7 +24,10 @@ const CLASS_OF: Record<AssetKind, Holding["assetClass"]> = {
 
 export function assetHoldings(
 	selection: Selection,
-	labels: Map<string, { label: string; broker: Holding["heldIn"][number]["broker"] }>,
+	labels: Map<
+		string,
+		{ label: string; broker: Holding["heldIn"][number]["broker"] }
+	>,
 	baselineCloses: CloseSeries | undefined,
 ): Holding[] {
 	const today = selection.today;
@@ -45,7 +48,10 @@ export function assetHoldings(
 			const index = closeOnOrAfter(baselineCloses, f.date);
 			if (index) units += f.amount / index;
 		}
-		const closeOut = (terminal: number): Flow[] => [...flows, { date: today, amount: terminal }];
+		const closeOut = (terminal: number): Flow[] => [
+			...flows,
+			{ date: today, amount: terminal },
+		];
 		// Before any value is entered it is worth what went in: that says nothing about a return.
 		const valued = s.asset.valuedOn !== null;
 		const benchmarkValue =
@@ -66,7 +72,8 @@ export function assetHoldings(
 			invested: money(putIn),
 			gain: money(value + back - putIn),
 			xirr: valued ? rate(closeOut(value)) : null,
-			benchmarkXirr: benchmarkValue === null ? null : rate(closeOut(benchmarkValue)),
+			benchmarkXirr:
+				benchmarkValue === null ? null : rate(closeOut(benchmarkValue)),
 			benchmarkValue: benchmarkValue === null ? null : money(benchmarkValue),
 			effect: benchmarkValue === null ? null : money(value - benchmarkValue),
 			heldIn: [
@@ -80,7 +87,11 @@ export function assetHoldings(
 				},
 			],
 			sold: value <= 0 && back > 0,
-			asset: { accountId: s.accountId, kind: s.asset.kind, valuedOn: s.asset.valuedOn },
+			asset: {
+				accountId: s.accountId,
+				kind: s.asset.kind,
+				valuedOn: s.asset.valuedOn,
+			},
 		});
 	}
 	return out;
