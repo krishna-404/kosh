@@ -222,7 +222,7 @@ describe("What NSE announced", () => {
 	});
 
 	it("takes shares cancelled under an insolvency plan as lost, from the day they were", async () => {
-		const boss = await signUpSuperadmin();
+		const boss = await signUpSuperadmin("superadmin-announcements@kosh.test");
 		await boss.actions.review.create({
 			instrumentId: alphax,
 			actionType: "extinguishment",
@@ -273,7 +273,7 @@ describe("What NSE announced", () => {
 				brokerRef: ref,
 				rawRow: {},
 			});
-		const boss = await signUpSuperadmin();
+		const boss = await signUpSuperadmin("superadmin-announcements@kosh.test");
 		const waiting = async () =>
 			(await boss.actions.review.list({ state: "review" })).filter(
 				(r) => r.share.id === betax.id,
@@ -370,7 +370,7 @@ describe("What NSE announced", () => {
 
 	it("sends a share that became another company's, with no announcement, to Kosh's team as a merger", async () => {
 		await swappedFor("1725");
-		const boss = await signUpSuperadmin();
+		const boss = await signUpSuperadmin("superadmin-announcements@kosh.test");
 		const waiting = (
 			await boss.actions.review.list({ state: "review" })
 		).filter((r) => r.share.id === alphax);
@@ -455,7 +455,7 @@ describe("What NSE announced", () => {
 
 	it("proposes no ratio for a swap no whole-number ratio explains", async () => {
 		await swappedFor("1723");
-		const boss = await signUpSuperadmin();
+		const boss = await signUpSuperadmin("superadmin-announcements@kosh.test");
 		const waiting = (
 			await boss.actions.review.list({ state: "review" })
 		).filter((r) => r.share.id === alphax);
@@ -484,7 +484,7 @@ describe("What NSE announced", () => {
 			"ALPHAX's record date for the scheme: 2024-11-18",
 		);
 		// Nothing waits for Kosh's team, and the holder holds GAMMAX with what ALPHAX cost.
-		const boss = await signUpSuperadmin();
+		const boss = await signUpSuperadmin("superadmin-announcements@kosh.test");
 		expect(
 			(await boss.actions.review.list({ state: "review" })).filter(
 				(r) => r.share.id === alphax,

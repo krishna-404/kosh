@@ -56,7 +56,7 @@ describe("Kosh's team", () => {
 
 	beforeEach(async () => {
 		vi.mocked(tbus.publish).mockClear();
-		boss = (await signUpSuperadmin()).id;
+		boss = (await signUpSuperadmin("superadmin-team@kosh.test")).id;
 	});
 
 	it("tells the team once when a source fails twice running, and again only after it worked", async () => {

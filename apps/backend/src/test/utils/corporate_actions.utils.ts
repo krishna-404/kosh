@@ -87,13 +87,24 @@ export async function syncCorporateActions(today = "2025-01-01") {
 	};
 }
 
-/** The one person `.env.test` names as a superadmin, with the review desk. */
-export async function signUpSuperadmin() {
-	const first = await createUserAndLogin({ email: "superadmin@kosh.test" });
+/** The superadmin addresses `.env.test` lists, one per test file that needs one. */
+type SuperadminAddress =
+	| "superadmin-actions@kosh.test"
+	| "superadmin-announcements@kosh.test"
+	| "superadmin-team@kosh.test";
+
+/**
+ * A superadmin `.env.test` names, with the review desk. Each test file takes
+ * an address of its own: files run side by side, each in one transaction, so
+ * two signing up the same address wait on each other — and deadlock when one
+ * also holds a row (a stored feed page) the other is about to write.
+ */
+export async function signUpSuperadmin(email: SuperadminAddress) {
+	const first = await createUserAndLogin({ email });
 	await db.users.where({ id: first.user.id }).update({ emailVerified: true });
 	// A fresh sign-in, so the session carries the confirmed address.
 	const session = await userLogin({
-		email: "superadmin@kosh.test",
+		email,
 		password: "password123",
 	});
 	return {

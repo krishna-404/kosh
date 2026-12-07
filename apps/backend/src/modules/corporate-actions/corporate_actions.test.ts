@@ -245,7 +245,7 @@ describe("Corporate actions", () => {
 		);
 		await syncCorporateActions();
 		expect((await holding())?.quantity).toBe("150");
-		const boss = await signUpSuperadmin();
+		const boss = await signUpSuperadmin("superadmin-actions@kosh.test");
 		const [item] = await boss.actions.review.list({ state: "review" });
 		expect(item).toMatchObject({
 			actionType: "bonus",
@@ -269,7 +269,7 @@ describe("Corporate actions", () => {
 			anil.actions.review.list({ state: "review" }),
 		).rejects.toMatchObject({ code: "FORBIDDEN" });
 		expect(await anil.actions.canReview()).toEqual({ canReview: false });
-		const boss = await signUpSuperadmin();
+		const boss = await signUpSuperadmin("superadmin-actions@kosh.test");
 		expect(await boss.actions.canReview()).toEqual({ canReview: true });
 		const [item] = await boss.actions.review.list({ state: "review" });
 		expect(item).toMatchObject({
@@ -306,7 +306,7 @@ describe("Corporate actions", () => {
 		];
 		expect(await syncCorporateActions()).toMatchObject({ applied: 0 });
 		expect((await holding())?.quantity).toBe("150");
-		const boss = await signUpSuperadmin();
+		const boss = await signUpSuperadmin("superadmin-actions@kosh.test");
 		const [item] = await boss.actions.review.list({ state: "review" });
 		expect(item?.stateReason).toContain("NSE's prices do not show ×10");
 	});
@@ -318,7 +318,7 @@ describe("Corporate actions", () => {
 		await pricesShowTheBonus();
 		await syncCorporateActions();
 		expect((await holding())?.quantity).toBe("150");
-		const boss = await signUpSuperadmin();
+		const boss = await signUpSuperadmin("superadmin-actions@kosh.test");
 		const [item] = await boss.actions.review.list({ state: "review" });
 		expect(item).toMatchObject({
 			quantityFactor: null,
@@ -406,7 +406,7 @@ describe("Corporate actions", () => {
 		});
 		expect((await holding())?.quantity).toBe("250");
 
-		const boss = await signUpSuperadmin();
+		const boss = await signUpSuperadmin("superadmin-actions@kosh.test");
 		const [evidence] = await boss.actions.review.list({ state: "review" });
 		expect(evidence).toMatchObject({
 			actionType: "share_credit",
@@ -510,7 +510,7 @@ describe("Corporate actions", () => {
 			),
 		);
 
-		const boss = await signUpSuperadmin();
+		const boss = await signUpSuperadmin("superadmin-actions@kosh.test");
 		await boss.actions.review.create({
 			instrumentId: alphax,
 			actionType: "bonus",
@@ -562,7 +562,7 @@ describe("Corporate actions", () => {
 	it("moves a merged holding to the company it became, carrying what was paid for it", async () => {
 		announcements = [];
 		await syncCorporateActions();
-		const boss = await signUpSuperadmin();
+		const boss = await signUpSuperadmin("superadmin-actions@kosh.test");
 		// BETAX is listed, but nobody has held it yet: the superadmin makes it known.
 		const betax = (
 			await db.instruments
