@@ -30,7 +30,7 @@ const showsMoney = (pathname: string, search: string): boolean => {
 	if (pathname === ROUTES.overview) return true;
 	if (pathname.startsWith(`${ROUTES.accounts}/`))
 		return !RECORD_TABS.has(new URLSearchParams(search).get(TAB_PARAM) ?? "");
-	return [ROUTES.holdings, ROUTES.sectors, ROUTES.groups].some((p) => pathname.startsWith(p));
+	return [ROUTES.holdings, ROUTES.pnl, ROUTES.sectors, ROUTES.groups].some((p) => pathname.startsWith(p));
 };
 
 /**

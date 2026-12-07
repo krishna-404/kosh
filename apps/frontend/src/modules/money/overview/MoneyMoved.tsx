@@ -10,6 +10,7 @@ import type { Returns } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { baselineWords } from "@frontend/copy/baseline.copy";
 import { INFO, type Note } from "@frontend/copy/info.copy";
 import { OVERVIEW } from "@frontend/copy/overview.copy";
+import { PNL } from "@frontend/copy/pnl.copy";
 import { benchmarkTone } from "@frontend/modules/account/account.utils";
 import type { ReactNode } from "react";
 import { Link as RouterLink } from "react-router";
@@ -26,6 +27,8 @@ interface MoneyMovedProps {
 	cashFlowsPath: string | null;
 	/** Drawn as a section of the card that holds the chart, not as a card of its own. */
 	inside?: boolean;
+	/** The Profit and loss page for the same selection, linked after what the gain was made of. */
+	pnlPath?: string;
 }
 
 const W = OVERVIEW.moved;
@@ -118,7 +121,7 @@ const Frame = ({ inside, link, children }: { inside: boolean; link: ReactNode; c
 		</SectionCard>
 	);
 
-export const MoneyMoved = ({ moved, baseline, from, cashFlowsPath, inside = false }: MoneyMovedProps) => {
+export const MoneyMoved = ({ moved, baseline, from, cashFlowsPath, inside = false, pnlPath }: MoneyMovedProps) => {
 	const story = moneyStory(moved);
 	const link = cashFlowsPath && (
 		<Link
@@ -315,6 +318,16 @@ export const MoneyMoved = ({ moved, baseline, from, cashFlowsPath, inside = fals
 							/>
 						</Box>
 					))}
+					{pnlPath && (
+						<Link
+							component={RouterLink}
+							to={pnlPath}
+							variant="body2"
+							sx={{ display: "inline-flex", alignItems: "center", minHeight: 44, my: -1, ml: { sm: "auto" } }}
+						>
+							{PNL.seeWhere}
+						</Link>
+					)}
 				</Box>
 			</Box>
 		</Frame>

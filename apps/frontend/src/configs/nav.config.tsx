@@ -5,6 +5,7 @@ import {
 	IconGroup,
 	IconInbox,
 	IconOverview,
+	IconProfitLoss,
 	IconRefresh,
 	IconSectors,
 	IconShield,
@@ -37,6 +38,7 @@ const navSections: NavSection[] = [
 		items: [
 			{ label: NAV.overview, path: ROUTES.overview, icon: <IconOverview />, tab: true },
 			{ label: NAV.holdings, path: ROUTES.holdings, icon: <IconTrend />, tab: true },
+			{ label: NAV.pnl, path: ROUTES.pnl, icon: <IconProfitLoss /> },
 			{ label: NAV.sectors, path: ROUTES.sectors, icon: <IconSectors /> },
 			{ label: NAV.groups, path: ROUTES.groups, icon: <IconGroup />, tab: true },
 		],

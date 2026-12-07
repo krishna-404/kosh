@@ -8,6 +8,7 @@ import { expect, test } from './fixtures';
 const DESTINATIONS = [
   { link: 'Overview', path: '/overview' },
   { link: 'Holdings', path: '/holdings' },
+  { link: 'Profit and loss', path: '/profit-and-loss' },
   { link: 'Groups', path: '/groups' },
   { link: /^Accounts/, path: '/accounts', title: 'Accounts and people' },
   { link: 'Shared with me', path: '/shared' },

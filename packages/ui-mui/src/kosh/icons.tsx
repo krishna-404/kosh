@@ -8,6 +8,7 @@ export { default as IconBank } from "@mui/icons-material/AccountBalanceOutlined"
 export { default as IconAccounts } from "@mui/icons-material/AccountBalanceWalletOutlined";
 export { default as IconAdd } from "@mui/icons-material/AddRounded";
 export { default as IconBack } from "@mui/icons-material/ArrowBackRounded";
+export { default as IconProfitLoss } from "@mui/icons-material/BalanceOutlined";
 export { default as IconBolt } from "@mui/icons-material/BoltRounded";
 export { default as IconDevice } from "@mui/icons-material/BrightnessAutoOutlined";
 export { default as IconCalc } from "@mui/icons-material/CalculateOutlined";

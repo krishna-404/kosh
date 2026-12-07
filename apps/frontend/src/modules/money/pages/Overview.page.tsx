@@ -9,7 +9,7 @@ import { Page } from "@frontend/components/layout/Page";
 import { useSessionInfo } from "@frontend/contexts/UserContext";
 import { FNO } from "@frontend/copy/fno.copy";
 import { MONEY } from "@frontend/copy/money.copy";
-import { accountTabPath, NAV } from "@frontend/copy/nav.copy";
+import { accountTabPath, NAV, ROUTES } from "@frontend/copy/nav.copy";
 import { OVERVIEW } from "@frontend/copy/overview.copy";
 import { useDirectory } from "@frontend/modules/access/people.queries";
 import { errorWords, firstNameOf, possessive } from "@frontend/modules/access/people.utils";
@@ -160,6 +160,7 @@ export default function OverviewPage() {
 						baseline={data.benchmarks[0]}
 						from={data.window.from}
 						cashFlowsPath={scope.kind === "account" ? accountTabPath(scope.id, "cash") : null}
+						pnlPath={`${ROUTES.pnl}${scopeSearch(scope)}`}
 					/>
 				</SameMoneyCard>
 				<ScriptLists
