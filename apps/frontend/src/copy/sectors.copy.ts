@@ -14,6 +14,8 @@ export const SECTORS = {
 			: behind === total
 				? `${total === 1 ? "It" : `All ${total}`} did worse than ${b}`
 				: `${behind} of ${total} did worse than ${b}`,
+	/** A script whose prices start inside the period: "Compared from its first price, 28 Jun 2024". */
+	since: (date: string): string => `Compared from its first price, ${date}`,
 	colSector: "Sector",
 	colMove: "Price change",
 	colAgainst: (b: string): string => `Against ${b}`,

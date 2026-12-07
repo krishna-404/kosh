@@ -141,6 +141,11 @@ Rules, enforced by `yarn lint:design` (blocking in CI):
   grid under their sectors (`sectors/sector_groups.utils.ts`); a sector's line against its
   index and the baseline is `SectorAgainst`. A gap in points with its word is `Gap`
   (`modules/money/components/Gap.tsx`).
+- The Overview and an account's Returns tab compare with the same money in one card
+  (`account/tabs/returns/SameMoneyCard.tsx`): the chart, a line per baseline (would
+  be, a year, the gap as a bar and in rupees) and, inside it, how the money moved
+  (`MoneyMoved` with `inside`). The ahead/behind lists follow it, each ending in
+  "See all N", a link to Holdings' matching tab (`standingSearch`).
 - Comparisons are against the person's main baseline: the server puts it
   first in `benchmarks`; words take its name from `useBaseline()`
   (`modules/money/baseline.queries.ts`), so copy that says "ahead of" takes it

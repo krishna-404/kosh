@@ -160,6 +160,13 @@ export const standingOf = (benchmark: Benchmark, pricesLoading: boolean): Standi
 	return { ...base, state: ahead > 0 ? "ahead" : "behind", amount: Math.abs(ahead) };
 };
 
+/** Why a baseline has no figure beside the person's money, in a few words. */
+export const whyNoFigure = (s: Standing): string => {
+	if (s.state !== "none") return "";
+	if (s.why === "startsLater") return OVERVIEW.noFigureStartsLater(s.name, formatDate(s.from));
+	return s.why === "loading" ? OVERVIEW.noFigureLoading(s.name) : OVERVIEW.noFigure(s.name);
+};
+
 /** A run of words; `strong` runs are the figures, set in bold. */
 interface Segment {
 	text: string;

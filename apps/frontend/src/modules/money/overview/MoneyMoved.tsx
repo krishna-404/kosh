@@ -11,6 +11,7 @@ import { baselineWords } from "@frontend/copy/baseline.copy";
 import { INFO, type Note } from "@frontend/copy/info.copy";
 import { OVERVIEW } from "@frontend/copy/overview.copy";
 import { benchmarkTone } from "@frontend/modules/account/account.utils";
+import type { ReactNode } from "react";
 import { Link as RouterLink } from "react-router";
 import { Explain } from "../components/Explain";
 import { type GainSource, hasFigure, moneyStory, roundsToZero, shortName } from "./overview.utils";
@@ -23,6 +24,8 @@ interface MoneyMovedProps {
 	from: string;
 	/** Where every deposit and withdrawal is listed; null when the selection is not one account. */
 	cashFlowsPath: string | null;
+	/** Drawn as a section of the card that holds the chart, not as a card of its own. */
+	inside?: boolean;
 }
 
 const W = OVERVIEW.moved;
@@ -96,7 +99,25 @@ const versusRow = (
  * how much longer it is than the third. Then where the gain came from, in one line. Short forms on the card; the exact
  * rupees are on hover and in the ⓘ beside the answer.
  */
-export const MoneyMoved = ({ moved, baseline, from, cashFlowsPath }: MoneyMovedProps) => {
+/** Its own card, or (`inside`) a section of the card that holds the chart. */
+const Frame = ({ inside, link, children }: { inside: boolean; link: ReactNode; children: ReactNode }) =>
+	inside ? (
+		<Box component="section" sx={{ borderTop: 1, borderColor: "divider", pt: 2.5 }}>
+			<Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 2, mb: 1.5 }}>
+				<Typography variant="subtitle1" component="h3" sx={{ fontWeight: 700 }}>
+					{W.title}
+				</Typography>
+				{link}
+			</Box>
+			{children}
+		</Box>
+	) : (
+		<SectionCard title={W.title} action={link}>
+			{children}
+		</SectionCard>
+	);
+
+export const MoneyMoved = ({ moved, baseline, from, cashFlowsPath, inside = false }: MoneyMovedProps) => {
 	const story = moneyStory(moved);
 	const link = cashFlowsPath && (
 		<Link
@@ -120,9 +141,9 @@ export const MoneyMoved = ({ moved, baseline, from, cashFlowsPath }: MoneyMovedP
 
 	if (story.nothing)
 		return (
-			<SectionCard title={W.title} action={link}>
+			<Frame inside={inside} link={link}>
 				<Typography color="text.secondary">{W.nothing}</Typography>
-			</SectionCard>
+			</Frame>
 		);
 
 	const level = roundsToZero(story.made);
@@ -207,7 +228,7 @@ export const MoneyMoved = ({ moved, baseline, from, cashFlowsPath }: MoneyMovedP
 	const versus = baseline && hasFigure(baseline) ? versusRow(baseline, story.takenOut) : undefined;
 
 	return (
-		<SectionCard title={W.title} action={link}>
+		<Frame inside={inside} link={link}>
 			<Box sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
 				<Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 1, rowGap: 0.25 }}>
 					<Typography
@@ -295,6 +316,6 @@ export const MoneyMoved = ({ moved, baseline, from, cashFlowsPath }: MoneyMovedP
 					))}
 				</Box>
 			</Box>
-		</SectionCard>
+		</Frame>
 	);
 };

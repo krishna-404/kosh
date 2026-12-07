@@ -37,6 +37,12 @@ export const scriptMoveZod = z.object({
 	move: z.number().nullable(),
 	/** `move` less the baseline's move over the same days: below zero is behind. */
 	versus: z.number().nullable(),
+	/**
+	 * The close the move is from, when the script's prices start after the
+	 * period does (both it and the baseline are then measured from this day);
+	 * null when it is the period's own.
+	 */
+	since: z.string().nullable(),
 	/** What the move did to the shares held now. */
 	change: z.string().nullable(),
 	/** The sector it is in (a superadmin's choice, else its holdings statement's); null when none is known. */

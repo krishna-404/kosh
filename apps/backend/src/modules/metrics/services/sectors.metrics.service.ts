@@ -78,7 +78,7 @@ export async function getSectors(
 			? []
 			: await loadHeldScripts(selection, span?.from ?? selection.today);
 	const base = span ? priceMove(market, span.from, span.to, []) : null;
-	const moves = movesOver(held, span, base);
+	const moves = movesOver(held, span, market);
 	const indices = await indexMoves(
 		[...new Set(moves.flatMap((m) => (m.sector ? [m.sector] : [])))],
 		span,

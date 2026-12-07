@@ -11,7 +11,6 @@ import { Explain } from "@frontend/modules/money/components/Explain";
 import { FeeEffectNote } from "@frontend/modules/money/components/FeeEffectNote";
 import type { ReactNode } from "react";
 import { useBaseline } from "../baseline.queries";
-import { AheadBehind } from "./AheadBehind";
 import { hasFigure, primaryBenchmark, shortName } from "./overview.utils";
 
 interface OverviewHeroProps {
@@ -33,8 +32,9 @@ const toneOf = (rate: number | null) => (rate !== null && rate > 0 ? "pos" : "pl
 
 /**
  * The headline: what it is all worth, how it has done a year, and what the
- * same money would have done in the person's baseline — then, drawn in its
- * own card below, how far ahead of or behind each benchmark that leaves it. Under a year of history the yearly rate would
+ * same money would have done in the person's baseline. How far ahead of or
+ * behind each baseline that leaves it is drawn in the same-money card below.
+ * Under a year of history the yearly rate would
  * mislead, so the growth so far is shown instead and named as such.
  */
 export const OverviewHero = ({ returns, people, scopeLabel, phone, wide }: OverviewHeroProps) => {
@@ -43,7 +43,6 @@ export const OverviewHero = ({ returns, people, scopeLabel, phone, wide }: Overv
 	const primary = primaryBenchmark(returns.benchmarks);
 	const primaryOk = primary !== null && hasFigure(primary);
 	const baseline = useBaseline();
-	const banner = returns.benchmarks.length > 0 && <AheadBehind returns={returns} />;
 
 	/** Why the primary benchmark has no figure, in a few words. */
 	const primaryWhy =
@@ -65,8 +64,7 @@ export const OverviewHero = ({ returns, people, scopeLabel, phone, wide }: Overv
 			);
 		}
 		return (
-			<>
-				<HeroCard>
+			<HeroCard>
 					<Typography variant="caption" component="div" sx={{ fontWeight: 600 }}>
 						{scopeLabel}
 					</Typography>
@@ -78,8 +76,6 @@ export const OverviewHero = ({ returns, people, scopeLabel, phone, wide }: Overv
 					</Typography>
 					<FeeEffectNote fees={returns.fees} form="short" />
 				</HeroCard>
-				{banner}
-			</>
 		);
 	}
 
@@ -92,7 +88,6 @@ export const OverviewHero = ({ returns, people, scopeLabel, phone, wide }: Overv
 		.join(" · ");
 
 	return (
-		<>
 		<HeroCard
 			sx={{
 				display: "grid",
@@ -149,7 +144,5 @@ export const OverviewHero = ({ returns, people, scopeLabel, phone, wide }: Overv
 				/>
 			)}
 		</HeroCard>
-		{banner}
-		</>
 	);
 };

@@ -153,30 +153,15 @@ export default function OverviewPage() {
 					returns={data}
 					onSelectRange={pickRange}
 					you={scope.kind === "account" ? undefined : OVERVIEW.chartYou}
-				/>
-				<RecentMovesCard
-					moves={moves.data}
-					isPending={moves.isPending}
-					failed={moves.isError ? errorWords(moves.error, OVERVIEW.recentMoves.loadFailed) : null}
-					onRetry={() => void moves.refetch()}
-					stale={moves.isPlaceholderData && !stale}
-					search={scopeSearch(scope)}
-					phone={phone}
-				/>
-				<MoneyMoved
-					moved={data.moved}
-					baseline={data.benchmarks[0]}
-					from={data.window.from}
-					cashFlowsPath={scope.kind === "account" ? accountTabPath(scope.id, "cash") : null}
-				/>
-				<FnoCard
-					fno={fno.data}
-					isPending={fno.isPending}
-					failed={fno.isError ? errorWords(fno.error, FNO.loadFailed) : null}
-					onRetry={() => void fno.refetch()}
-					stale={fno.isPlaceholderData && !stale}
-					sharesMade={moneyStory(data.moved).made}
-				/>
+				>
+					<MoneyMoved
+							inside
+						moved={data.moved}
+						baseline={data.benchmarks[0]}
+						from={data.window.from}
+						cashFlowsPath={scope.kind === "account" ? accountTabPath(scope.id, "cash") : null}
+					/>
+				</SameMoneyCard>
 				<ScriptLists
 					holdings={holdings.data}
 					isPending={holdings.isPending}
@@ -187,6 +172,22 @@ export default function OverviewPage() {
 					search={scopeSearch(scope)}
 					phone={phone}
 					wide={wide}
+				/>
+				<RecentMovesCard
+					moves={moves.data}
+					isPending={moves.isPending}
+					failed={moves.isError ? errorWords(moves.error, OVERVIEW.recentMoves.loadFailed) : null}
+					onRetry={() => void moves.refetch()}
+					stale={moves.isPlaceholderData && !stale}
+					phone={phone}
+				/>
+				<FnoCard
+					fno={fno.data}
+					isPending={fno.isPending}
+					failed={fno.isError ? errorWords(fno.error, FNO.loadFailed) : null}
+					onRetry={() => void fno.refetch()}
+					stale={fno.isPlaceholderData && !stale}
+					sharesMade={moneyStory(data.moved).made}
 				/>
 				<ChargesCard
 					charges={charges.data}

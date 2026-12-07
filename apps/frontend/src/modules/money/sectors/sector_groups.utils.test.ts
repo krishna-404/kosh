@@ -11,7 +11,8 @@ const script = (id: string, versusIndex: number | null) => ({
 	value: "100.00",
 	move: 0.01,
 	versus: 0.01,
-	change: null,
+	since: null,
+		change: null,
 	sector: null,
 	versusIndex,
 });

@@ -75,6 +75,13 @@ export const viewFromParams = (params: URLSearchParams): ListView => {
 };
 
 /** The same address query with the view written into it; the plain list leaves nothing behind. */
+/** A link's query to Holdings showing only the scripts ahead or behind, keeping the scope it carries. */
+export const standingSearch = (search: string, standing: Standing): string => {
+	const params = new URLSearchParams(search);
+	params.set(SHOW_PARAM, standing);
+	return `?${params.toString()}`;
+};
+
 export const withView = (params: URLSearchParams, view: ListView): URLSearchParams => {
 	const next = new URLSearchParams(params);
 	if (view.filter === "all") next.delete(SHOW_PARAM);

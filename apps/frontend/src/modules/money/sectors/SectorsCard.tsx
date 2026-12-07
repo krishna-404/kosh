@@ -1,5 +1,6 @@
 import { Typography } from "@connected-repo/ui-mui/data-display/Typography";
 import { ButtonBase } from "@connected-repo/ui-mui/form/ButtonBase";
+import { formatDate } from "@connected-repo/ui-mui/format/date";
 import { DivergingBar } from "@connected-repo/ui-mui/kosh/Bars";
 import { IconChevronDown } from "@connected-repo/ui-mui/kosh/icons";
 import { Money, Percent } from "@connected-repo/ui-mui/kosh/Money";
@@ -255,6 +256,11 @@ const ScriptRow = ({ script, indexName, max, search, phone }: ScriptRowProps) =>
 				{indexName && (
 					<Typography variant="caption" component="div">
 						<Against name={indexName} value={script.versusIndex} />
+					</Typography>
+				)}
+				{script.since && (
+					<Typography variant="caption" component="div">
+						{SECTORS.since(formatDate(script.since))}
 					</Typography>
 				)}
 			</Box>

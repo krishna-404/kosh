@@ -68,7 +68,7 @@ export async function getMoves(
 		const core = coreReturns(selection, { from, to });
 		const moved = core.flows.reduce((sum, f) => sum + f.amount, 0);
 		const portfolioMove = core.twr?.cumulative ?? null;
-		const scripts: ScriptMove[] = movesOver(held, { from, to }, base);
+		const scripts: ScriptMove[] = movesOver(held, { from, to }, market);
 		const sectors = [...groupBySector(scripts)].map(([sector, list]) => {
 			const { value, move } = together(list);
 			return {

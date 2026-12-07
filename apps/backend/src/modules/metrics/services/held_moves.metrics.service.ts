@@ -65,15 +65,15 @@ export async function loadHeldScripts(
 }
 
 /**
- * Each script's price move from the close on `from` to the close on `to`,
- * and that less the baseline's move (`base`) over the same days; no move
- * without days to measure. A script with no price at all is left out: it
- * has no value to show.
+ * Each script's price move from the close on `from` (or its first close, when
+ * its prices start later: `since`) to the close on `to`, and that less the
+ * baseline's (`market`) move over the same days; no move without days to
+ * measure. A script with no price at all is left out: it has no value to show.
  */
 export function movesOver(
 	scripts: readonly HeldScript[],
 	span: { from: string; to: string } | null,
-	base: number | null,
+	market: CloseSeries | undefined,
 ): ScriptMove[] {
 	const out: ScriptMove[] = [];
 	for (const s of scripts) {
@@ -81,7 +81,19 @@ export function movesOver(
 		// Held now, priced at the latest close.
 		if (price === undefined) continue;
 		const value = s.quantity * price;
-		const move = span && priceMove(s.closes, span.from, span.to, s.factors);
+		const first = s.closes?.dates[0];
+		// Prices that start inside the period: measure from the first one.
+		const since =
+			span && first !== undefined && first > span.from && first < span.to
+				? first
+				: null;
+		const from = since ?? span?.from;
+		const move =
+			span && from !== undefined
+				? priceMove(s.closes, from, span.to, s.factors)
+				: null;
+		const base =
+			span && from !== undefined ? priceMove(market, from, span.to, []) : null;
 		out.push({
 			instrumentId: s.id,
 			symbol: s.symbol,
@@ -90,6 +102,7 @@ export function movesOver(
 			value: money(value),
 			move,
 			versus: move === null || base === null ? null : move - base,
+			since,
 			change: move === null ? null : money((value * move) / (1 + move)),
 		});
 	}

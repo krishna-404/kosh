@@ -1,9 +1,7 @@
 import { Typography } from "@connected-repo/ui-mui/data-display/Typography";
 import { formatDate } from "@connected-repo/ui-mui/format/date";
-import { formatMoney, toNumber } from "@connected-repo/ui-mui/format/money";
-import { Banner } from "@connected-repo/ui-mui/kosh/Banner";
-import { CompareBar } from "@connected-repo/ui-mui/kosh/Bars";
-import { IconTrend } from "@connected-repo/ui-mui/kosh/icons";
+import { formatMoney, } from "@connected-repo/ui-mui/format/money";
+import { DivergingBar } from "@connected-repo/ui-mui/kosh/Bars";
 import { type ChartPins, LineChart, type LineSeries } from "@connected-repo/ui-mui/kosh/LineChart";
 import { Money, Percent } from "@connected-repo/ui-mui/kosh/Money";
 import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
@@ -13,20 +11,16 @@ import type { Returns } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { ACCOUNT } from "@frontend/copy/account.copy";
 import { INFO } from "@frontend/copy/info.copy";
 import { MONEY } from "@frontend/copy/money.copy";
+import { OVERVIEW } from "@frontend/copy/overview.copy";
 import { useBaseline } from "@frontend/modules/money/baseline.queries";
 import { Explain } from "@frontend/modules/money/components/Explain";
-import { Fragment, type ReactNode } from "react";
-import {
-	aheadParts,
-	aheadPhrase,
-	aheadSentence,
-	aheadTone,
-	benchmarkTone,
-	countFlows,
-	sameMoneyLine,
-} from "../../account.utils";
+import { standingOf, whyNoFigure } from "@frontend/modules/money/overview/overview.utils";
+import type { ReactNode } from "react";
+import { aheadParts, aheadSentence, benchmarkTone, countFlows, sameMoneyLine } from "../../account.utils";
 
 type Tone = LineSeries["tone"];
+
+type Standing = ReturnType<typeof standingOf>;
 
 interface Row {
 	key: string;
@@ -36,7 +30,9 @@ interface Row {
 	tone: Tone;
 	value: string | null;
 	rate: number | null;
-	emphasis: boolean;
+	/** How the person's money stands against this line; null for the person's own line. */
+	standing: Standing | null;
+	main: boolean;
 }
 
 /** The line key beside a name: the same colour the chart draws that series in. */
@@ -58,40 +54,30 @@ const LineKey = ({ tone }: { tone: Tone }) => (
 	/>
 );
 
-/** Value today and the yearly rate, in two columns that line up down the rows. */
-const Figures = ({ value, rate, withRate }: { value: ReactNode; rate: ReactNode; withRate: boolean }) => (
-	<Box
-		component="span"
-		sx={{
-			display: "inline-grid",
-			gridTemplateColumns: withRate
-				? { xs: "minmax(66px, auto) 50px", md: "minmax(104px, auto) 62px" }
-				: { xs: "minmax(66px, auto)", md: "minmax(104px, auto)" },
-			columnGap: { xs: 1, md: 2 },
-			alignItems: "baseline",
-			textAlign: "right",
-		}}
-	>
-		<span>{value}</span>
-		{withRate && <span>{rate}</span>}
-	</Box>
-);
-
 interface SameMoneyCardProps {
 	returns: Returns;
 	/** Lets a period be picked on the chart: its first and last ISO date. Without it nothing can be picked. */
 	onSelectRange?: (from: string, to: string) => void;
 	/** What the person's own line is called: this account, unless it is a wider selection. */
 	you?: { name: string; short: string };
+	/** Drawn at the foot of the card, under the rows: how the money moved. */
+	children?: ReactNode;
 }
 
 /**
  * "If the same money had gone elsewhere": this account against each
- * benchmark on the very same deposits and withdrawals — the chart, with a
- * pin on each day money went in or out, one row each with what it would be
- * worth and its rate, and the difference in rupees.
+ * baseline on the very same deposits and withdrawals — the chart, with a
+ * pin on each day money went in or out, then one row per line: what it is
+ * (or would be) worth and its rate, and for each baseline how far ahead of or
+ * behind it the person's money is, drawn from a centre line and said in words.
+ * The baselines are the header's; this card has no picker of its own.
  */
-export const SameMoneyCard = ({ returns, onSelectRange, you = { name: ACCOUNT.thisAccount, short: ACCOUNT.thisShort } }: SameMoneyCardProps) => {
+export const SameMoneyCard = ({
+	returns,
+	onSelectRange,
+	you = { name: ACCOUNT.thisAccount, short: ACCOUNT.thisShort },
+	children,
+}: SameMoneyCardProps) => {
 	const theme = useTheme();
 	const baseline = useBaseline();
 	const phone = useMediaQuery(theme.breakpoints.down("md"));
@@ -106,7 +92,8 @@ export const SameMoneyCard = ({ returns, onSelectRange, you = { name: ACCOUNT.th
 			tone: "you",
 			value: returns.value,
 			rate: returns.xirr,
-			emphasis: true,
+			standing: null,
+			main: true,
 		},
 		...returns.benchmarks.map((benchmark) => ({
 			key: benchmark.slug,
@@ -115,10 +102,16 @@ export const SameMoneyCard = ({ returns, onSelectRange, you = { name: ACCOUNT.th
 			tone: benchmarkTone(benchmark.slug),
 			value: benchmark.value,
 			rate: benchmark.xirr,
-			emphasis: false,
+			standing: standingOf(benchmark, returns.flags.pricesLoading),
+			main: benchmark.slug === baseline.slug,
 		})),
 	];
-	const longest = Math.max(0, ...rows.map((row) => (row.value === null ? 0 : toNumber(row.value))));
+	const widest = Math.max(
+		0,
+		...rows.map(({ standing }) =>
+			standing && (standing.state === "ahead" || standing.state === "behind") ? standing.amount : 0,
+		),
+	);
 
 	const series: LineSeries[] = [
 		{ key: "you", name: you.name, tone: "you", emphasis: true, values: returns.chart.you },
@@ -138,10 +131,6 @@ export const SameMoneyCard = ({ returns, onSelectRange, you = { name: ACCOUNT.th
 	};
 
 	const ahead = aheadParts(returns.benchmarks);
-	const notes = returns.benchmarks.flatMap((benchmark) => [
-		...(benchmark.value === null ? [ACCOUNT.noValueToday(benchmark.name)] : []),
-		...(benchmark.availableFrom ? [ACCOUNT.pricesStart(benchmark.name, formatDate(benchmark.availableFrom))] : []),
-	]);
 
 	return (
 		<SectionCard>
@@ -189,60 +178,82 @@ export const SameMoneyCard = ({ returns, onSelectRange, you = { name: ACCOUNT.th
 					formatDate={formatDate}
 				/>
 
-				<Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-					<Box sx={{ display: "flex", justifyContent: "flex-end" }}>
-						<Typography variant="caption" component="div">
-							<Figures value={ACCOUNT.rowValueToday} rate={MONEY.aYear} withRate={withRate} />
-						</Typography>
-					</Box>
+				<Box
+					component="ul"
+					sx={{ listStyle: "none", m: 0, p: 0, display: "flex", flexDirection: "column", gap: 1.5 }}
+				>
 					{rows.map((row) => (
-						<CompareBar
+						<Box
+							component="li"
 							key={row.key}
-							label={
-								phone ? (
-									row.short
-								) : (
-									<Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 1 }}>
-										<LineKey tone={row.tone} />
-										{row.name}
-									</Box>
-								)
-							}
-							value={row.value !== null && longest > 0 ? toNumber(row.value) / longest : 0}
-							color={row.tone === "you" ? "accent" : row.tone}
-							emphasis={row.emphasis}
-							figure={
-								<Figures
-									withRate={withRate}
-									value={<Money value={row.value} notation={phone ? "compact" : "full"} />}
-									rate={<Percent value={row.rate} tone={row.emphasis ? "auto" : "plain"} />}
-								/>
-							}
-						/>
-					))}
-					{notes.map((note) => (
-						<Typography key={note} variant="caption">
-							{note}
-						</Typography>
+							sx={{
+								display: "grid",
+								gridTemplateColumns: {
+									xs: "minmax(96px, 132px) minmax(40px, 1fr) max-content",
+									md: "minmax(180px, 260px) minmax(80px, 1fr) max-content",
+								},
+								alignItems: "center",
+								columnGap: { xs: 1.5, md: 2.5 },
+							}}
+						>
+							<Box sx={{ minWidth: 0 }}>
+								<Typography
+									variant="body2"
+									noWrap
+									sx={{
+										display: "flex",
+										alignItems: "center",
+										gap: 1,
+										color: "text.primary",
+										fontWeight: row.main ? 700 : 500,
+									}}
+								>
+									{!phone && <LineKey tone={row.tone} />}
+									{phone ? row.short : row.name}
+								</Typography>
+								<Typography variant="caption" component="div" noWrap>
+									{row.standing && row.standing.state !== "none" && `${MONEY.wouldBe} `}
+									<Money value={row.value} notation={phone ? "compact" : "full"} />
+									{withRate && row.rate !== null && (
+										<>
+											{" · "}
+											<Percent value={row.rate} tone={row.standing ? "plain" : "auto"} /> {MONEY.aYear}
+										</>
+									)}
+								</Typography>
+							</Box>
+							{row.standing === null ? null : row.standing.state === "none" ? (
+								<Typography variant="caption" sx={{ gridColumn: "2 / -1" }}>
+									{whyNoFigure(row.standing)}
+								</Typography>
+							) : (
+								<>
+									<DivergingBar
+										value={row.standing.state === "behind" ? -row.standing.amount : row.standing.amount}
+										max={widest}
+										sx={{ width: "100%" }}
+									/>
+									<Typography variant="body2" component="span" sx={{ textAlign: "right", whiteSpace: "nowrap" }}>
+										{row.standing.state === "level" ? (
+											OVERVIEW.standing.level
+										) : (
+											<>
+												<Money
+													value={row.standing.amount}
+													notation="compact"
+													tone={row.standing.state === "ahead" ? "pos" : "neg"}
+													sx={{ fontWeight: 700 }}
+												/>{" "}
+												{row.standing.state === "ahead" ? MONEY.ahead : MONEY.behind}
+											</>
+										)}
+									</Typography>
+								</>
+							)}
+						</Box>
 					))}
 				</Box>
-
-				{ahead.length > 0 && (
-					<Banner
-						tone={aheadTone(ahead)}
-						icon={aheadTone(ahead) === "good" ? <IconTrend fontSize="inherit" /> : undefined}
-					>
-						{ACCOUNT.onTheSameMoney(you.name)}
-						{ahead.map((part, index) => (
-							<Fragment key={part.slug}>
-								{index > 0 && (index === ahead.length - 1 ? " and " : ", ")}
-								<b>{aheadPhrase(part)}</b>
-							</Fragment>
-						))}
-						.
-					</Banner>
-				)}
-
+				{children}
 			</Box>
 		</SectionCard>
 	);

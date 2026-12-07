@@ -51,6 +51,7 @@ const period = (p: PeriodMoves["period"], from: string, versus: Record<string, n
 		value: "1000.00",
 		move: gap,
 		versus: gap,
+		since: null,
 		change: null,
 		sector: null,
 	})),

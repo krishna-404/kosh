@@ -2,6 +2,7 @@ import { db } from "@backend/db/db";
 import { importsRouter } from "@backend/modules/imports/imports.router";
 import { moneyRouter } from "@backend/modules/metrics/money.router";
 import { useFixedToday } from "@backend/modules/metrics/services/dates.metrics";
+import { movesOver } from "@backend/modules/metrics/services/held_moves.metrics.service";
 import {
 	periodFrom,
 	priceMove,
@@ -68,6 +69,45 @@ describe("a share's own move", () => {
 		expect(priceMove(series, "2024-11-01", "2024-12-31", [])).toBeNull();
 		expect(priceMove(series, "2024-11-30", "2025-01-31", [])).toBeNull();
 		expect(priceMove(undefined, "2024-11-30", "2024-12-31", [])).toBeNull();
+	});
+});
+
+describe("a script whose prices start inside the period", () => {
+	const market = {
+		dates: ["2024-01-01", "2024-06-28", "2024-12-31"],
+		closes: [100, 110, 121],
+	};
+	const script = {
+		id: "late",
+		symbol: "LATEV",
+		name: "Late Ventures",
+		sector: null,
+		quantity: 10,
+		// Listed in June: no close on 1 Jan.
+		closes: { dates: ["2024-06-28", "2024-12-31"], closes: [50, 60] },
+		factors: [],
+	};
+
+	it("is measured from its first close, and so is the baseline", () => {
+		const [move] = movesOver(
+			[script],
+			{ from: "2024-01-01", to: "2024-12-31" },
+			market,
+		);
+		expect(move?.since).toBe("2024-06-28");
+		expect(move?.move).toBeCloseTo(0.2);
+		// The baseline over the same days: 110 to 121.
+		expect(move?.versus).toBeCloseTo(0.1);
+	});
+
+	it("has no since when its prices cover the whole period", () => {
+		const [move] = movesOver(
+			[script],
+			{ from: "2024-06-28", to: "2024-12-31" },
+			market,
+		);
+		expect(move?.since).toBeNull();
+		expect(move?.versus).toBeCloseTo(0.1);
 	});
 });
 

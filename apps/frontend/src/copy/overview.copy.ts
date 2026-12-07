@@ -44,7 +44,6 @@ export const OVERVIEW = {
 
 	// Ahead of or behind each benchmark, drawn: one row each, the baseline first.
 	standing: {
-		title: "Same deposits and withdrawals, put in",
 		level: "level",
 	},
 
@@ -165,7 +164,8 @@ export const OVERVIEW = {
 		sameMoney: "same money, same dates",
 		/** Over the header's window: "same money, since 7 Dec 2025". */
 		sameMoneySince: (when: string): string => `same money, ${when}`,
-		all: (count: number): string => plural(count, "The 1 script", `All ${count} scripts`),
+		/** At the foot of the ahead or behind card: opens Holdings showing only those. */
+		seeAll: (count: number): string => (count === 1 ? "See it in Holdings" : `See all ${count}`),
 		accounts: (count: number): string => plural(count, "1 account", `${count} accounts`),
 		nothingBehind: (b: string): string => `Nothing is behind ${b} right now`,
 		nothingBehindAll: (b: string): string => `Everything here has done better than the same money in ${b}.`,
@@ -205,19 +205,6 @@ export const OVERVIEW = {
 		baseline: (b: string): string => b,
 		against: (b: string): string => `Against ${b}`,
 		notCounted: "Money you put in or took out isn’t counted as made or lost.",
-		scriptsTitle: "Your scripts, weakest first",
-		/** "3 of 5 did worse than NIFTY 50", "All 5 …", "None did worse than NIFTY 50". */
-		worse: (behind: number, total: number, b: string): string =>
-			behind === 0
-				? `None did worse than ${b}`
-				: behind === total
-					? `${total === 1 ? "It" : `All ${total}`} did worse than ${b}`
-					: `${behind} of ${total} did worse than ${b}`,
-		colMove: "Price change",
-		colChange: "On your shares",
-		showAll: (count: number): string => `Show all ${count}`,
-		showFewer: "Show fewer",
-		noScripts: "None of your scripts has a price to compare yet.",
 		noMarket: (b: string): string => `${b}’s prices aren’t in yet, so there’s nothing to compare with.`,
 		loadFailed: "Couldn’t load your recent moves. Try again.",
 	},

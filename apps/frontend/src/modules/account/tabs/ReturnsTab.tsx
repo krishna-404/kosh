@@ -109,8 +109,15 @@ export const ReturnsTab = ({ info }: { info: AccountInfo }) => {
 							<ReturnStats returns={data} />
 							{/* Questions are said in their own card, beside. */}
 							<Caveats flags={data.flags} hideQuestions />
-							<SameMoneyCard returns={data} onSelectRange={pickRange} />
-							<MoneyMoved moved={data.moved} baseline={data.benchmarks[0]} from={data.window.from} cashFlowsPath={linkTo("cash").search} />
+							<SameMoneyCard returns={data} onSelectRange={pickRange}>
+								<MoneyMoved
+									inside
+									moved={data.moved}
+									baseline={data.benchmarks[0]}
+									from={data.window.from}
+									cashFlowsPath={linkTo("cash").search}
+								/>
+							</SameMoneyCard>
 							{!asset && (
 							<FnoCard
 								fno={fno.data}
