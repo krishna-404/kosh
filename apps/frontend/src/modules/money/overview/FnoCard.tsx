@@ -34,7 +34,7 @@ const FIRST = 6;
 
 const headline = (net: number): string => {
 	if (Math.abs(net) < 0.5) return FNO.level;
-	return net > 0 ? FNO.made(formatMoney(net)) : FNO.lost(formatMoney(-net));
+	return net > 0 ? FNO.made : FNO.lost;
 };
 
 const listSx = { listStyle: "none", m: 0, p: 0, display: "flex", flexDirection: "column", gap: 1 } as const;

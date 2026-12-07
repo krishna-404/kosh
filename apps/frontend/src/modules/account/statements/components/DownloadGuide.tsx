@@ -2,6 +2,7 @@ import { Typography } from "@connected-repo/ui-mui/data-display/Typography";
 import { Collapse } from "@connected-repo/ui-mui/feedback/Collapse";
 import { Button } from "@connected-repo/ui-mui/form/Button";
 import { IconChevronDown } from "@connected-repo/ui-mui/kosh/icons";
+import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import type { Broker } from "@connected-repo/zod-schemas/enums.zod";
 import { DOWNLOAD_GUIDE } from "@frontend/copy/download-guide.copy";
@@ -24,7 +25,8 @@ export const DownloadGuide = ({ broker, openAtFirst }: DownloadGuideProps) => {
 	if (!guide) return null;
 
 	return (
-		<Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-start", textAlign: "left" }}>
+		<SectionCard>
+		<Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-start", textAlign: "left", mt: -1 }}>
 			<Button
 				variant="text"
 				onClick={() => setOpen((was) => !was)}
@@ -38,7 +40,17 @@ export const DownloadGuide = ({ broker, openAtFirst }: DownloadGuideProps) => {
 			<Collapse in={open} id={id} sx={{ width: "100%" }}>
 				<Box sx={{ display: "flex", flexDirection: "column", gap: 1.5, pt: 0.5 }}>
 					<Typography variant="body2">{guide.intro}</Typography>
-					<Box component="ol" sx={{ m: 0, pl: 2.5, display: "flex", flexDirection: "column", gap: 1.25 }}>
+					<Box
+						component="ol"
+						sx={{
+							m: 0,
+							pl: 2.5,
+							display: "grid",
+							gridTemplateColumns: { xs: "1fr", md: "repeat(2, minmax(0, 1fr))", xl: "repeat(4, minmax(0, 1fr))" },
+							columnGap: 4,
+							rowGap: 1.5,
+						}}
+					>
 						{guide.reports.map((report) => (
 							<Box component="li" key={report.name}>
 								<Typography variant="body2" sx={{ fontWeight: 700, color: "text.primary" }}>
@@ -70,5 +82,6 @@ export const DownloadGuide = ({ broker, openAtFirst }: DownloadGuideProps) => {
 				</Box>
 			</Collapse>
 		</Box>
+		</SectionCard>
 	);
 };

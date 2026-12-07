@@ -13,6 +13,7 @@ import { useEffect, useRef } from "react";
 import { useSearchParams } from "react-router";
 import { AccountTodayCard } from "./components/AccountTodayCard";
 import { CorporateActionsCard } from "./components/CorporateActionsCard";
+import { DownloadGuide } from "./components/DownloadGuide";
 import { HistoryCard } from "./components/HistoryCard";
 import { QuestionsSection } from "./components/QuestionsSection";
 import { UploadArea, type UploadAreaHandle } from "./components/UploadArea";
@@ -96,7 +97,6 @@ export const StatementsTab = ({ accountId, canEdit }: StatementsTabProps) => {
 		<UploadArea
 			ref={area}
 			broker={broker}
-			brokerId={account && account.broker !== "manual" ? account.broker : null}
 			readable={readable}
 			variant={lead ? "lead" : "aside"}
 			phone={phone}
@@ -137,6 +137,11 @@ export const StatementsTab = ({ accountId, canEdit }: StatementsTabProps) => {
 			<ConnectionCard accountId={accountId} broker={accountBroker} />
 		) : null;
 	const splits = <CorporateActionsCard accountId={accountId} />;
+	// Which of the broker's files to download, and where: across the whole tab, open while none are in.
+	const guide =
+		canEdit && settled && readable && account && account.broker !== "manual" ? (
+			<DownloadGuide broker={account.broker} openAtFirst={lead} />
+		) : null;
 	const dialog = canEdit && (
 		<UploadPreviewDialog flow={flow} broker={broker} onChooseAnother={() => area.current?.open()} />
 	);
@@ -148,6 +153,7 @@ export const StatementsTab = ({ accountId, canEdit }: StatementsTabProps) => {
 		return (
 			<Box sx={column}>
 				{connection}
+				{guide}
 				{lead && uploadArea}
 				{nothingHere}
 				{questions}
@@ -162,6 +168,8 @@ export const StatementsTab = ({ accountId, canEdit }: StatementsTabProps) => {
 
 	// Wide: questions and the record on the left; uploading, the uploads and today's figures on the right.
 	return (
+		<Box sx={{ ...column, gap: 2.5 }}>
+		{guide}
 		<Box sx={{ display: "flex", alignItems: "flex-start", gap: 2.5 }}>
 			<Box sx={{ ...column, flex: 1, gap: 1.75 }}>
 				{lead && uploadArea}
@@ -177,6 +185,7 @@ export const StatementsTab = ({ accountId, canEdit }: StatementsTabProps) => {
 				<AccountTodayCard accountId={accountId} />
 			</Box>
 			{dialog}
+		</Box>
 		</Box>
 	);
 };

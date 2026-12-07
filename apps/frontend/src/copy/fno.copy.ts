@@ -12,8 +12,8 @@ export const FNO = {
 	title: "F&O trading",
 	subtitle: "Kept apart from your shares: their return and their comparison with your baseline leave F&O out.",
 	/** The answer first, after charges. */
-	made: (amount: string): string => `F&O made ${amount}`,
-	lost: (amount: string): string => `F&O lost ${amount}`,
+	made: "F&O made",
+	lost: "F&O lost",
 	level: "F&O came out level",
 	afterCharges: "after charges",
 	/** When the period is shorter than F&O's whole history. */
