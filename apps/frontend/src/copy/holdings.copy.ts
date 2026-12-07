@@ -78,7 +78,7 @@ export const HOLDINGS = {
 		heldIn: "Held in",
 		value: "Value",
 		returns: "Return",
-		vs: (b: string): string => `vs ${b}, same money`,
+		vs: (b: string): string => `Against ${b}, same money`,
 		effect: "Effect",
 	},
 	sortBy: (column: string): string => `Sort by ${column}`,

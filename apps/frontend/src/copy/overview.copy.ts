@@ -227,7 +227,7 @@ export const OVERVIEW = {
 		colGroup: "Group",
 		colMoney: "Money",
 		colReturn: "Return",
-		colVs: (b: string): string => `vs ${b}, same money`,
+		colVs: (b: string): string => `Against ${b}, same money`,
 		colKind: "Kind",
 		notEnoughHistory: "Not enough history yet",
 		loadFailed: "Couldn’t load your groups.",

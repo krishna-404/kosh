@@ -95,7 +95,7 @@ export const filterHoldings = <H extends Pick<Holding, "effect" | "assetClass">>
 export const pointsOf = (holding: Pick<Holding, "xirr" | "benchmarkXirr">): number | null =>
 	holding.xirr === null || holding.benchmarkXirr === null ? null : holding.xirr - holding.benchmarkXirr;
 
-/** The longest bar on the "vs baseline" scale: the biggest gap among the rows, either way. */
+/** The longest bar on the "against the baseline" scale: the biggest gap among the rows, either way. */
 export const largestGap = (holdings: readonly Pick<Holding, "xirr" | "benchmarkXirr">[]): number =>
 	holdings.reduce((max, holding) => Math.max(max, Math.abs(pointsOf(holding) ?? 0)), 0);
 

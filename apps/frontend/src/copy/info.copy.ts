@@ -143,12 +143,12 @@ export const INFO = {
 		how: "Each script’s own price change, through any split or bonus, is weighted by what your shares in it were worth at the start of the period, counting the shares you hold today. That is the same as their value now against their value at the start.",
 	}),
 	vsBaseline: (b: BaselineWords): Note => ({
-		title: `vs ${b.name}`,
+		title: `Against ${b.name}`,
 		body: `The gap between two yearly returns (XIRR): this investment’s, and the same money’s in ${b.mid}. It is in percentage points (pts).`,
 		example: [
 			"Your XIRR on a share is 14% a year.",
 			`The same buys and sells in ${b.mid} would have made 11% a year.`,
-			`vs ${b.name}: +3 pts, so 3% a year better.`,
+			`Against ${b.name}: 3 pts ahead, so 3% a year better.`,
 		],
 	}),
 	effect: (b: BaselineWords): Note => ({

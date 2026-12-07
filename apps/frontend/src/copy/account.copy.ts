@@ -165,7 +165,7 @@ export const ACCOUNT = {
 			value: "Value",
 			share: "Share of holdings",
 			returns: "Return (XIRR)",
-			vsBaseline: (b: string): string => `vs ${b} on the same money`,
+			vsBaseline: (b: string): string => `Against ${b} on the same money`,
 		},
 		ofHoldings: "of holdings",
 		noPriceShort: "no market price yet",

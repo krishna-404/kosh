@@ -82,7 +82,7 @@ export const SOLD = {
 	columns: {
 		script: "Script",
 		soldFor: "Sold for",
-		held: (b: string): string => `While held, vs ${b}`,
+		held: (b: string): string => `While held, against ${b}`,
 		switched: "Switch, vs kept",
 		afterBaseline: (b: string): string => `Had it gone into ${b}`,
 	},
