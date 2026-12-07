@@ -16,7 +16,6 @@ import { ListFooter } from "./ListFooter";
 import { SoldAfterCard } from "./SoldAfterCard";
 import { SoldHeldCard } from "./SoldHeldCard";
 import { SoldList } from "./SoldList";
-import { largestOf } from "./sold.utils";
 
 /** The two cards: side by side where there is room, one under the other on a phone. */
 const twoUp = {
@@ -27,7 +26,6 @@ const twoUp = {
 
 interface SoldViewProps {
 	scope: Scope;
-	phone: boolean;
 	/** The scope and tab, as a query string, carried to each script's page. */
 	search: string;
 }
@@ -37,7 +35,7 @@ interface SoldViewProps {
  * were held, against the baseline; after the sale, against the portfolio.
  * Both totals first, side by side where there is room, then each script.
  */
-export const SoldView = ({ scope, phone, search }: SoldViewProps) => {
+export const SoldView = ({ scope, search }: SoldViewProps) => {
 	const sold = useSold(scope);
 	const [expanded, setExpanded] = useState(false);
 
@@ -95,11 +93,6 @@ export const SoldView = ({ scope, phone, search }: SoldViewProps) => {
 			<SectionCard padding="none" sx={{ overflow: "hidden" }}>
 				<SoldList
 					rows={rows}
-					largest={{
-						held: largestOf(scripts, (s) => s.held?.vsBaseline),
-						after: largestOf(scripts, (s) => s.after.result),
-					}}
-					phone={phone}
 					search={search}
 					footer={
 						<ListFooter

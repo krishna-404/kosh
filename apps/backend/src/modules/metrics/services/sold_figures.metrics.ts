@@ -1,16 +1,12 @@
 import {
 	type CloseSeries,
+	closeOn,
 	closeOnOrAfter,
 } from "@backend/modules/market-data/services/prices.market.service";
 import type { DatedRupees } from "@connected-repo/corporate-actions/lots";
-import {
-	coreReturns,
-	type Selection,
-	windowFor,
-} from "./returns.metrics.service";
 
-// The two yardsticks a sale is judged by, apart: the baseline for the time
-// the shares were held, the portfolio itself for the time since.
+// The yardsticks a sale is judged by: the same money in the baseline, while
+// the shares were held and since; and what shares come to today.
 
 /**
  * The same money in the baseline, on the day of the sale: the rupees paid
@@ -40,25 +36,41 @@ export function sameMoneyOnSaleDay(
 	return out === null ? null : units * out;
 }
 
-/**
- * How a rupee in the selection grew from the end of a day to today: its
- * time-weighted return over those days, so money added or taken out does
- * not move it. The money from a sale, kept in the portfolio, grows by this.
- */
-export function portfolioGrowthAfter(
-	selection: Selection,
-): (date: string) => number {
-	const daily =
-		coreReturns(selection, windowFor(selection, "all")).twr?.dailyReturns ?? [];
-	const linked = new Map<string, number>();
-	let growth = 1;
-	for (const r of daily) {
-		growth *= 1 + r.value;
-		linked.set(r.date, growth);
-	}
-	const first = daily[0]?.date ?? selection.today;
-	return (date) => growth / (linked.get(date) ?? (date < first ? 1 : growth));
+/** The money from a sale put into the baseline on the sale day (at the price it came out at), today. */
+export function sameMoneyToday(
+	baseline: CloseSeries | undefined,
+	amount: number,
+	saleDate: string,
+	today: string,
+): number | null {
+	const into = closeOnOrAfter(baseline, saleDate);
+	const now = closeOn(baseline, today);
+	return into === null || now === null || into <= 0
+		? null
+		: (amount * now) / into;
 }
 
-export const sum = (list: readonly DatedRupees[]): number =>
+/**
+ * Shares at today's closes, and the oldest close among them. Null worth when
+ * one of them has no close by today.
+ */
+export function worthToday(
+	shares: ReadonlyMap<string, number>,
+	closes: ReadonlyMap<string, CloseSeries>,
+	today: string,
+): { worth: number | null; priceDate: string | null } {
+	let worth: number | null = 0;
+	let priceDate: string | null = null;
+	for (const [id, quantity] of shares) {
+		if (quantity <= 1e-9) continue;
+		const series = closes.get(id);
+		const close = closeOn(series, today);
+		worth = worth === null || close === null ? null : worth + quantity * close;
+		const on = series?.dates.filter((d) => d <= today).pop();
+		if (on && (priceDate === null || on < priceDate)) priceDate = on;
+	}
+	return { worth, priceDate };
+}
+
+export const sum = (list: readonly { amount: number }[]): number =>
 	list.reduce((total, d) => total + d.amount, 0);

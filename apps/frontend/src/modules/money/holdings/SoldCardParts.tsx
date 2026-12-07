@@ -22,7 +22,7 @@ export const Headline = ({ lean, children, info }: { lean: Lean | null; children
 	</Typography>
 );
 
-interface PairRow {
+interface BarRow {
 	label: string;
 	/** What it came to, in rupees. */
 	amount: number;
@@ -34,12 +34,12 @@ interface PairRow {
 }
 
 /**
- * Two bars on one scale that start from the same money (said above them),
- * each with what it came to and its change. Name and figures sit over the
- * bar, so a narrow card never cuts a name short.
+ * Bars on one scale that start from the same money (said above them), each
+ * with what it came to and its change. Name and figures sit over the bar, so
+ * a narrow card never cuts a name short.
  */
-export const Pair = ({ from, rows }: { from: string; rows: readonly [PairRow, PairRow] }) => {
-	const longest = Math.max(rows[0].amount, rows[1].amount, 0);
+export const SameStartBars = ({ from, rows }: { from: string; rows: readonly BarRow[] }) => {
+	const longest = Math.max(...rows.map((row) => row.amount), 0);
 	return (
 		<Box sx={{ display: "flex", flexDirection: "column", gap: 1.25 }}>
 			<Typography variant="caption" component="p" sx={{ m: 0, color: "text.secondary" }}>

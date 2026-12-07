@@ -2,7 +2,8 @@
  * Words for the Sold tab of Holdings: every script sold, judged twice and
  * apart. While held: the shares against the same money in the person's
  * baseline (`b`, mid-sentence: "NIFTY", "gold"). After the sale: the same
- * shares kept instead, against the money from the sale kept in the portfolio.
+ * shares kept instead, against what the money from the sale went into (the
+ * switch), and against the same money in the baseline.
  */
 
 const scripts = (count: number): string => (count === 1 ? "1 script" : `${count} scripts`);
@@ -41,38 +42,52 @@ export const SOLD = {
 	// The card on the time since the sales
 	after: {
 		title: "After you sold",
-		paidOff: (amount: string): string => `Selling has paid off by ${amount}`,
-		cost: (amount: string): string => `Selling has cost you ${amount}`,
-		level: "Selling has come out level",
-		/** Over the bars: where both start. */
+		paidOff: (amount: string): string => `Switching has paid off by ${amount}`,
+		cost: (amount: string): string => `Switching has cost you ${amount}`,
+		level: "Switching has come out level",
+		/** Under the answer: the same sales, had the money gone into the baseline. The amount is set in bold. */
+		baseline: {
+			before: (b: string): string => `Had the money gone into ${b} instead, selling would have `,
+			paidOff: (amount: string): string => `paid off by ${amount}`,
+			cost: (amount: string): string => `cost you ${amount}`,
+			level: "come out level",
+		},
+		/** Over the bars: where all three start. */
 		from: (soldFor: string): string => `${soldFor} sold for, from each sale to today`,
-		portfolio: "Kept in your portfolio",
+		instead: "What the money went into",
+		sameIn: (b: string): string => `Same money in ${b}`,
 		kept: "The shares, kept",
-		paidOffCount: (count: number): string => `${scripts(count)} sold well`,
-		tooSoonCount: (count: number): string => `${scripts(count)} sold too soon`,
+		/** Under the bars, when some of the money was never spent on shares. */
+		idle: (amount: string): string =>
+			`${amount} of it was never spent on shares; it counts as cash, at what it was.`,
+		paidOffCount: (count: number): string => `${count === 1 ? "1 switch" : `${count} switches`} paid off`,
+		tooSoonCount: (count: number): string => `${scripts(count)} better kept`,
 		unpriced: (count: number): string =>
 			`${scripts(count)} with no price today ${isAre(count)} left out of the sum.`,
-		none: "Nothing you sold has a price today, so there’s nothing to set the sales against yet.",
-		/** The verdict in the ⓘ, after the sum. */
+		none: "Nothing you sold, or bought with the money, has a price today, so there’s nothing to set the sales against yet.",
+		/** The verdicts in the ⓘ, after the sums. */
 		verdict: (result: number, amount: string): string =>
 			result > 0
-				? `So selling has paid off by ${amount}`
+				? `So the switch has paid off by ${amount}`
 				: result < 0
-					? `So selling has cost you ${amount}`
-					: "So selling has come out level",
+					? `So the switch has cost you ${amount}`
+					: "So the switch has come out level",
+		baselineVerdict: (lead: number, amount: string): string =>
+			lead > 0 ? `selling would have paid off by ${amount}` : lead < 0 ? `selling would have cost you ${amount}` : "it would have come out level",
 	},
 
 	// The list
-	listLabel: (b: string): string => `Scripts sold: while held against ${b}, after the sale against your portfolio`,
+	listLabel: (b: string): string =>
+		`Scripts sold: while held against ${b}; after the sale, the switch and ${b} against keeping`,
 	columns: {
 		script: "Script",
 		soldFor: "Sold for",
 		held: (b: string): string => `While held, vs ${b}`,
-		after: "After sale, vs portfolio",
+		switched: "Switch, vs kept",
+		afterBaseline: (b: string): string => `Had it gone into ${b}`,
 	},
-	/** On a phone, before each verdict. */
-	heldLabel: "While held",
-	afterLabel: "After sale",
+	/** On narrower screens, before the switch's verdict: "Switch into TCS, ITC"; "Not reinvested" when no buy used the money. */
+	switchLabel: (into: string | null): string => (into ? `Switch into ${into}` : "Not reinvested"),
 	stillHeld: "Some still held",
 	/** Several sales of one script in one month: "3 sales in Mar 2024". */
 	salesIn: (count: number, month: string): string => `${count} sales in ${month}`,
@@ -82,6 +97,7 @@ export const SOLD = {
 	soldFor: (amount: string): string => `Sold for ${amount}`,
 	aheadAmount: (amount: string): string => `Ahead ${amount}`,
 	behindAmount: (amount: string): string => `Behind ${amount}`,
+	/** After the sale, against keeping: the switch's, or the baseline's had the money gone into it. */
 	paidOffAmount: (amount: string): string => `Paid off ${amount}`,
 	costAmount: (amount: string): string => `Cost ${amount}`,
 	levelAmount: "Level",
@@ -89,7 +105,12 @@ export const SOLD = {
 	noPrice: "No price today",
 	/** Under a verdict: the two changes it compares. */
 	heldChanges: (shares: string, base: string, b: string): string => `${shares} · ${b} ${base}`,
-	afterChanges: (kept: string, portfolio: string): string => `Kept ${kept} · portfolio ${portfolio}`,
+	switchChanges: (kept: string, into: string | null, instead: string): string =>
+		into ? `Kept ${kept} · ${into} ${instead}` : `Kept ${kept} · cash ${instead}`,
+	afterBaselineChanges: (kept: string, base: string, b: string): string => `Kept ${kept} · ${b} ${base}`,
+	/** What a sale's money went into, named: "GAMMAX", "TCS, ITC", "TCS, ITC +2". */
+	intoNames: (symbols: readonly string[], more: number): string =>
+		`${symbols.join(", ")}${more > 0 ? ` +${more}` : ""}`,
 	sortedBy: "newest sale first",
 
 	// Nothing to show

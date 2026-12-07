@@ -1,11 +1,11 @@
 import { formatDate, formatMonth } from "@connected-repo/ui-mui/format/date";
-import type { SoldScript } from "@connected-repo/zod-schemas/kosh/sold.zod";
+import type { SoldAfter, SoldScript } from "@connected-repo/zod-schemas/kosh/sold.zod";
 import { SOLD } from "@frontend/copy/sold.copy";
 
 /**
  * The small decisions behind the Sold tab: which way a figure went, when a
- * script was sold, the longest bar. Nothing here works out a figure the API
- * did not give — it only reads, orders and words what came back.
+ * script was sold, what its money went into. Nothing here works out a figure
+ * the API did not give — it only reads, orders and words what came back.
  */
 
 /** Which way a figure went: up (ahead, paid off), down (behind, cost), or level. */
@@ -34,6 +34,11 @@ export const soldWhen = (script: Pick<SoldScript, "sales" | "firstSold" | "lastS
 	return SOLD.salesOver(script.sales, sameYear ? from.replace(/\s\d{4}$/, "") : from, to, sameYear);
 };
 
-/** The longest bar on a scale: the biggest of one figure among the rows, either way. */
-export const largestOf = <T>(rows: readonly T[], pick: (row: T) => string | null | undefined): number =>
-	rows.reduce((max, row) => Math.max(max, Math.abs(Number(pick(row) ?? 0))), 0);
+/** What a sale's money went into, the most first: two names, then how many more. Null when none of it went into shares. */
+export const intoWords = (into: SoldAfter["into"]): string | null =>
+	into.length === 0
+		? null
+		: SOLD.intoNames(
+				into.slice(0, 2).map((i) => i.symbol),
+				into.length - 2,
+			);

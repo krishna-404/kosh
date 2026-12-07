@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inkOf, largestOf, leanOf, soldWhen } from "./sold.utils";
+import { inkOf, intoWords, leanOf, soldWhen } from "./sold.utils";
 
 describe("which way a figure went", () => {
 	it("reads the sign, a rupee's rounding as level, and no figure as none", () => {
@@ -15,10 +15,12 @@ describe("which way a figure went", () => {
 		expect([inkOf("up"), inkOf("down"), inkOf("level"), inkOf(null)]).toEqual(["pos", "neg", "ink", "ink3"]);
 	});
 
-	it("scales a column's bars to its largest figure either way", () => {
-		const rows = [{ result: "1500.00" }, { result: "-2000.00" }, { result: null }];
-		expect(largestOf(rows, (r) => r.result)).toBe(2000);
-		expect(largestOf([], () => "1")).toBe(0);
+	it("names what the money went into, the most first, and says when it went into nothing", () => {
+		const into = (...symbols: string[]) => symbols.map((symbol) => ({ instrumentId: symbol, symbol, amount: "1.00" }));
+		expect(intoWords(into("TCS"))).toBe("TCS");
+		expect(intoWords(into("TCS", "ITC"))).toBe("TCS, ITC");
+		expect(intoWords(into("TCS", "ITC", "SBIN", "WIPRO"))).toBe("TCS, ITC +2");
+		expect(intoWords([])).toBeNull();
 	});
 });
 

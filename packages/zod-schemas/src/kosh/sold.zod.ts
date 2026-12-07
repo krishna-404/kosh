@@ -10,9 +10,11 @@ import { returnsZod, scopeZod } from "./money.zod.js";
  *   the person's baseline — the same rupees in on the same buy days, the
  *   same dividends out, the rest out on the sale day.
  * - After the sale: those shares kept instead (followed through every
- *   split, bonus and merger since, with their dividends), against the money
- *   from the sale kept in the portfolio — grown at the portfolio's own
- *   time-weighted rate from the sale to today.
+ *   split, bonus and merger since, with their dividends), against what the
+ *   money from the sale went into — the buys the same person made after it,
+ *   the oldest sale's money first, followed to today the same way, plus
+ *   what no buy used — and against the same money put into the baseline on
+ *   the day of the sale.
  */
 
 export const soldInputZod = z.object({
@@ -48,12 +50,26 @@ export const soldAfterZod = z.object({
 	kept: z.string().nullable(),
 	/** `kept` ÷ `soldFor` − 1. */
 	keptChange: z.number().nullable(),
-	/** The money from the sales, grown as the portfolio grew since. */
-	inPortfolio: z.string(),
-	/** `inPortfolio` ÷ `soldFor` − 1. */
-	portfolioChange: z.number(),
-	/** `inPortfolio` − `kept`: + selling paid off, − keeping would have done better. */
+	/** Rupees from the sales that went into later buys. */
+	reinvested: z.string(),
+	/** Rupees from the sales no buy has used: not put back into shares. */
+	idle: z.string(),
+	/** What the money bought, the most first. */
+	into: z.array(z.object({ instrumentId: z.string(), symbol: z.string(), amount: z.string() })),
+	/** Those buys today, followed as if kept, with their dividends since. Null without a price today. */
+	bought: z.string().nullable(),
+	/** `bought` + `idle`: what the money from the sales is now. */
+	instead: z.string().nullable(),
+	/** `instead` ÷ `soldFor` − 1. */
+	insteadChange: z.number().nullable(),
+	/** `instead` − `kept`: + the switch paid off, − keeping would have done better. */
 	result: z.string().nullable(),
+	/** The money from the sales put into the baseline on the sale days, today. Null without its prices. */
+	inBaseline: z.string().nullable(),
+	/** `inBaseline` ÷ `soldFor` − 1. */
+	baselineChange: z.number().nullable(),
+	/** `inBaseline` − `kept`: + the baseline did better than the shares kept, − they did better. */
+	vsBaseline: z.string().nullable(),
 });
 export type SoldAfter = z.infer<typeof soldAfterZod>;
 
@@ -106,16 +122,23 @@ export const soldZod = z.object({
 		after: z.object({
 			soldFor: z.string(),
 			kept: z.string(),
-			inPortfolio: z.string(),
+			reinvested: z.string(),
+			idle: z.string(),
+			bought: z.string(),
+			instead: z.string(),
 			result: z.string(),
-			/** As on a script: the shares' change since the sales, and the portfolio's on the same money. */
+			/** As on a script. */
 			keptChange: z.number().nullable(),
-			portfolioChange: z.number().nullable(),
-			/** Scripts the portfolio did better than since the sale, and that did better than it. */
+			insteadChange: z.number().nullable(),
+			/** Switches that paid off, and those keeping would have beaten. */
 			paidOff: z.number().int(),
 			tooSoon: z.number().int(),
 			/** Scripts left out: no price today. */
 			unpriced: z.number().int(),
+			/** Over the same scripts; null when the baseline has no prices for them. */
+			inBaseline: z.string().nullable(),
+			baselineChange: z.number().nullable(),
+			vsBaseline: z.string().nullable(),
 		}),
 	}),
 	/** The newest sale first. */

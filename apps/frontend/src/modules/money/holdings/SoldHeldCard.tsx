@@ -8,7 +8,7 @@ import { SOLD } from "@frontend/copy/sold.copy";
 import { benchmarkTone } from "@frontend/modules/account/account.utils";
 import { useBaseline } from "../baseline.queries";
 import { Explain } from "../components/Explain";
-import { Count, Counts, Headline, LeftOut, Pair } from "./SoldCardParts";
+import { Count, Counts, Headline, LeftOut, SameStartBars } from "./SoldCardParts";
 import { leanOf } from "./sold.utils";
 
 const short = (amount: number): string => formatMoney(amount, { notation: "compact" });
@@ -53,7 +53,7 @@ export const SoldHeldCard = ({ held }: { held: Sold["total"]["held"] }) => {
 					>
 						{headline}
 					</Headline>
-					<Pair
+					<SameStartBars
 						from={SOLD.held.from(short(Number(held.boughtFor)))}
 						rows={[
 							{

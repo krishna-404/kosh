@@ -283,22 +283,39 @@ export const INFO = {
 		hereFor: (paid: string, soldFor: string, dividends: string | null, same: string, verdict: string): string =>
 			`The shares these sales took cost ${paid} and were sold for ${soldFor}${dividends ? `, after paying ${dividends} in dividends` : ""}. The same ${paid} in ${b.mid}, on the same days${dividends ? `, with the same ${dividends} taken out when the dividends came` : ""}, came to ${same} on the days of the sales. ${verdict}.`,
 	}),
-	/** The Sold tab's second judgement: the shares kept instead, against the sale money kept in the portfolio. */
-	soldAfter: {
+	/** The Sold tab's second judgement: the shares kept instead, against what the money went into and the baseline. */
+	soldAfter: (b: BaselineWords) => ({
 		title: "After you sold",
 		ask: "How is after you sold worked out?",
-		body: "Each sale is set against what its money did next. Kosh lets the money grow as your whole portfolio grew from the day of the sale. Against it stand the same shares, kept: what they’d be worth today, plus the dividends they’d have paid since. If your portfolio did better, selling paid off; if the shares did, they were sold too soon.",
+		body: `Each sale is set against what its money went into: the shares you bought after it, followed to today, plus any money never spent on shares. Against them stand the shares you sold, kept instead: what they’d be worth today, plus the dividends they’d have paid since. If what you bought did better, the switch paid off. The shares kept are also set against the same money put into ${b.mid} on the day of the sale.`,
 		example: [
-			"You sold 100 shares for ₹60,000 on 1 Jan 2024.",
-			"Your portfolio has grown 15% since: kept in it, that ₹60,000 would be ₹69,000 today.",
-			"The shares close at ₹640 today and have paid ₹10 a share in dividends since: kept, they’d come to ₹65,000.",
-			"Selling has paid off by ₹4,000.",
+			"You sold 100 shares of one company for ₹60,000 on 1 Jan 2024, and bought shares of another with ₹50,000 of it.",
+			"Those are worth ₹58,000 today. With the ₹10,000 never spent, the money came to ₹68,000.",
+			"The shares you sold close at ₹640 today and have paid ₹10 a share in dividends since: kept, they’d come to ₹65,000.",
+			"The switch has paid off by ₹3,000.",
 		],
-		how: "Your portfolio’s growth is its time-weighted return from the end of the sale day to today: how your holdings did, leaving out money added or taken out, so it doesn’t matter where the money from the sale actually went. The shares sold are followed through every split, bonus and merger since (a merger follows them into the company they became), valued at the latest close, and paid every dividend whose ex-date came after the sale. Sales count at their price, before charges and tax.",
-		/** The page's own figures, for `here`. */
-		hereFor: (soldFor: string, growth: string, inPortfolio: string, kept: string, verdict: string): string =>
-			`You sold for ${soldFor}. Grown as your portfolio grew after each sale (${growth} in all), that would be ${inPortfolio} today. The same shares, kept, would come to ${kept} today, dividends since included. ${verdict}.`,
-	},
+		how: `A sale’s money pays for the buys the same person makes after it (a buy on the day of the sale counts), the oldest sale’s money first, before any new money; another family member’s buys never count. What was bought is followed to today as if kept, even if it was sold later (that sale has its own row), through every split, bonus and merger, with its dividends; so are the shares sold. Money no buy used counts as cash, at what it was. ${b.name} is measured with a fund’s NAV, so its dividends are in. Sales count at their price, before charges and tax.`,
+		/** The page's own figures, for `here`. `idle` is null when every rupee went into shares; `inBaseline` when the baseline has no prices. */
+		hereFor: (f: {
+			soldFor: string;
+			bought: string;
+			idle: string | null;
+			instead: string;
+			kept: string;
+			verdict: string;
+			inBaseline: string | null;
+			baselineVerdict: string;
+		}): string =>
+			[
+				`You sold for ${f.soldFor}. What the money went into is worth ${f.bought} today${f.idle ? `, and ${f.idle} of it was never spent on shares` : ""}: ${f.instead} in all.`,
+				`The same shares, kept, would come to ${f.kept}, dividends since included. ${f.verdict}.`,
+				f.inBaseline
+					? `Put into ${b.mid} on the days of the sales, the money would be ${f.inBaseline} today: ${f.baselineVerdict}.`
+					: "",
+			]
+				.filter(Boolean)
+				.join(" "),
+	}),
 
 	// ─── Splits, bonuses, mergers and dividends ──────────────────────────
 	beingChecked: {

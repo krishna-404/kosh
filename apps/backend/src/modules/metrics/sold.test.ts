@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 // What selling did, judged twice, on sales small enough to check by hand.
 // "Today" is 1 Jan 2025. All three shares are bought on 4 Jan 2024; NIFTY is
-// 100 that day, 110 on 4 Mar and 115 on 2 Jul.
+// 100 that day, 110 on 4 Mar, 115 on 2 Jul and 126.5 on 30 Dec.
 //
 // While held (the same money in NIFTY, out on the sale day):
 //   BETAX   50 for ₹10,000; ₹3 a share going into 4 Mar (₹150, the seller's); sold
@@ -21,14 +21,17 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 //   ALPHAX  40 of 100 (₹20,000 of ₹50,000) sold 2 Jul for ₹22,000. NIFTY: 200 units
 //           × 115 = ₹23,000. Behind ₹1,000 (10% against 15%).
 //
-// After the sale (against the portfolio's time-weighted growth):
-//   The portfolio is ₹60,000 after 4 Mar; on 2 Jul it is 60 ALPHAX at ₹550 + 10
-//   GAMMAX at ₹1,000 = ₹43,000 with ₹22,000 out (+8.33%); on 31 Dec 60 × 700 +
-//   10 × 960 = ₹51,600 (+20%). So a rupee grew 1.3× after 4 Mar, 1.2× after 2 Jul.
-//   BETAX   kept: a 1:1 bonus makes 100 at ₹100 = ₹10,000, + ₹5 a share on 1 Aug
-//           (₹500) = ₹10,500. In the portfolio: ₹12,000 × 1.3 = ₹15,600. Paid off ₹5,100.
-//   ALPHAX  kept: 40 × ₹700 = ₹28,000. In the portfolio: ₹22,000 × 1.2 = ₹26,400.
-//           Sold too soon by ₹1,600.
+// After the sale: the shares kept, against what the money bought (the oldest
+// sale's money first) and against the same money in NIFTY from the sale day.
+//   Kept    BETAX: a 1:1 bonus makes 100 at ₹100 = ₹10,000, + ₹5 a share on 1 Aug
+//           (₹500) = ₹10,500. ALPHAX: 40 × ₹700 = ₹28,000.
+//   Bought  5 GAMMAX on 5 Mar (₹5,000) and 10 on 2 Jul (₹10,000), at ₹960 today.
+//           BETAX's ₹12,000 paid for the 5, then 7 of the 10 → 12 × 960 = ₹11,520:
+//           the switch paid off by ₹1,020. ALPHAX's ₹22,000 paid for the other 3
+//           (₹2,880 today) and ₹19,000 was never spent: ₹21,880, ₹6,120 short of
+//           keeping.
+//   NIFTY   BETAX ₹12,000 × 126.5 / 110 = ₹13,800; ALPHAX ₹22,000 × 126.5 / 115 =
+//           ₹24,200.
 
 type Session = Awaited<ReturnType<typeof createUserAndLogin>>;
 const as = (context: Session) => ({
@@ -51,6 +54,8 @@ const TRADEBOOK = [
 	`GAMMAX,${GAMMAX},2024-01-04,NSE,EQ,EQ,buy,false,10,1000,T3,O3,2024-01-04T10:00:00`,
 	`BETAX,${BETAX},2024-03-04,NSE,EQ,EQ,sell,false,50,240,T4,O4,2024-03-04T10:00:00`,
 	`ALPHAX,${ALPHAX},2024-07-02,NSE,EQ,EQ,sell,false,40,550,T5,O5,2024-07-02T10:00:00`,
+	`GAMMAX,${GAMMAX},2024-03-05,NSE,EQ,EQ,buy,false,5,1000,T6,O6,2024-03-05T10:00:00`,
+	`GAMMAX,${GAMMAX},2024-07-02,NSE,EQ,EQ,buy,false,10,1000,T7,O7,2024-07-02T11:00:00`,
 ].join("\n");
 
 describe("What selling did", () => {
@@ -116,6 +121,7 @@ describe("What selling did", () => {
 			["2024-01-04", 100],
 			["2024-03-04", 110],
 			["2024-07-02", 115],
+			["2024-12-30", 126.5],
 		]);
 		const action = {
 			instrumentId: await idOf({ isin: BETAX }),
@@ -189,22 +195,34 @@ describe("What selling did", () => {
 		expect(sold.total.held.baselineChange).toBeCloseTo(4000 / 30000, 12);
 	});
 
-	it("sets what the shares did after the sale against the portfolio over the same days", async () => {
+	it("sets the shares kept against what the money bought, and against NIFTY", async () => {
 		const sold = await anil.money.sold(scope());
 		const [alphax, betax] = sold.scripts;
 		expect(betax?.after).toMatchObject({
 			worthToday: "10000.00",
 			dividends: "500.00",
 			kept: "10500.00",
-			inPortfolio: "15600.00",
-			result: "5100.00",
+			reinvested: "12000.00",
+			idle: "0.00",
+			into: [{ symbol: "GAMMAX", amount: "12000.00" }],
+			bought: "11520.00",
+			instead: "11520.00",
+			result: "1020.00",
+			inBaseline: "13800.00",
+			vsBaseline: "3300.00",
 		});
 		expect(betax?.after.keptChange).toBeCloseTo(-0.125, 12);
-		expect(betax?.after.portfolioChange).toBeCloseTo(0.3, 9);
+		expect(betax?.after.insteadChange).toBeCloseTo(-0.04, 12);
+		expect(betax?.after.baselineChange).toBeCloseTo(0.15, 12);
 		expect(alphax?.after).toMatchObject({
 			kept: "28000.00",
-			inPortfolio: "26400.00",
-			result: "-1600.00",
+			reinvested: "3000.00",
+			idle: "19000.00",
+			bought: "2880.00",
+			instead: "21880.00",
+			result: "-6120.00",
+			inBaseline: "24200.00",
+			vsBaseline: "-3800.00",
 		});
 		expect(betax).toMatchObject({
 			sales: 1,
@@ -216,17 +234,49 @@ describe("What selling did", () => {
 		expect(sold.total.after).toMatchObject({
 			soldFor: "34000.00",
 			kept: "38500.00",
-			inPortfolio: "42000.00",
-			result: "3500.00",
+			reinvested: "15000.00",
+			idle: "19000.00",
+			bought: "14400.00",
+			instead: "33400.00",
+			result: "-5100.00",
 			paidOff: 1,
 			tooSoon: 1,
 			unpriced: 0,
+			inBaseline: "38000.00",
+			vsBaseline: "-500.00",
 		});
-		expect(sold.total.after.keptChange).toBeCloseTo(4500 / 34000, 12);
-		expect(sold.total.after.portfolioChange).toBeCloseTo(8000 / 34000, 12);
+		expect(sold.total.after.baselineChange).toBeCloseTo(4000 / 34000, 12);
 	});
 
-	it("leaves out what has no price: today's for after the sale, the baseline's for while held", async () => {
+	it("follows a sale's money only into the same person's buys", async () => {
+		const mira = await anil.portfolio.createPerson({ displayName: "Mira" });
+		const theirs = (
+			await anil.portfolio.createAccount({
+				personId: mira.id,
+				broker: "zerodha",
+				label: "Mira · Zerodha",
+			})
+		).id;
+		await anil.imports.apply({
+			accountId: theirs,
+			fileName: "tradebook.csv",
+			contentBase64: Buffer.from(
+				[
+					TRADEBOOK.split("\n")[0],
+					`GAMMAX,${GAMMAX},2024-03-05,NSE,EQ,EQ,buy,false,50,1000,M1,N1,2024-03-05T10:00:00`,
+				].join("\n"),
+			).toString("base64"),
+		});
+		// Both accounts at once: Mira's ₹50,000 buy on 5 Mar is not where Anil's money went.
+		const sold = await anil.money.sold({});
+		const alphax = sold.scripts.find((s) => s.symbol === "ALPHAX");
+		expect(alphax?.after).toMatchObject({
+			reinvested: "3000.00",
+			idle: "19000.00",
+		});
+	});
+
+	it("leaves out what has no price: today's for after the sale, the baseline's for both", async () => {
 		await db.priceBars
 			.where({ instrumentId: await idOf({ isin: BETAX }) })
 			.delete();
@@ -234,7 +284,9 @@ describe("What selling did", () => {
 		await db.priceBars
 			.where({
 				instrumentId: await idOf({ slug: "nifty50" }),
-				barDate: { in: ["2024-01-04", "2024-03-04", "2024-07-02"] },
+				barDate: {
+					in: ["2024-01-04", "2024-03-04", "2024-07-02", "2024-12-30"],
+				},
 			})
 			.delete();
 		clearSeriesCache();
@@ -245,11 +297,17 @@ describe("What selling did", () => {
 			kept: null,
 			result: null,
 		});
-		expect(alphax?.after.result).toBe("-1600.00");
+		expect(alphax?.after).toMatchObject({
+			result: "-6120.00",
+			inBaseline: null,
+			vsBaseline: null,
+		});
 		expect(sold.total.after).toMatchObject({
 			soldFor: "22000.00",
-			result: "-1600.00",
+			result: "-6120.00",
 			unpriced: 1,
+			inBaseline: null,
+			vsBaseline: null,
 		});
 		// What was paid is still known; only the comparison is not.
 		expect(alphax?.held).toMatchObject({
@@ -282,7 +340,7 @@ describe("What selling did", () => {
 			level: "view",
 		});
 		expect((await stranger.money.sold(scope())).total.after.result).toBe(
-			"3500.00",
+			"-5100.00",
 		);
 	});
 });

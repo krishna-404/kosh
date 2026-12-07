@@ -282,7 +282,7 @@ export default function HoldingsPage() {
 					)}
 
 					{showSold ? (
-						<SoldView scope={scope} phone={phone} search={search} />
+						<SoldView scope={scope} search={search} />
 					) : filtered.length === 0 ? (
 						<SectionCard>
 							<NothingMatches
