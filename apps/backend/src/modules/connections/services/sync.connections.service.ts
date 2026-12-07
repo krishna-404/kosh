@@ -60,6 +60,7 @@ async function put(
 	read: { raw: unknown; fileName: string },
 	analysis: Analysis,
 	blocked: string | null,
+	covers: { from: string; to: string },
 ): Promise<SyncPart> {
 	if (blocked) return part(analysis.summary, blocked);
 	if (analysis.summary.new === 0 && !analysis.evidence)
@@ -90,6 +91,8 @@ async function put(
 		kind,
 		broker: connector.broker,
 		analysis,
+		// Every day the broker was asked for, lines or none.
+		covers,
 	});
 	return part(analysis.summary);
 }
@@ -99,9 +102,10 @@ async function applyRead(
 	connector: BrokerConnector,
 	target: { accountId: string; userId: string },
 	read: BrokerRead,
-	to: string,
+	range: { from: string; to: string },
 ) {
 	const { accountId } = target;
+	const to = range.to;
 	const name = connector.name;
 
 	const { holdings: h, trades: t, ledger: l } = read;
@@ -114,6 +118,7 @@ async function applyRead(
 		h.parsed.errors.length > 0
 			? `Some of ${name}’s holdings couldn’t be read (${h.parsed.errors[0]?.message}).`
 			: null,
+		{ from: to, to },
 	);
 	const trades = await put(
 		connector,
@@ -124,6 +129,7 @@ async function applyRead(
 		t.parsed.errors.length > 0
 			? `${t.parsed.errors.length} of ${name}’s trades couldn’t be read (${t.parsed.errors[0]?.message}), so no trades were added.`
 			: null,
+		range,
 	);
 	const ledgerAnalysis = await analyzeLedger(
 		accountId,
@@ -139,6 +145,7 @@ async function applyRead(
 		l.parsed.rows.length > 0 && ledgerAnalysis.errors.length > 0
 			? `${name}’s ledger didn’t add up (${ledgerAnalysis.errors[0]?.message}), so no ledger lines were added.`
 			: null,
+		range,
 	);
 	return { trades, ledger, holdings, skipped: t.parsed.meta.skipped };
 }
@@ -233,7 +240,7 @@ export async function syncAccount(
 				connector,
 				{ accountId: account.id, userId: actor.id },
 				read,
-				today,
+				{ from, to: today },
 			)),
 		};
 		// Kept as soon as the read is in: anything that fails after this must

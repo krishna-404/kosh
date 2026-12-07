@@ -12,6 +12,7 @@ import type {
 import { ORPCError } from "@orpc/server";
 import type { Analysis } from "../lib/analysis.imports";
 import { analyse } from "./recognise.imports.service";
+import { replaceTaxPnlSales } from "./tax_pnl_sales.imports.service";
 
 // The import pipeline: a file is read, recognised, checked and previewed
 // without changing anything; applying it writes the raw rows and what Kosh
@@ -32,7 +33,8 @@ export async function previewStatement(
 export async function applyStatement(input: StatementUpload) {
 	requireAccountLevel(input.accountId, "edit");
 	const { userId } = requireAccess();
-	const { preview, analysis, detected, bytes, sha256 } = await analyse(input);
+	const { preview, analysis, detected, bytes, sha256, covers } =
+		await analyse(input);
 	if (!preview.canApply || !analysis || !detected)
 		throw new ORPCError("BAD_REQUEST", {
 			status: 400,
@@ -49,6 +51,7 @@ export async function applyStatement(input: StatementUpload) {
 		kind: detected.kind === "dividends" ? "manual_entry" : detected.kind,
 		broker: detected.broker,
 		analysis,
+		covers,
 	});
 }
 
@@ -67,6 +70,8 @@ export async function applyAnalysis(input: {
 	kind: "tradebook" | "ledger" | "holdings" | "tax_pnl" | "manual_entry";
 	broker: string;
 	analysis: Analysis;
+	/** The dates the source says it covers, lines or none. */
+	covers?: { from: string; to: string } | null;
 }) {
 	const { accountId, userId, fileName, bytes, sha256, analysis } = input;
 	return db.$transaction(async () => {
@@ -92,9 +97,14 @@ export async function applyAnalysis(input: {
 			broker: input.broker,
 			spanFrom: analysis.span?.from ?? null,
 			spanTo: analysis.span?.to ?? null,
+			coversFrom: input.covers?.from ?? null,
+			coversTo: input.covers?.to ?? null,
 			meta: analysis.meta,
 		});
 		await analysis.write(batch.id);
+		// What the tradebooks cover may have changed: a Tax P&L's sales give way, or count.
+		if (input.kind === "tradebook" || input.kind === "tax_pnl")
+			await replaceTaxPnlSales(accountId);
 		await onLedgerChanged(accountId);
 		return {
 			batchId: batch.id,

@@ -13,6 +13,7 @@ import {
 	toEpoch,
 } from "../lib/analysis.imports";
 import { mulToMoney, trimDecimal } from "../lib/decimal.imports";
+import { taxPnlBatchIds } from "./coverage.imports.service";
 import { freshCredits, writeCredits } from "./credits.imports.service";
 
 // A tradebook — from any source — analysed: which fills are new, which are
@@ -39,6 +40,7 @@ export async function analyzeTradebook(
 				})
 				.select(
 					"brokerTradeId",
+					"batchId",
 					"tradeDate",
 					"isin",
 					"brokerSymbol",
@@ -50,7 +52,10 @@ export async function analyzeTradebook(
 	const seen = new Set(
 		existing.map((e) => e.brokerTradeId).filter((v): v is string => v !== null),
 	);
-	// The same trades already in under other ids: another export of them.
+	// The same trades already in under other ids: another export of them. A
+	// Tax P&L's sales are not: they stand in only until a tradebook covers
+	// their day, and give way to its trades (`replaceTaxPnlSales`).
+	const taxPnl = new Set(await taxPnlBatchIds(accountId));
 	const elsewhere = sameTradesElsewhere(
 		parsed.rows.map((t) => ({
 			id: t.brokerTradeId,
@@ -61,15 +66,17 @@ export async function analyzeTradebook(
 			quantity: t.quantity,
 			price: t.price,
 		})),
-		existing.map((e, i) => ({
-			id: e.brokerTradeId ?? `existing:${i}`,
-			date: e.tradeDate,
-			isin: e.isin,
-			symbol: e.brokerSymbol,
-			side: e.side,
-			quantity: e.quantity,
-			price: e.price,
-		})),
+		existing
+			.filter((e) => !taxPnl.has(e.batchId))
+			.map((e, i) => ({
+				id: e.brokerTradeId ?? `existing:${i}`,
+				date: e.tradeDate,
+				isin: e.isin,
+				symbol: e.brokerSymbol,
+				side: e.side,
+				quantity: e.quantity,
+				price: e.price,
+			})),
 	);
 	for (const id of elsewhere) seen.add(id);
 	// The same fill twice in one file is one fill.
