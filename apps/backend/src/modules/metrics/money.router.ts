@@ -10,6 +10,7 @@ import {
 import { getHoldings } from "@backend/modules/metrics/services/holdings.metrics.service";
 import { marketSyncEnabled } from "@backend/modules/metrics/services/ledger_changed";
 import { getMoves } from "@backend/modules/metrics/services/moves.metrics.service";
+import { getPnl } from "@backend/modules/metrics/services/pnl.metrics.service";
 import { getReturns } from "@backend/modules/metrics/services/returns.metrics.service";
 import { getScript } from "@backend/modules/metrics/services/script.metrics.service";
 import { getSectors } from "@backend/modules/metrics/services/sectors.metrics.service";
@@ -34,6 +35,7 @@ import {
 	movesInputZod,
 	movesZod,
 } from "@connected-repo/zod-schemas/kosh/moves.zod";
+import { pnlInputZod, pnlZod } from "@connected-repo/zod-schemas/kosh/pnl.zod";
 import {
 	sectorsInputZod,
 	sectorsZod,
@@ -74,6 +76,13 @@ const sectors = rpcPortfolioProcedure
 	.input(sectorsInputZod)
 	.output(sectorsZod)
 	.handler(({ input }) => getSectors(input.scope, input.period, input.range));
+
+// What the money made or lost in the header's days, and where: by script, split
+// into sales, dividends and the change in value of what is held, and by sector.
+const pnl = rpcPortfolioProcedure
+	.input(pnlInputZod)
+	.output(pnlZod)
+	.handler(({ input }) => getPnl(input.scope, input.period, input.range));
 
 // Every script sold in the header's days, against the same shares kept instead: did selling pay?
 const sold = rpcPortfolioProcedure
@@ -152,6 +161,7 @@ export const moneyRouter = {
 	holdings,
 	moves,
 	sectors,
+	pnl,
 	sold,
 	script,
 	groups,

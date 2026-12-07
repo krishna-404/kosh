@@ -7,6 +7,7 @@ export const NAV = {
 	sectionPeople: "People and access",
 	overview: "Overview",
 	holdings: "Holdings",
+	pnl: "Profit and loss",
 	sectors: "Sectors",
 	groups: "Groups",
 	accounts: "Accounts and people",
@@ -26,6 +27,8 @@ export const NAV = {
 export const ROUTES = {
 	overview: "/overview",
 	holdings: "/holdings",
+	/** Where the money was made and lost, over the header's period. */
+	pnl: "/profit-and-loss",
 	sectors: "/sectors",
 	groups: "/groups",
 	accounts: "/accounts",

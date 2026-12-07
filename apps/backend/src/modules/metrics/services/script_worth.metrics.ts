@@ -23,7 +23,7 @@ interface HeldOn {
 }
 
 /** What one account held at the close of `date`: trades that day counted, actions up to it. */
-function heldBy(s: AccountSeries, date: string): HeldOn[] {
+export function heldBy(s: AccountSeries, date: string): HeldOn[] {
 	if (s.asset || s.start === null || date < s.start) return [];
 	const trades = s.trades.filter((t) => t.date <= date);
 	const book = holdingsAtStartOf(

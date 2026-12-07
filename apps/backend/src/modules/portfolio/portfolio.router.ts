@@ -5,6 +5,7 @@ import {
 	requirePersonLevel,
 } from "@backend/modules/portfolio/services/access.portfolio.service";
 import { getDirectory } from "@backend/modules/portfolio/services/directory.portfolio.service";
+import { announce } from "@backend/modules/realtime/services/realtime.service";
 import { rpcPortfolioProcedure } from "@backend/procedures/protected.procedure";
 import {
 	accountCashForZod,
@@ -144,6 +145,8 @@ const setCashFor = rpcPortfolioProcedure
 		await db.brokerAccounts
 			.where({ id: input.accountId })
 			.update({ cashFor: input.cashFor === "activity" ? null : input.cashFor });
+		// Every figure of the account moves: whoever can see it reads them again.
+		await announce({ type: "ledger", accountId: input.accountId });
 		return { ok: true as const };
 	});
 

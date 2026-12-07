@@ -138,7 +138,10 @@ Rules, enforced by `yarn lint:design` (blocking in CI):
 - Holdings' tabs (`?show=`): all, ahead, behind, sold, and periods — every
   script's gap to the main baseline over 1D–5Y side by side, the ones turning
   weaker first (`holdings/periods.utils.ts`, ADR-038). `/sectors` adds up what
-  is held by sector (`money.sectors`). "Each share" / "By sector" (`sectors/GroupSwitch.tsx`,
+  is held by sector (`money.sectors`). `/profit-and-loss` (`pages/ProfitLoss.page.tsx`,
+  cards in `modules/money/pnl/`, words in `copy/pnl.copy.ts`, ADR-039) says what was
+  made or lost and of what, by sector and by script; F&O's card only with the header's
+  F&O kind on. The Overview's "How the money moved" links to it (`MoneyMoved`'s `pnlPath`). "Each share" / "By sector" (`sectors/GroupSwitch.tsx`,
   remembered on the device by `use-by-sector.ts`) puts Holdings' rows and the Periods
   grid under their sectors (`sectors/sector_groups.utils.ts`); a sector's line against its
   index and the baseline is `SectorAgainst`. A gap in points with its word is `Gap`

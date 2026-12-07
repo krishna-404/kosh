@@ -10,9 +10,14 @@ import type { AccountSeries, ExternalFlow } from "./series.types.metrics";
 //
 // The shares' part keeps its holdings and its own cash. When the cash
 // changes hands, what moves is money moved between the shares and F&O
-// (`what: "fno"`), never a deposit or a withdrawal; a share bought or sold
-// while the cash is F&O's is money handed over the same way. A deposit,
-// withdrawal or interest while the cash is F&O's is F&O's. No database here.
+// (`what: "fno"`), never a deposit or a withdrawal. While the cash is F&O's
+// the shares are counted on their trade dates: a share bought is money
+// handed over from F&O that day, one sold is money handed back, and a charge
+// for the shares (brokerage, taxes, DP) stays theirs, paid with money handed
+// over the day it was taken. A deposit, withdrawal or interest while the
+// cash is F&O's is F&O's, and F&O keeps the cash past its 30 days while the
+// balance is below zero: a debt it ran up is not passed to the shares. No
+// database here.
 
 /** After an F&O line, the cash is F&O's margin for this many days. */
 const FNO_ACTIVE_DAYS = 30;
@@ -30,6 +35,15 @@ function fnoCashDays(s: AccountSeries, rule: CashFor): Uint8Array {
 		for (let i = from; i < Math.min(n, from + FNO_ACTIVE_DAYS); i++)
 			days[i] = 1;
 	}
+	// Still in debt when its days end: the cash stays F&O's until the debt is
+	// paid off.
+	for (let i = 1; i < n; i++)
+		if (
+			days[i] === 0 &&
+			days[i - 1] === 1 &&
+			(s.cash[i - 1] as number) < -0.005
+		)
+			days[i] = 1;
 	return days;
 }
 
@@ -67,14 +81,23 @@ export function sharesPart(s: AccountSeries, rule: CashFor): AccountSeries {
 		});
 	}
 	// A share bought while the cash is F&O's was paid for with F&O's cash;
-	// one sold handed its money to F&O. A charge is borne by whichever part
-	// owned the cash the day it was taken.
+	// one sold handed its money to F&O. A charge for the shares taken from
+	// F&O's cash was paid for them the same way.
 	for (const [i, t] of s.trades.entries()) {
 		if (t.paidToBank || !isFno(t.date)) continue;
 		handovers.push({
 			id: `cash:${s.accountId}:trade:${i}`,
 			date: t.date,
 			amount: t.side === "buy" ? t.value : -t.value,
+			what: "fno",
+		});
+	}
+	for (const [i, fee] of s.fees.entries()) {
+		if (!isFno(fee.date) || Math.abs(fee.amount) < 0.005) continue;
+		handovers.push({
+			id: `cash:${s.accountId}:charge:${i}`,
+			date: fee.date,
+			amount: fee.amount,
 			what: "fno",
 		});
 	}
@@ -97,7 +120,6 @@ export function sharesPart(s: AccountSeries, rule: CashFor): AccountSeries {
 		cash,
 		total,
 		flows,
-		fees: s.fees.filter((f) => !isFno(f.date)),
 		interest: s.interest.filter((i) => !isFno(i.date)),
 	};
 }

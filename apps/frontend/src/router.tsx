@@ -98,6 +98,7 @@ const routerObjectWithNavbar: ReactRouterWithNavbar[] = [
 					page(ROUTES.overview, () => import("@frontend/modules/money/pages/Overview.page")),
 					page(ROUTES.holdings, () => import("@frontend/modules/money/pages/Holdings.page")),
 					page(ROUTES.sectors, () => import("@frontend/modules/money/pages/Sectors.page")),
+					page(ROUTES.pnl, () => import("@frontend/modules/money/pages/ProfitLoss.page")),
 					page(
 						`${ROUTES.holdings}/:instrumentId`,
 						() => import("@frontend/modules/money/pages/Script.page"),
