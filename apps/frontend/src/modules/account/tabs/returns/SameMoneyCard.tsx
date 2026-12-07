@@ -4,7 +4,7 @@ import { formatMoney, toNumber } from "@connected-repo/ui-mui/format/money";
 import { Banner } from "@connected-repo/ui-mui/kosh/Banner";
 import { CompareBar } from "@connected-repo/ui-mui/kosh/Bars";
 import { IconTrend } from "@connected-repo/ui-mui/kosh/icons";
-import { LineChart, type LineSeries } from "@connected-repo/ui-mui/kosh/LineChart";
+import { type ChartPins, LineChart, type LineSeries } from "@connected-repo/ui-mui/kosh/LineChart";
 import { Money, Percent } from "@connected-repo/ui-mui/kosh/Money";
 import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
@@ -77,12 +77,19 @@ const Figures = ({ value, rate, withRate }: { value: ReactNode; rate: ReactNode;
 	</Box>
 );
 
+interface SameMoneyCardProps {
+	returns: Returns;
+	/** Lets a period be picked on the chart: its first and last ISO date. Without it nothing can be picked. */
+	onSelectRange?: (from: string, to: string) => void;
+}
+
 /**
  * "If the same money had gone elsewhere": this account against each
- * benchmark on the very same deposits and withdrawals — the chart, one row
- * each with what it would be worth and its rate, and the difference in rupees.
+ * benchmark on the very same deposits and withdrawals — the chart, with a
+ * pin on each day money went in or out, one row each with what it would be
+ * worth and its rate, and the difference in rupees.
  */
-export const SameMoneyCard = ({ returns }: { returns: Returns }) => {
+export const SameMoneyCard = ({ returns, onSelectRange }: SameMoneyCardProps) => {
 	const theme = useTheme();
 	const baseline = useBaseline();
 	const phone = useMediaQuery(theme.breakpoints.down("md"));
@@ -120,6 +127,13 @@ export const SameMoneyCard = ({ returns }: { returns: Returns }) => {
 			values: line.values,
 		})),
 	];
+
+	const pins: ChartPins = {
+		items: returns.chart.flows,
+		describe: (pin) => MONEY.chartPin(formatMoney(Math.abs(pin.amount)), pin.amount > 0, pin.count),
+		heading: MONEY.chartPins,
+		more: MONEY.chartPinsMore,
+	};
 
 	const ahead = aheadParts(returns.benchmarks);
 	const notes = returns.benchmarks.flatMap((benchmark) => [
@@ -163,7 +177,11 @@ export const SameMoneyCard = ({ returns }: { returns: Returns }) => {
 						showTable: MONEY.chartShowTable,
 						hideTable: MONEY.chartHideTable,
 						date: MONEY.chartDate,
+						selectHint: MONEY.chartSelectHint,
+						range: MONEY.chartRange,
 					}}
+					pins={pins}
+					onSelectRange={onSelectRange}
 					formatValue={(value) => formatMoney(value)}
 					formatTick={(value) => formatMoney(value, { notation: "compact" })}
 					formatDate={formatDate}

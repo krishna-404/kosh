@@ -4,6 +4,15 @@ import type { SxProps, Theme } from "@mui/material/styles";
 import Typography from "@mui/material/Typography";
 import { type KeyboardEvent, type PointerEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { radii } from "../theme/tokens";
+import { type ChartPins, PIN_GAP, PIN_STRIP, PinStrip, type PlacedPin } from "./LineChartPins";
+import { RangeChip, RangeShade } from "./LineChartRange";
+import { LineChartReadout, type SeriesTone, toneColor } from "./LineChartReadout";
+import { LineChartTable } from "./LineChartTable";
+import { dateIndex, groupPins, niceTicks, pointOf, yearMarks } from "./line-chart-geometry";
+import { useChartRange } from "./use-chart-range";
+
+export type { ChartPin, ChartPins } from "./LineChartPins";
+export type { SeriesTone } from "./LineChartReadout";
 
 /**
  * Value over time for a few series on ONE axis — "this account" against the
@@ -17,12 +26,18 @@ import { radii } from "../theme/tokens";
  *  - pointer, touch and keyboard all reach the same readout: a crosshair that
  *    snaps to the nearest day and lists every series there
  *  - every number is also in a table (`labels.showTable`)
+ *  - pins under the plot mark the days money went in (pointing up) or out
+ *    (pointing down); pins too close to tell apart become one that lists
+ *    them. Hover, focus or tap reads one; the crosshair's readout names the
+ *    pins on its day too; the table lists them all.
+ *  - with `onSelectRange`, a period is picked on the chart itself: drag with
+ *    a mouse or pen; on touch press and hold, then drag (a plain drag still
+ *    reads values); from the keyboard Enter at the first day and at the last.
+ *    The days are shaded and named while picking; Escape lets go; a drag
+ *    under a few px is a click.
  *
  * Presentational: it formats nothing itself and holds no words of its own.
  */
-
-/** Which token colours a line. The order is fixed: a series keeps its colour whatever else is shown. */
-export type SeriesTone = "you" | "nifty" | "gold" | "alt";
 
 export interface LineSeries {
 	key: string;
@@ -41,6 +56,10 @@ export interface LineChartLabels {
 	hideTable: string;
 	/** Heading of the table's date column. */
 	date: string;
+	/** How to pick a period on the chart, for screen readers. Used with `onSelectRange`. */
+	selectHint?: string;
+	/** The days being picked, both already formatted: "3 Nov 2026 to 10 Dec 2026". */
+	range?: (from: string, to: string) => string;
 }
 
 export interface LineChartProps {
@@ -58,39 +77,14 @@ export interface LineChartProps {
 	height?: number;
 	/** Leave the legend out when rows right beside the chart already name every series. */
 	hideLegend?: boolean;
+	/** The days money went in or out, drawn as pins under the plot. */
+	pins?: ChartPins;
+	/** Lets a period be picked on the chart: called with its first and last ISO date. */
+	onSelectRange?: (from: string, to: string) => void;
 	sx?: SxProps<Theme>;
 }
 
-const toneColor = (theme: Theme, tone: SeriesTone): string => {
-	const k = theme.vars.palette.kosh;
-	return { you: k.seriesYou, nifty: k.seriesNifty, gold: k.seriesGold, alt: k.seriesAlt }[tone];
-};
-
 const PAD = { top: 12, right: 14, bottom: 26, left: 56 } as const;
-
-/** Round steps (1, 2, 2.5, 5 × 10ⁿ) that give about `count` ticks from 0 or the low end up. */
-export const niceTicks = (min: number, max: number, count = 4): number[] => {
-	if (!Number.isFinite(min) || !Number.isFinite(max)) return [0];
-	if (max <= min) return [min];
-	const raw = (max - min) / count;
-	const power = 10 ** Math.floor(Math.log10(raw));
-	const step = ([1, 2, 2.5, 5, 10].find((m) => m * power >= raw) ?? 10) * power;
-	const start = Math.floor(min / step) * step;
-	const ticks: number[] = [];
-	for (let v = start; v <= max + step * 0.999; v += step) ticks.push(Number(v.toPrecision(12)));
-	return ticks;
-};
-
-/** The first index of each calendar year in `dates`, thinned so labels never touch. */
-const yearMarks = (dates: readonly string[], plotWidth: number): { index: number; year: string }[] => {
-	const marks: { index: number; year: string }[] = [];
-	for (let i = 1; i < dates.length; i++) {
-		const year = (dates[i] as string).slice(0, 4);
-		if (year !== (dates[i - 1] as string).slice(0, 4)) marks.push({ index: i, year });
-	}
-	const every = Math.max(1, Math.ceil(marks.length / Math.max(1, Math.floor(plotWidth / 56))));
-	return marks.filter((_, i) => (marks.length - 1 - i) % every === 0);
-};
 
 export const LineChart = ({
 	dates,
@@ -101,6 +95,8 @@ export const LineChart = ({
 	formatDate,
 	height = 230,
 	hideLegend = false,
+	pins,
+	onSelectRange,
 	sx,
 }: LineChartProps) => {
 	const frame = useRef<HTMLDivElement>(null);
@@ -108,6 +104,7 @@ export const LineChart = ({
 	const [at, setAt] = useState<number | null>(null);
 	const [tableOpen, setTableOpen] = useState(false);
 	const tableId = useId();
+	const hintId = useId();
 
 	useEffect(() => {
 		const element = frame.current;
@@ -120,8 +117,10 @@ export const LineChart = ({
 		return () => observer.disconnect();
 	}, []);
 
+	const withPins = (pins?.items.length ?? 0) > 0;
+	const padBottom = PAD.bottom + (withPins ? PIN_STRIP : 0);
 	const plotWidth = width - PAD.left - PAD.right;
-	const plotHeight = height - PAD.top - PAD.bottom;
+	const plotHeight = height - PAD.top - padBottom;
 	const last = dates.length - 1;
 
 	const { ticks, y } = useMemo(() => {
@@ -143,6 +142,35 @@ export const LineChart = ({
 	const x = (index: number) => PAD.left + (last > 0 ? (index / last) * plotWidth : plotWidth / 2);
 	const years = useMemo(() => yearMarks(dates, plotWidth), [dates, plotWidth]);
 
+	// Each pin where its day falls, then those too close to tell apart as one.
+	const placed = useMemo(
+		() =>
+			(pins?.items ?? []).flatMap((pin): PlacedPin[] => {
+				const index = dateIndex(pin.date, dates);
+				if (index === null) return [];
+				const left = PAD.left + (last > 0 ? (index / last) * plotWidth : plotWidth / 2);
+				return [{ ...pin, x: left, point: pointOf(pin.date, dates) ?? 0 }];
+			}),
+		[pins, dates, last, plotWidth],
+	);
+	const pinGroups = useMemo(() => groupPins(placed, PIN_GAP), [placed]);
+	const pinsAt = at === null ? [] : placed.filter((pin) => pin.point === at);
+
+	const range = useChartRange({
+		enabled: onSelectRange !== undefined && last > 0,
+		last,
+		plotWidth,
+		onSelect: (from, to) => onSelectRange?.(dates[from] as string, dates[to] as string),
+	});
+	const picking = range.picking(at);
+	const rangeText =
+		picking === null
+			? null
+			: (labels.range ?? ((from: string, to: string) => `${from} – ${to}`))(
+					formatDate(dates[picking.from] as string),
+					formatDate(dates[picking.to] as string),
+				);
+
 	// The series the chart is about goes on top.
 	const drawn = useMemo(() => [...series].sort((a, b) => Number(a.emphasis ?? false) - Number(b.emphasis ?? false)), [series]);
 	const path = (values: readonly (number | null)[]) => {
@@ -163,15 +191,22 @@ export const LineChart = ({
 		return -1;
 	};
 
-	const nearest = (clientX: number): number | null => {
+	/** px from the plot's left edge. */
+	const offset = (clientX: number): number => {
 		const element = frame.current;
-		if (!element || last < 0) return null;
-		const offset = clientX - element.getBoundingClientRect().left - PAD.left;
-		return Math.min(last, Math.max(0, Math.round((offset / Math.max(1, plotWidth)) * last)));
+		return element ? clientX - element.getBoundingClientRect().left - PAD.left : 0;
+	};
+	const nearest = (clientX: number): number | null => {
+		if (!frame.current || last < 0) return null;
+		return Math.min(last, Math.max(0, Math.round((offset(clientX) / Math.max(1, plotWidth)) * last)));
 	};
 	const onPointer = (event: PointerEvent<HTMLDivElement>) => setAt(nearest(event.clientX));
 	const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
 		if (last < 0) return;
+		if (range.onKey(event, at)) {
+			if (at === null) setAt(last);
+			return;
+		}
 		const step = event.shiftKey ? Math.max(1, Math.round(last / 10)) : 1;
 		const from = at ?? last;
 		const next: Record<string, number> = {
@@ -188,7 +223,6 @@ export const LineChart = ({
 	};
 
 	const tipLeft = at === null ? 0 : x(at);
-	const tipOnLeft = tipLeft > width * 0.6;
 	// The table keeps every number reachable without the chart; a long history is thinned to ~24 rows.
 	const tableRows = useMemo(() => {
 		const every = Math.max(1, Math.ceil(dates.length / 24));
@@ -196,6 +230,12 @@ export const LineChart = ({
 	}, [dates, last]);
 
 	if (dates.length === 0 || series.length === 0) return null;
+
+	const valuesAt = (index: number) =>
+		series.map((s) => `${s.name} ${s.values[index] === null || s.values[index] === undefined ? "—" : formatValue(s.values[index] as number)}`).join(", ");
+	const axisText = (theme: Theme) => ({ ...theme.typography.caption, fill: theme.vars.palette.kosh.ink3, fontVariantNumeric: "tabular-nums" });
+	const first = dates[0] as string;
+	const latest = dates[last] as string;
 
 	return (
 		<Box sx={[{ minWidth: 0, position: "relative" }, ...(Array.isArray(sx) ? sx : [sx])]}>
@@ -215,148 +255,167 @@ export const LineChart = ({
 				</Box>
 			)}
 
-			<Box
-				ref={frame}
-				role="img"
-				aria-label={labels.summary}
-				tabIndex={0}
-				onPointerMove={onPointer}
-				onPointerDown={onPointer}
-				onPointerLeave={() => setAt(null)}
-				onBlur={() => setAt(null)}
-				onKeyDown={onKey}
-				sx={(theme) => ({
-					position: "relative",
-					height,
-					touchAction: "pan-y",
-					outline: "none",
-					borderRadius: `${radii.input}px`,
-					"&:focus-visible": { boxShadow: `0 0 0 2px ${theme.vars.palette.kosh.accent}` },
-				})}
-			>
-				<Box component="svg" width={width} height={height} aria-hidden sx={{ display: "block", overflow: "visible" }}>
-					{ticks.map((tick) => (
-						<g key={tick}>
+			<Box sx={{ position: "relative" }}>
+				<Box
+					ref={frame}
+					role="img"
+					aria-label={labels.summary}
+					aria-describedby={onSelectRange && labels.selectHint ? hintId : undefined}
+					tabIndex={0}
+					onPointerMove={(event) => {
+						onPointer(event);
+						range.onPointerMove(event, offset(event.clientX));
+					}}
+					onPointerDown={(event) => {
+						onPointer(event);
+						range.onPointerDown(event, offset(event.clientX));
+					}}
+					onPointerUp={(event) => range.onPointerUp(event, offset(event.clientX))}
+					onPointerCancel={range.cancel}
+					onPointerLeave={() => setAt(null)}
+					onContextMenu={range.onContextMenu}
+					onBlur={() => {
+						setAt(null);
+						range.cancel();
+					}}
+					onKeyDown={onKey}
+					sx={(theme) => ({
+						position: "relative",
+						height,
+						touchAction: "pan-y",
+						outline: "none",
+						borderRadius: `${radii.input}px`,
+						...(onSelectRange ? { userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" } : {}),
+						"&:focus-visible": { boxShadow: `0 0 0 2px ${theme.vars.palette.kosh.accent}` },
+					})}
+				>
+					<Box component="svg" width={width} height={height} aria-hidden sx={{ display: "block", overflow: "visible" }}>
+						{picking && (
+							<RangeShade left={x(picking.from)} right={x(picking.to)} top={PAD.top} height={plotHeight} />
+						)}
+						{ticks.map((tick) => (
+							<g key={tick}>
+								<Box
+									component="line"
+									x1={PAD.left}
+									x2={width - PAD.right}
+									y1={y(tick)}
+									y2={y(tick)}
+									sx={(theme) => ({ stroke: theme.vars.palette.kosh.line, strokeWidth: 1 })}
+								/>
+								<Box component="text" x={PAD.left - 8} y={y(tick)} textAnchor="end" dominantBaseline="middle" sx={axisText}>
+									{formatTick(tick)}
+								</Box>
+							</g>
+						))}
+						{years.map(({ index, year }) => (
+							<Box component="text" key={year} x={x(index)} y={height - 6} textAnchor="middle" sx={axisText}>
+								{year}
+							</Box>
+						))}
+						{/* Under a year no new year starts: the first and last day say when instead. */}
+						{years.length === 0 && last > 0 && (
+							<>
+								<Box component="text" x={x(0)} y={height - 6} textAnchor="start" sx={axisText}>
+									{formatDate(first)}
+								</Box>
+								<Box component="text" x={x(last)} y={height - 6} textAnchor="end" sx={axisText}>
+									{formatDate(latest)}
+								</Box>
+							</>
+						)}
+						{drawn.map((s) => (
+							<Box
+								component="path"
+								key={s.key}
+								d={path(s.values)}
+								sx={(theme) => ({
+									fill: "none",
+									stroke: toneColor(theme, s.tone),
+									strokeWidth: 2,
+									strokeLinejoin: "round",
+									strokeLinecap: "round",
+								})}
+							/>
+						))}
+						{at !== null && (
 							<Box
 								component="line"
-								x1={PAD.left}
-								x2={width - PAD.right}
-								y1={y(tick)}
-								y2={y(tick)}
-								sx={(theme) => ({ stroke: theme.vars.palette.kosh.line, strokeWidth: 1 })}
+								x1={x(at)}
+								x2={x(at)}
+								y1={PAD.top}
+								y2={PAD.top + plotHeight}
+								sx={(theme) => ({ stroke: theme.vars.palette.kosh.line2, strokeWidth: 1 })}
 							/>
-							<Box
-								component="text"
-								x={PAD.left - 8}
-								y={y(tick)}
-								textAnchor="end"
-								dominantBaseline="middle"
-								sx={(theme) => ({ ...theme.typography.caption, fill: theme.vars.palette.kosh.ink3, fontVariantNumeric: "tabular-nums" })}
-							>
-								{formatTick(tick)}
-							</Box>
-						</g>
-					))}
-					{years.map(({ index, year }) => (
-						<Box
-							component="text"
-							key={year}
-							x={x(index)}
-							y={height - 6}
-							textAnchor="middle"
-							sx={(theme) => ({ ...theme.typography.caption, fill: theme.vars.palette.kosh.ink3, fontVariantNumeric: "tabular-nums" })}
-						>
-							{year}
-						</Box>
-					))}
-					{drawn.map((s) => (
-						<Box
-							component="path"
-							key={s.key}
-							d={path(s.values)}
-							sx={(theme) => ({
-								fill: "none",
-								stroke: toneColor(theme, s.tone),
-								strokeWidth: 2,
-								strokeLinejoin: "round",
-								strokeLinecap: "round",
-							})}
-						/>
-					))}
-					{at !== null && (
-						<Box
-							component="line"
-							x1={x(at)}
-							x2={x(at)}
-							y1={PAD.top}
-							y2={PAD.top + plotHeight}
-							sx={(theme) => ({ stroke: theme.vars.palette.kosh.line2, strokeWidth: 1 })}
-						/>
-					)}
-					{drawn.map((s) => {
-						// A dot at the day being read, or at the line's end; ringed so crossing lines stay apart.
-						const index = at !== null && s.values[at] !== null ? at : lastIndexOf(s.values);
-						const value = index >= 0 ? s.values[index] : null;
-						if (value === null || value === undefined) return null;
-						return (
-							<Box
-								component="circle"
-								key={s.key}
-								cx={x(index)}
-								cy={y(value)}
-								r={4}
-								sx={(theme) => ({ fill: toneColor(theme, s.tone), stroke: theme.vars.palette.kosh.surface, strokeWidth: 2 })}
-							/>
-						);
-					})}
-				</Box>
-
-				{at !== null && (
-					<Box
-						aria-hidden
-						sx={(theme) => ({
-							position: "absolute",
-							top: PAD.top,
-							left: tipOnLeft ? undefined : tipLeft + 10,
-							right: tipOnLeft ? width - tipLeft + 10 : undefined,
-							minWidth: 150,
-							px: 1.25,
-							py: 1,
-							borderRadius: `${radii.input}px`,
-							bgcolor: theme.vars.palette.kosh.surface,
-							border: `1px solid ${theme.vars.palette.kosh.line}`,
-							boxShadow: theme.vars.palette.kosh.shadowPop,
-							pointerEvents: "none",
-							zIndex: 1,
-						})}
-					>
-						<Typography variant="caption" sx={{ display: "block", color: "text.secondary", mb: 0.5 }}>
-							{formatDate(dates[at] as string)}
-						</Typography>
-						{series.map((s) => {
-							const value = s.values[at];
+						)}
+						{drawn.map((s) => {
+							// A dot at the day being read, or at the line's end; ringed so crossing lines stay apart.
+							const index = at !== null && s.values[at] !== null ? at : lastIndexOf(s.values);
+							const value = index >= 0 ? s.values[index] : null;
+							if (value === null || value === undefined) return null;
 							return (
-								<Box key={s.key} sx={{ display: "flex", alignItems: "center", gap: 0.75, py: 0.125 }}>
-									<Box sx={(theme) => ({ width: 12, height: 3, borderRadius: `${radii.pill}px`, bgcolor: toneColor(theme, s.tone), flex: "none" })} />
-									<Typography variant="numeric" sx={{ fontWeight: 700, color: "text.primary" }}>
-										{value === null || value === undefined ? "—" : formatValue(value)}
-									</Typography>
-									<Typography variant="caption" noWrap sx={{ color: "text.secondary" }}>
-										{s.name}
-									</Typography>
-								</Box>
+								<Box
+									component="circle"
+									key={s.key}
+									cx={x(index)}
+									cy={y(value)}
+									r={4}
+									sx={(theme) => ({ fill: toneColor(theme, s.tone), stroke: theme.vars.palette.kosh.surface, strokeWidth: 2 })}
+								/>
 							);
 						})}
 					</Box>
+
+					{rangeText !== null && picking !== null && (
+						<RangeChip
+							left={x(picking.from)}
+							right={x(picking.to)}
+							top={PAD.top + plotHeight - 30}
+							width={width}
+							text={rangeText}
+						/>
+					)}
+
+					{at !== null && (
+						<LineChartReadout
+							date={dates[at] as string}
+							rows={series.map((s) => ({ key: s.key, name: s.name, tone: s.tone, value: s.values[at] }))}
+							pins={pinsAt}
+							describePin={pins?.describe}
+							formatValue={formatValue}
+							formatDate={formatDate}
+							x={tipLeft}
+							width={width}
+							top={PAD.top}
+						/>
+					)}
+				</Box>
+
+				{pins && withPins && (
+					<PinStrip
+						groups={pinGroups}
+						pins={pins}
+						formatDate={formatDate}
+						top={PAD.top + plotHeight + 2}
+						width={width}
+					/>
 				)}
 			</Box>
 
-			{/* What the crosshair is on, for screen readers following with the arrow keys. */}
+			{onSelectRange && labels.selectHint && (
+				<Box id={hintId} sx={visuallyHidden}>
+					{labels.selectHint}
+				</Box>
+			)}
+			{/* What the crosshair is on, and the days being picked, for screen readers following with the keys. */}
 			<Box aria-live="polite" sx={visuallyHidden}>
-				{at !== null &&
-					`${formatDate(dates[at] as string)}: ${series
-						.map((s) => `${s.name} ${s.values[at] === null || s.values[at] === undefined ? "—" : formatValue(s.values[at] as number)}`)
-						.join(", ")}`}
+				{[
+					rangeText,
+					at !== null ? `${formatDate(dates[at] as string)}: ${valuesAt(at)}` : null,
+					...(pins ? pinsAt.map((pin) => `${formatDate(pin.date)}: ${pins.describe(pin)}`) : []),
+				]
+					.filter(Boolean)
+					.join(". ")}
 			</Box>
 
 			<ButtonBase
@@ -376,47 +435,17 @@ export const LineChart = ({
 			>
 				{tableOpen ? labels.hideTable : labels.showTable}
 			</ButtonBase>
-			<Box id={tableId} hidden={!tableOpen} sx={{ maxHeight: 280, overflow: "auto", mt: 0.5 }}>
-				<Box
-					component="table"
-					sx={(theme) => ({
-						width: "100%",
-						borderCollapse: "collapse",
-						"& th, & td": {
-							...theme.typography.caption,
-							textAlign: "right",
-							padding: theme.spacing(0.75, 1),
-							borderBottom: `1px solid ${theme.vars.palette.kosh.line}`,
-							fontVariantNumeric: "tabular-nums",
-							whiteSpace: "nowrap",
-						},
-						// The date column only: its heading and each row's own heading cell.
-						"& thead th:first-of-type, & tbody th": { textAlign: "left" },
-						"& thead th": { color: theme.vars.palette.text.secondary, fontWeight: 600, position: "sticky", top: 0, bgcolor: theme.vars.palette.kosh.surface },
-					})}
-				>
-					<thead>
-						<tr>
-							<th scope="col">{labels.date}</th>
-							{series.map((s) => (
-								<th scope="col" key={s.key}>
-									{s.name}
-								</th>
-							))}
-						</tr>
-					</thead>
-					<tbody>
-						{tableRows.map((i) => (
-							<tr key={dates[i]}>
-								<th scope="row">{formatDate(dates[i] as string)}</th>
-								{series.map((s) => (
-									<td key={s.key}>{s.values[i] === null || s.values[i] === undefined ? "—" : formatValue(s.values[i] as number)}</td>
-								))}
-							</tr>
-						))}
-					</tbody>
-				</Box>
-			</Box>
+			<LineChartTable
+				id={tableId}
+				hidden={!tableOpen}
+				dates={dates}
+				rows={tableRows}
+				series={series}
+				dateHeading={labels.date}
+				formatValue={formatValue}
+				formatDate={formatDate}
+				pins={pins && { items: placed, heading: pins.heading, describe: pins.describe }}
+			/>
 		</Box>
 	);
 };

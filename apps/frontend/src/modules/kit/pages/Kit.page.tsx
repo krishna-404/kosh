@@ -43,6 +43,7 @@ import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { IconButton } from "@connected-repo/ui-mui/navigation/IconButton";
 import { type ThemeMode, useThemeMode } from "@connected-repo/ui-mui/theme/ThemeProvider";
 import { useTheme } from "@connected-repo/ui-mui/theme/useTheme";
+import { LineChartStates } from "@frontend/modules/kit/components/LineChartStates";
 import { type ReactNode, useState } from "react";
 
 /**
@@ -502,6 +503,7 @@ export default function KitPage() {
 					formatDate={formatDate}
 				/>
 			</SectionCard>
+			<LineChartStates />
 
 			<Section title="Overlays">
 				<Button variant="outlined" onClick={() => setDialog(true)}>
