@@ -6,7 +6,7 @@ import { useRefreshMoney } from "@frontend/modules/money/money.queries";
 import { orpc } from "@frontend/utils/orpc.tanstack.client";
 import { useMutation } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
-import { fileProblem, fileToBase64, isUsableDay } from "./statements.utils";
+import { fileProblem, fileToBase64, inOrder, isUsableDay } from "./statements.utils";
 import type { StatementActions } from "./useStatementActions";
 
 /** Where an upload stands. Nothing is saved before `apply`. */
@@ -29,21 +29,32 @@ export type UploadStep =
 
 export interface UploadFlow {
 	state: UploadStep;
+	/** Where this file stands among several chosen together; null for one. */
+	position: { index: number; total: number } | null;
+	/** Files still to come after this one. */
+	remaining: number;
 	/** Checking again (after a date was given) or adding the lines. */
 	busy: "checking" | "adding" | null;
 	/** Why adding failed, when it did. */
 	applyError: string | null;
-	choose: (file: File) => void;
+	/** One file or several: several are checked and added one after another. */
+	choose: (files: File[]) => void;
 	setAsOf: (date: string) => void;
 	apply: () => void;
+	/** Leave this file out and go on to the next. */
+	skip: () => void;
+	/** Stop: this file and any still to come are left out. */
 	close: () => void;
 }
+
 
 /**
  * One upload from file to ledger: read the file, ask the server what it
  * holds (`imports/preview`, which changes nothing), and only on the
  * person's say-so put it in (`imports/apply`). Afterwards a snackbar says
- * what was added and offers Undo.
+ * what was added and offers Undo. Several files chosen together go the same
+ * way one after another: each is checked only once the one before is in, so
+ * it is checked against the ledger as it then stands.
  */
 export const useUploadFlow = (
 	accountId: string,
@@ -61,15 +72,26 @@ export const useUploadFlow = (
 	const [applyError, setApplyError] = useState<string | null>(null);
 	// Each file chosen gets a number; an answer for an older one is dropped.
 	const turn = useRef(0);
+	// The files chosen with this one that are still to come, and the questions those added raised.
+	const pending = useRef<File[]>([]);
+	const raised = useRef<number | null>(null);
+	const [position, setPosition] = useState<UploadFlow["position"]>(null);
+	const told = useRef(onAdded);
+	told.current = onAdded;
 
 	const close = useCallback(() => {
 		turn.current += 1;
+		pending.current = [];
+		setPosition(null);
 		setState({ step: "idle" });
 		setBusy(null);
 		setApplyError(null);
+		const questions = raised.current;
+		raised.current = null;
+		if (questions !== null) told.current?.(questions);
 	}, []);
 
-	const choose = (file: File) => {
+	const start = (file: File) => {
 		const mine = ++turn.current;
 		const fileName = file.name.trim().slice(0, 255) || UPLOAD.fallbackName;
 		setApplyError(null);
@@ -106,6 +128,23 @@ export const useUploadFlow = (
 					setState({ step: "failed", fileName, message: errorWords(error, UPLOAD.previewFailed) });
 			}
 		})();
+	};
+
+	const choose = (files: File[]) => {
+		const ordered = inOrder(files);
+		const [first, ...rest] = ordered;
+		if (!first) return;
+		pending.current = rest;
+		raised.current = null;
+		setPosition(ordered.length > 1 ? { index: 1, total: ordered.length } : null);
+		start(first);
+	};
+
+	const skip = () => {
+		const next = pending.current.shift();
+		if (!next) return close();
+		setPosition((was) => (was ? { ...was, index: was.index + 1 } : null));
+		start(next);
 	};
 
 	const setAsOf = (date: string) => {
@@ -154,8 +193,10 @@ export const useUploadFlow = (
 					onAction: () =>
 						void actions.undoUpload({ batchId: applied.batchId, fileName: checked.fileName, added: applied.added }),
 				});
-				if (mine === turn.current) close();
-				onAdded?.(applied.questions);
+				// Stopped while it went in: it is in all the same, so its questions are told.
+				if (mine !== turn.current) return told.current?.(applied.questions);
+				raised.current = (raised.current ?? 0) + applied.questions;
+				skip();
 			} catch (error) {
 				if (mine !== turn.current) return;
 				setApplyError(errorWords(error, UPLOAD.applyFailed));
@@ -164,5 +205,16 @@ export const useUploadFlow = (
 		})();
 	};
 
-	return { state, busy, applyError, choose, setAsOf, apply, close };
+	return {
+		state,
+		position,
+		remaining: pending.current.length,
+		busy,
+		applyError,
+		choose,
+		setAsOf,
+		apply,
+		skip,
+		close,
+	};
 };

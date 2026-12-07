@@ -27,6 +27,7 @@ import {
 	formatQuantity,
 	historyChecklist,
 	historyIsEmpty,
+	inOrder,
 	isIsin,
 	isUsableDay,
 	ledgerMoney,
@@ -561,5 +562,20 @@ describe("how complete the history is", () => {
 			state: "ok",
 			title: "Holdings statement for 31 Mar 2026 · 23 lines",
 		});
+	});
+});
+
+describe("several files chosen together", () => {
+	it("checks the holdings statements last, the rest in the order chosen", () => {
+		const names = (files: { name: string }[]) => files.map((f) => f.name);
+		expect(
+			names(
+				inOrder([
+					{ name: "holdings-AB1234.xlsx" },
+					{ name: "tradebook-AB1234-EQ.xlsx" },
+					{ name: "ledger-AB1234.xlsx" },
+				]),
+			),
+		).toEqual(["tradebook-AB1234-EQ.xlsx", "ledger-AB1234.xlsx", "holdings-AB1234.xlsx"]);
 	});
 });

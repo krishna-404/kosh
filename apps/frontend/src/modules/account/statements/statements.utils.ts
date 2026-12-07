@@ -374,3 +374,12 @@ export const historyChecklist = (history: History): HistoryItem[] => {
 /** Whether anything at all is in: a history with nothing has no verdict yet. */
 export const historyIsEmpty = (history: History): boolean =>
 	history.ledger === null && history.trades === null && history.holdings === null;
+
+/**
+ * Holdings statements last: they are checked against the trades, so the
+ * trades and ledger chosen with them should be in first.
+ */
+export const inOrder = <F extends { name: string }>(files: readonly F[]): F[] =>
+	[...files].sort(
+		(a, b) => Number(/holding/i.test(a.name)) - Number(/holding/i.test(b.name)),
+	);

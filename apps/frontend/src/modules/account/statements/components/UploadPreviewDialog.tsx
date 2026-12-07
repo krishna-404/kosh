@@ -182,7 +182,7 @@ const Errors = ({ preview }: { preview: StatementPreview }) =>
  * A file that cannot go in gets the reason and what to try instead.
  */
 export const UploadPreviewDialog = ({ flow, broker, onChooseAnother }: UploadPreviewDialogProps) => {
-	const { state, busy, applyError } = flow;
+	const { state, busy, applyError, position, remaining } = flow;
 	// The last file stays on screen while the dialog closes.
 	const [shown, setShown] = useState<UploadStep>(state);
 	useEffect(() => {
@@ -203,9 +203,18 @@ export const UploadPreviewDialog = ({ flow, broker, onChooseAnother }: UploadPre
 	);
 	const closeButton = (label: string) => (
 		<Button variant="text" onClick={flow.close} disabled={busy === "adding"}>
-			{label}
+			{remaining > 0 ? UPLOAD.stop : label}
 		</Button>
 	);
+	// With files still to come: leave this one out and go on.
+	const skipButton = (label: string, emphasis: "text" | "contained") =>
+		remaining > 0 ? (
+			<Button variant={emphasis} onClick={flow.skip} disabled={busy === "adding"}>
+				{label}
+			</Button>
+		) : null;
+	/** "File 2 of 4 · " before the subtitle, when several were chosen. */
+	const where = position ? `${UPLOAD.fileOf(position.index, position.total)} · ` : "";
 
 	if (shown.step === "idle") return null;
 
@@ -215,7 +224,7 @@ export const UploadPreviewDialog = ({ flow, broker, onChooseAnother }: UploadPre
 				open={open}
 				onClose={flow.close}
 				title={UPLOAD.reading(shown.fileName)}
-				subtitle={UPLOAD.nothingSavedYet}
+				subtitle={`${where}${UPLOAD.nothingSavedYet}`}
 				actions={closeButton(UPLOAD.cancel)}
 			>
 				<Box sx={{ display: "flex", flexDirection: "column", gap: 1.5, py: 1 }} role="status">
@@ -231,11 +240,11 @@ export const UploadPreviewDialog = ({ flow, broker, onChooseAnother }: UploadPre
 				open={open}
 				onClose={flow.close}
 				title={UPLOAD.failedTitle}
-				subtitle={shown.fileName}
+				subtitle={`${where}${shown.fileName}`}
 				actions={
 					<>
 						{closeButton(UPLOAD.close)}
-						{another}
+						{skipButton(UPLOAD.nextFile, "contained") ?? another}
 					</>
 				}
 			>
@@ -256,10 +265,11 @@ export const UploadPreviewDialog = ({ flow, broker, onChooseAnother }: UploadPre
 				open={open}
 				onClose={flow.close}
 				title={preview.canApply ? UPLOAD.previewTitle : UPLOAD.problemTitle.needs_date}
-				subtitle={`${shown.fileName} · ${UPLOAD.nothingSavedYet}`}
+				subtitle={`${where}${shown.fileName} · ${UPLOAD.nothingSavedYet}`}
 				actions={
 					<>
 						{closeButton(UPLOAD.cancel)}
+						{skipButton(UPLOAD.skipFile, "text")}
 						<Button
 							variant="contained"
 							size="large"
@@ -304,11 +314,11 @@ export const UploadPreviewDialog = ({ flow, broker, onChooseAnother }: UploadPre
 			open={open}
 			onClose={flow.close}
 			title={problem?.title ?? UPLOAD.failedTitle}
-			subtitle={shown.fileName}
+			subtitle={`${where}${shown.fileName}`}
 			actions={
 				<>
 					{closeButton(UPLOAD.close)}
-					{another}
+					{skipButton(UPLOAD.nextFile, "contained") ?? another}
 				</>
 			}
 		>

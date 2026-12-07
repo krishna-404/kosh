@@ -101,7 +101,7 @@ export const StatementsTab = ({ accountId, canEdit }: StatementsTabProps) => {
 			variant={lead ? "lead" : "aside"}
 			phone={phone}
 			busy={flow.state.step === "reading" || flow.busy !== null}
-			onFile={flow.choose}
+			onFiles={flow.choose}
 		/>
 	) : (
 		<Skeleton variant="rounded" height={phone ? 52 : 168} sx={{ borderRadius: 2.25 }} />

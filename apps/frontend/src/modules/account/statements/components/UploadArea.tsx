@@ -4,7 +4,6 @@ import { Banner } from "@connected-repo/ui-mui/kosh/Banner";
 import { EmptyState } from "@connected-repo/ui-mui/kosh/EmptyState";
 import { IconFile, IconUpload } from "@connected-repo/ui-mui/kosh/icons";
 import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
-import { useSnack } from "@connected-repo/ui-mui/kosh/SnackProvider";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { UPLOAD } from "@frontend/copy/statements.copy";
 import { type ChangeEvent, type DragEvent, type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
@@ -29,7 +28,8 @@ interface UploadAreaProps {
 	phone: boolean;
 	/** A file is being read or checked right now. */
 	busy: boolean;
-	onFile: (file: File) => void;
+	/** Every file chosen or dropped, in order: they are checked one after another. */
+	onFiles: (files: File[]) => void;
 	ref?: Ref<UploadAreaHandle>;
 }
 
@@ -41,8 +41,7 @@ const hasFiles = (event: { dataTransfer: DataTransfer | null }): boolean =>
  * of statement it is — Kosh works that out and shows what it read before
  * anything is saved.
  */
-export const UploadArea = ({ broker, readable, variant, phone, busy, onFile, ref }: UploadAreaProps) => {
-	const snack = useSnack();
+export const UploadArea = ({ broker, readable, variant, phone, busy, onFiles, ref }: UploadAreaProps) => {
 	const root = useRef<HTMLDivElement>(null);
 	const button = useRef<HTMLButtonElement>(null);
 	const input = useRef<HTMLInputElement>(null);
@@ -87,10 +86,7 @@ export const UploadArea = ({ broker, readable, variant, phone, busy, onFile, ref
 	);
 
 	const take = (files: FileList | null) => {
-		const file = files?.[0];
-		if (!file) return;
-		if (files.length > 1) snack(UPLOAD.oneAtATime);
-		onFile(file);
+		if (files && files.length > 0) onFiles(Array.from(files));
 	};
 	const onPick = (event: ChangeEvent<HTMLInputElement>) => {
 		take(event.target.files);
@@ -106,7 +102,16 @@ export const UploadArea = ({ broker, readable, variant, phone, busy, onFile, ref
 
 	const formats = broker ? UPLOAD.formats : UPLOAD.formatsReadAs(readableBrokers());
 	const picker = (
-		<input ref={input} type="file" hidden accept={ACCEPTED_FILES} onChange={onPick} tabIndex={-1} aria-hidden />
+		<input
+			ref={input}
+			type="file"
+			multiple
+			hidden
+			accept={ACCEPTED_FILES}
+			onChange={onPick}
+			tabIndex={-1}
+			aria-hidden
+		/>
 	);
 	const open = () => input.current?.click();
 

@@ -30,7 +30,7 @@ interface Guide {
 export const DOWNLOAD_GUIDE: Partial<Record<Broker, Guide>> = {
 	zerodha: {
 		toggle: "Which Zerodha files, and where to find them",
-		intro: "Sign in to Zerodha Console (console.zerodha.com) and download these. Upload each file as it is — XLSX or CSV — one at a time, in any order.",
+		intro: "Sign in to Zerodha Console (console.zerodha.com) and download these. Upload the files as they are — XLSX or CSV — all together or one by one, in any order.",
 		reports: [
 			{
 				name: "Tradebook",

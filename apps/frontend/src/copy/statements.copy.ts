@@ -191,14 +191,19 @@ export const QUESTIONS = {
 export const UPLOAD = {
 	/** The board's button, for the phone. */
 	button: "Upload statement",
-	drop: (broker: string | null): string => (broker ? `Drop a ${broker} statement here` : "Drop a statement here"),
-	dropNow: "Drop it to see what Kosh reads",
+	drop: (broker: string | null): string =>
+		broker ? `Drop ${broker} statements here — one or several` : "Drop statements here — one or several",
+	dropNow: "Drop them to see what Kosh reads",
 	/** Only what the server reads: no PDF. */
 	formats: "Tradebook, ledger or holdings · CSV or XLSX",
 	formatsReadAs: (broker: string): string => `${broker}’s tradebook, ledger or holdings · CSV or XLSX`,
-	choose: "Choose a file",
+	choose: "Choose files",
 	chooseAnother: "Choose another file",
-	oneAtATime: "One file at a time — Kosh took the first.",
+	/** Several files are checked and added one after another, each against what the last one put in. */
+	fileOf: (index: number, total: number): string => `File ${index} of ${total}`,
+	skipFile: "Skip this file",
+	nextFile: "Next file",
+	stop: "Stop here",
 	empty: {
 		title: "No statements yet",
 		body: (broker: string): string =>
