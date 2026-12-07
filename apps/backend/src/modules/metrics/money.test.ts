@@ -292,7 +292,10 @@ describe("Money", () => {
 		expect(r.benchmarks.map((b) => b.slug)).toEqual(["gold", "nifty50"]);
 		expect(r.risk.detail?.benchmarks[0]?.slug).toBe("gold");
 		// Each script: ₹50,000 of gold at 100 is 500 units; at 140, ₹70,000.
-		const h = await anil.money.holdings(account(anilAccount));
+		const h = await anil.money.holdings({
+			...account(anilAccount),
+			period: "all",
+		});
 		expect(h.holdings[0]).toMatchObject({
 			benchmarkValue: "70000.00",
 			effect: "-10000.00",
@@ -461,7 +464,10 @@ describe("Money", () => {
 	});
 
 	it("shows each holding against NIFTY on the same buys", async () => {
-		const h = await anil.money.holdings(account(anilAccount));
+		const h = await anil.money.holdings({
+			...account(anilAccount),
+			period: "all",
+		});
 		expect(h.total).toBe("60000.00");
 		expect(h.holdings).toHaveLength(1);
 		expect(h.holdings[0]).toMatchObject({
@@ -490,6 +496,7 @@ describe("Money", () => {
 
 		const script = await anil.money.script({
 			...account(anilAccount),
+			period: "all",
 			instrumentId: h.holdings[0]?.instrumentId as string,
 		});
 		expect(script.history).toEqual([
@@ -669,7 +676,7 @@ describe("Money", () => {
 			stranger.money.returns(account(anilAccount)),
 		).rejects.toMatchObject({ code: "NOT_FOUND" });
 		await expect(
-			stranger.money.holdings(account(anilAccount)),
+			stranger.money.holdings({ ...account(anilAccount), period: "all" }),
 		).rejects.toMatchObject({ code: "NOT_FOUND" });
 		const nothing = await stranger.money.returns({ period: "all" });
 		expect(nothing).toMatchObject({

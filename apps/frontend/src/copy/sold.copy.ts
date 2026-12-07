@@ -113,7 +113,15 @@ export const SOLD = {
 		`${symbols.join(", ")}${more > 0 ? ` +${more}` : ""}`,
 	sortedBy: "newest sale first",
 
+	/** Over the totals: "Sales since 7 Dec 2025", "Sales from 1 Mar 2026 to 30 Jun 2026". */
+	listed: (when: string): string => `Sales ${when}`,
+
 	// Nothing to show
+	/** None in the header's days: "No sales since 7 Dec 2025". */
+	noneIn: (when: string) => ({
+		title: `No sales ${when}`,
+		body: "Nothing was sold in these days. Choose a longer period in the header to see earlier sales.",
+	}),
 	none: {
 		title: "Nothing sold yet",
 		body: "Once a share or fund is sold in these accounts, it shows here: how it did while you held it, and how it has done since.",

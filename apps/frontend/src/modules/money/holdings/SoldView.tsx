@@ -1,3 +1,4 @@
+import { Typography } from "@connected-repo/ui-mui/data-display/Typography";
 import { Skeleton } from "@connected-repo/ui-mui/feedback/Skeleton";
 import { Button } from "@connected-repo/ui-mui/form/Button";
 import { Banner } from "@connected-repo/ui-mui/kosh/Banner";
@@ -11,7 +12,8 @@ import { SOLD } from "@frontend/copy/sold.copy";
 import { errorWords } from "@frontend/modules/access/people.utils";
 import { useState } from "react";
 import { useSold } from "../money.queries";
-import { visibleCount } from "./holdings.utils";
+import type { Span } from "../span";
+import { visibleCount, windowWords } from "./holdings.utils";
 import { ListFooter } from "./ListFooter";
 import { SoldAfterCard } from "./SoldAfterCard";
 import { SoldHeldCard } from "./SoldHeldCard";
@@ -26,17 +28,20 @@ const twoUp = {
 
 interface SoldViewProps {
 	scope: Scope;
+	/** The header's period or days picked: only the sales made in it are listed. */
+	span: Span;
 	/** The scope and tab, as a query string, carried to each script's page. */
 	search: string;
 }
 
 /**
- * Holdings' Sold tab: every sale judged twice and apart — while the shares
- * were held, against the baseline; after the sale, against the portfolio.
- * Both totals first, side by side where there is room, then each script.
+ * Holdings' Sold tab: every sale in the header's days judged twice and apart —
+ * while the shares were held, against the baseline; after the sale, against
+ * the portfolio. Both totals first, side by side where there is room, then
+ * each script.
  */
-export const SoldView = ({ scope, search }: SoldViewProps) => {
-	const sold = useSold(scope);
+export const SoldView = ({ scope, span, search }: SoldViewProps) => {
+	const sold = useSold(scope, span);
 	const [expanded, setExpanded] = useState(false);
 
 	if (sold.isPending)
@@ -63,15 +68,19 @@ export const SoldView = ({ scope, search }: SoldViewProps) => {
 			</Banner>
 		);
 
-	const { total, scripts } = sold.data;
-	if (scripts.length === 0)
+	const { total, scripts, window } = sold.data;
+	// Only the sales in the header's days are listed: say which days.
+	const when = windowWords(window, span.range);
+	if (scripts.length === 0) {
+		const none = when === null ? SOLD.none : SOLD.noneIn(when);
 		return (
 			<SectionCard>
-				<EmptyState icon={<IconTrend />} title={SOLD.none.title}>
-					{SOLD.none.body}
+				<EmptyState icon={<IconTrend />} title={none.title}>
+					{none.body}
 				</EmptyState>
 			</SectionCard>
 		);
+	}
 
 	const rows = scripts.slice(0, visibleCount(scripts.length, expanded));
 	return (
@@ -86,6 +95,11 @@ export const SoldView = ({ scope, search }: SoldViewProps) => {
 				transition: theme.transitions.create("opacity", { duration: 200 }),
 			})}
 		>
+			{when !== null && (
+				<Typography variant="subtitle2" component="h2" sx={{ m: 0 }}>
+					{SOLD.listed(when)}
+				</Typography>
+			)}
 			<Box sx={twoUp}>
 				<SoldHeldCard held={total.held} />
 				<SoldAfterCard after={total.after} />

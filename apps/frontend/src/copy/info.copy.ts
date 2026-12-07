@@ -67,6 +67,16 @@ export const INFO = {
 			"As a yearly rate that would read 34% a year — far more than two months can tell you.",
 		],
 	},
+	windowChange: {
+		title: "Change",
+		ask: "What is Change?",
+		body: "How much the money in a script grew over the days you picked, in total. Over less than a month a yearly rate would mislead, so Kosh shows this instead.",
+		example: [
+			"60 shares worth ₹9,300 on 24 Dec are worth ₹9,600 on 31 Dec: a change of 3.2%.",
+			"As a yearly rate that would read over 400% a year — far more than a week can tell you.",
+		],
+		how: "What the script was worth at the start, plus what was bought since, is the money in. What that money made — its value at the end, plus sales and dividends, less the money in — is divided by the money in. The same money in the baseline is worked out the same way.",
+	},
 	valueToday: {
 		title: "Value today",
 		body: "What everything is worth at the latest prices: the shares and funds held, plus any cash in the accounts.",
@@ -160,6 +170,7 @@ export const INFO = {
 			`The same buys and sells in ${b.mid} would be worth ₹1,05,000.`,
 			"Effect: +₹15,000.",
 		],
+		how: `Over a period shorter than all your history, what a script was worth at the period’s start counts as money put in that day, in it and in ${b.mid} alike; then every buy, sale and dividend in the period, on its own day.`,
 	}),
 	fundFee: {
 		title: "After the fund manager’s fee",

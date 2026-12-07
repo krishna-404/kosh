@@ -195,10 +195,11 @@ export function soldTotals(scripts: readonly SoldScript[]): Sold["total"] {
 	};
 }
 
-export function emptySold(scope: Sold["scope"]): Sold {
+export function emptySold(scope: Sold["scope"], window: Sold["window"]): Sold {
 	const zero = money(0);
 	return {
 		scope,
+		window,
 		total: {
 			soldFor: zero,
 			held: {

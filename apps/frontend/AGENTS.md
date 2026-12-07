@@ -126,7 +126,13 @@ Rules, enforced by `yarn lint:design` (blocking in CI):
   by `AppShell` on money pages) and read with `useView()` / `useSpan()`
   (`modules/money/view.queries.ts`). No page has its own period control: the money
   hooks take a span with no default, so every caller passes `useSpan()`. A tab
-  that only lists records over every date hides the header (`RECORD_TABS`). The address carries only the scope (`?in=`).
+  that only lists records over every date hides the header (`RECORD_TABS`).
+  The address carries only the scope (`?in=`).
+  Holdings, Sold and a script's page follow it: a script's return is
+  `returnOf` (its yearly rate, or over a short window its plain change, said
+  "in total"), the baseline's `baselineReturnOf`, and each comparison says
+  since when with `windowWords` (`holdings/holdings.utils.ts`; null over the
+  whole history).
 - Holdings' tabs (`?show=`): all, ahead, behind, sold, and periods — every
   script's gap to the main baseline over 1D–5Y side by side, the ones turning
   weaker first (`holdings/periods.utils.ts`, ADR-038). `/sectors` adds up what

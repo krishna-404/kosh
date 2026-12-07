@@ -14,7 +14,7 @@ import { NAV, ROUTES } from "@frontend/copy/nav.copy";
 import { errorWords } from "@frontend/modules/access/people.utils";
 import { ScopePicker } from "@frontend/modules/money/components/ScopePicker";
 import { HistoryCard } from "@frontend/modules/money/holdings/HistoryCard";
-import { isNotFound, tradeCounts } from "@frontend/modules/money/holdings/holdings.utils";
+import { isNotFound, tradeCounts, windowWords } from "@frontend/modules/money/holdings/holdings.utils";
 import { PriceCard } from "@frontend/modules/money/holdings/PriceCard";
 import { SameMoneyCard } from "@frontend/modules/money/holdings/SameMoneyCard";
 import { AboutScriptCard, HeldInCard } from "@frontend/modules/money/holdings/ScriptAside";
@@ -22,13 +22,15 @@ import { ScriptFigures } from "@frontend/modules/money/holdings/ScriptFigures";
 import { useScript } from "@frontend/modules/money/money.queries";
 import { EVERYTHING, useScope } from "@frontend/modules/money/scope";
 import { ScriptSector } from "@frontend/modules/money/sectors/ScriptSector";
+import { useSpan } from "@frontend/modules/money/view.queries";
 import { Link as RouterLink, useLocation, useParams } from "react-router";
 
 /**
  * One script (a share, a fund, an ETF) across the accounts in view: what it
- * is worth and what it has returned, the same buys and sells put in the person's baseline
- * instead, its price, where it is held, and everything that happened to it:
- * the buys and sells behind the figures, splits, bonuses, mergers, dividends.
+ * is worth and what it returned over the header's period, the same money put
+ * in the person's baseline instead, its price over the period, where it is
+ * held, and everything that ever happened to it: the buys and sells behind the
+ * figures, splits, bonuses, mergers, dividends.
  */
 export default function ScriptPage() {
 	const { instrumentId } = useParams();
@@ -38,7 +40,8 @@ export default function ScriptPage() {
 	const { scope, setScope } = useScope();
 	// Back to Holdings as it was left: the scope, and its filter if one came along.
 	const back = `${ROUTES.holdings}${useLocation().search}`;
-	const script = useScript(instrumentId, scope);
+	const span = useSpan();
+	const script = useScript(instrumentId, scope, span);
 
 	const picker = <ScopePicker value={scope} onChange={setScope} />;
 	const data = script.data;
@@ -92,16 +95,18 @@ export default function ScriptPage() {
 		);
 	}
 
-	const { holding, history, chart } = data;
+	const { holding, history, chart, window } = data;
 	const { buys, sells } = tradeCounts(history);
+	// Since when its figures are: the header's window, or its first buy in it; null over all its history.
+	const when = windowWords(window, span.range, holding.since);
 	const figures = (
 		<>
-			<ScriptFigures holding={holding} buys={buys} sells={sells} />
+			<ScriptFigures holding={holding} buys={buys} sells={sells} when={when} />
 			<ScriptSector instrumentId={holding.instrumentId} scope={scope} />
 		</>
 	);
-	const sameMoney = <SameMoneyCard holding={holding} />;
-	const price = <PriceCard name={holding.name} chart={chart} />;
+	const sameMoney = <SameMoneyCard holding={holding} when={when} picked={span.range !== null} />;
+	const price = <PriceCard name={holding.name} chart={chart} when={when} />;
 	const heldIn = <HeldInCard heldIn={holding.heldIn} />;
 	const about = <AboutScriptCard holding={holding} />;
 	const whatHappened = <HistoryCard history={history} />;

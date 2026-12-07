@@ -10,17 +10,19 @@ import { priceWords } from "./holdings.utils";
 interface PriceCardProps {
 	name: string;
 	chart: Script["chart"];
+	/** Since when the chart runs ("since 7 Dec 2025"); null from the first buy. */
+	when: string | null;
 }
 
-/** The script's closing price since it was first bought — one line, so the title names it. */
-export const PriceCard = ({ name, chart }: PriceCardProps) => {
+/** The script's closing price over the header's period, or since it was first bought — one line, so the title names it. */
+export const PriceCard = ({ name, chart, when }: PriceCardProps) => {
 	const first = chart.closes[0];
 	const last = chart.closes[chart.closes.length - 1];
 	const from = chart.dates[0];
 	const to = chart.dates[chart.dates.length - 1];
 	const drawable = first !== undefined && last !== undefined && from !== undefined && to !== undefined;
 	return (
-		<SectionCard title={SCRIPT.priceTitle} subtitle={drawable ? SCRIPT.priceBody : undefined}>
+		<SectionCard title={SCRIPT.priceTitle} subtitle={drawable ? (when === null ? SCRIPT.priceBody : SCRIPT.priceBodySince(when)) : undefined}>
 			{drawable ? (
 				<LineChart
 					dates={chart.dates}

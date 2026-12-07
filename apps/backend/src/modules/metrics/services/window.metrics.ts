@@ -8,14 +8,16 @@ import { type TwrResult, twr } from "@connected-repo/finance-math/twr";
 import { xirr } from "@connected-repo/finance-math/xirr";
 import type {
 	DateRange,
+	FiguresWindow,
 	Period,
 } from "@connected-repo/zod-schemas/kosh/money.zod";
-import { addDays, dayRange, rollingFrom } from "./dates.metrics";
+import { addDays, dayRange, daysBetween, rollingFrom } from "./dates.metrics";
 import {
 	type Selection,
 	type SelectionFlow,
 	valueOn,
 } from "./selection.metrics.service";
+import type { DatedAmount } from "./series.types.metrics";
 
 // Returns over a window of days for a selection already loaded: pure sums,
 // no database.
@@ -45,6 +47,26 @@ export function windowFor(
 	if (range) return clamp(addDays(range.from, -1), range.to);
 	if (period === "all") return { from: whole, to: s.today };
 	return clamp(rollingFrom(period, s.today), s.today);
+}
+
+/** The shortest window a script's yearly rate is given over: a month at its shortest. */
+const YEARLY_FROM_DAYS = 28;
+
+/**
+ * A window as a list of figures states it. Over the whole history each
+ * script's figures are since its first buy, as they always were; a shorter
+ * window under a month gets no yearly rate, only the plain change.
+ */
+export function describeWindow(s: Selection, w: Window): FiguresWindow {
+	const days = daysBetween(w.from, w.to);
+	const whole = w.from <= addDays(s.start ?? s.today, -1);
+	return {
+		since: w.from,
+		to: w.to,
+		days,
+		whole,
+		yearly: whole || days >= YEARLY_FROM_DAYS,
+	};
 }
 
 interface Core {
@@ -87,9 +109,9 @@ const solve = (flows: Flow[]): { rate: number | null; solver: string } => {
 };
 
 /** The investor's-pocket flows for a window: put in is negative, taken out and value held positive. */
-const pocketFlows = (
+export const pocketFlows = (
 	opening: number,
-	flows: SelectionFlow[],
+	flows: readonly DatedAmount[],
 	closing: number,
 	w: Window,
 ): Flow[] => [
@@ -169,11 +191,11 @@ interface Shadow {
 
 /**
  * The same money, somewhere else: every rupee that went into the selection
- * buys `prices` on the day it arrived, every rupee taken out is sold from
- * it. Deposits on a day the market is shut buy at the next close.
+ * (or one script) buys `prices` on the day it arrived, every rupee taken out
+ * is sold from it. Deposits on a day the market is shut buy at the next close.
  */
 export function shadowOf(
-	core: Core,
+	core: { opening: number; flows: readonly DatedAmount[] },
 	w: Window,
 	prices: CloseSeries | undefined,
 ): Shadow {

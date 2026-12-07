@@ -10,7 +10,11 @@ import {
 	type SaleSwitch,
 	switchesOf,
 } from "@connected-repo/corporate-actions/switches";
-import type { Scope } from "@connected-repo/zod-schemas/kosh/money.zod";
+import type {
+	DateRange,
+	Period,
+	Scope,
+} from "@connected-repo/zod-schemas/kosh/money.zod";
 import type { Sold } from "@connected-repo/zod-schemas/kosh/sold.zod";
 import { loadBenchmarks } from "./benchmarks.metrics.service";
 import { loadSelection, resolveScope } from "./selection.metrics.service";
@@ -28,6 +32,7 @@ import {
 	soldTotals,
 	type Tally,
 } from "./sold_shape.metrics";
+import { describeWindow, windowFor } from "./window.metrics";
 
 // What selling did, judged twice and apart (see `sold.zod.ts`). While held:
 // each sale's shares against the same money in the baseline. After the sale:
@@ -48,7 +53,11 @@ const eventKey = (e: HoldingEvent) =>
 		e.costFraction,
 	].join("|");
 
-export async function getSold(scopeInput: Scope): Promise<Sold> {
+export async function getSold(
+	scopeInput: Scope,
+	period: Period,
+	range: DateRange | null,
+): Promise<Sold> {
 	const scope = await resolveScope(scopeInput);
 	const selection = await loadSelection(scope.accountIds);
 	const today = selection.today;
@@ -57,10 +66,16 @@ export async function getSold(scopeInput: Scope): Promise<Sold> {
 		label: scope.label,
 		accounts: scope.accountIds.length,
 	};
+	// Only the sales made in the header's window are listed; each is still
+	// judged in full, from its buys (however long before) to today.
+	const w = windowFor(selection, period, range);
+	const { since, to, whole } = describeWindow(selection, w);
+	const window = { since, to, whole };
+	const inWindow = (t: LotTrade) => t.date > w.from && t.date <= w.to;
 	const sales = selection.series.flatMap((s) =>
-		s.trades.filter((t) => t.side === "sell"),
+		s.trades.filter((t) => t.side === "sell" && inWindow(t)),
 	);
-	if (sales.length === 0) return emptySold(summary);
+	if (sales.length === 0) return emptySold(summary, window);
 
 	// Every share the selection's trades and actions touch: a sale's buys may
 	// have been of a company that merged into the one sold, kept shares may
@@ -112,7 +127,7 @@ export async function getSold(scopeInput: Scope): Promise<Sold> {
 	for (const s of selection.series)
 		for (const lots of saleLots(s.trades, s.events, payouts)) {
 			const t = lots.sale;
-			if (t.quantity <= 0) continue;
+			if (t.quantity <= 0 || !inWindow(t)) continue;
 			const tally =
 				tallies.get(t.instrumentId) ?? freshTally(t.instrumentId, t.date);
 			tally.soldFrom.set(s.accountId, labelOf.get(s.accountId) ?? "An account");
@@ -192,5 +207,5 @@ export async function getSold(scopeInput: Scope): Promise<Sold> {
 			(a, b) =>
 				b.lastSold.localeCompare(a.lastSold) || a.name.localeCompare(b.name),
 		);
-	return { scope: summary, total: soldTotals(scripts), scripts };
+	return { scope: summary, window, total: soldTotals(scripts), scripts };
 }

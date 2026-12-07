@@ -102,6 +102,7 @@ describe("The kinds the header counts", () => {
 		expect(await value()).toBe("6500.00");
 		const holdings = await money.holdings({
 			scope: { kind: "account", id: accountId },
+			period: "all",
 		});
 		expect(holdings.holdings.map((h) => h.symbol)).toEqual(["GOLDBEES"]);
 	});

@@ -15,9 +15,14 @@ import type { Span } from "./span";
 export const useReturns = (scope: Scope, span: Span) =>
 	useQuery(orpc.money.returns.queryOptions({ input: { scope, ...span }, placeholderData: keepPreviousData }));
 
-/** Each script against the person's baseline on its own buys and sells. */
-export const useHoldings = (scope: Scope, includeSold = false) =>
-	useQuery(orpc.money.holdings.queryOptions({ input: { scope, includeSold }, placeholderData: keepPreviousData }));
+/**
+ * Each script over the span against the person's baseline on the same money;
+ * with `includeSold`, those no longer held that were held in the span too.
+ */
+export const useHoldings = (scope: Scope, span: Span, includeSold = false) =>
+	useQuery(
+		orpc.money.holdings.queryOptions({ input: { scope, ...span, includeSold }, placeholderData: keepPreviousData }),
+	);
 
 /** Every period the header offers, and the days picked: the selection and each script against the main baseline. */
 export const useMoves = (scope: Scope, range: DateRange | null = null) =>
@@ -29,15 +34,15 @@ export const useSectors = (scope: Scope, span: Span, enabled = true) =>
 		orpc.money.sectors.queryOptions({ input: { scope, ...span }, enabled, placeholderData: keepPreviousData }),
 	);
 
-/** Every script sold, against the same shares kept instead: what selling saved or cost. */
-export const useSold = (scope: Scope) =>
-	useQuery(orpc.money.sold.queryOptions({ input: { scope }, placeholderData: keepPreviousData }));
+/** Every script sold in the span, against the same shares kept instead: what selling saved or cost. */
+export const useSold = (scope: Scope, span: Span) =>
+	useQuery(orpc.money.sold.queryOptions({ input: { scope, ...span }, placeholderData: keepPreviousData }));
 
-/** One script: where it is held, its trades, its price. */
-export const useScript = (instrumentId: string | undefined, scope: Scope) =>
+/** One script: its figures and price over the span, where it is held, everything that happened to it. */
+export const useScript = (instrumentId: string | undefined, scope: Scope, span: Span) =>
 	useQuery(
 		orpc.money.script.queryOptions({
-			input: { instrumentId: instrumentId ?? "", scope },
+			input: { instrumentId: instrumentId ?? "", scope, ...span },
 			enabled: Boolean(instrumentId),
 		}),
 	);

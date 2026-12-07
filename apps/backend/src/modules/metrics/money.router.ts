@@ -7,13 +7,11 @@ import {
 	getGroupsCompared,
 	getWhatIf,
 } from "@backend/modules/metrics/services/groups.metrics.service";
-import {
-	getHoldings,
-	getScript,
-} from "@backend/modules/metrics/services/holdings.metrics.service";
+import { getHoldings } from "@backend/modules/metrics/services/holdings.metrics.service";
 import { marketSyncEnabled } from "@backend/modules/metrics/services/ledger_changed";
 import { getMoves } from "@backend/modules/metrics/services/moves.metrics.service";
 import { getReturns } from "@backend/modules/metrics/services/returns.metrics.service";
+import { getScript } from "@backend/modules/metrics/services/script.metrics.service";
 import { getSectors } from "@backend/modules/metrics/services/sectors.metrics.service";
 import { getSold } from "@backend/modules/metrics/services/sold.metrics.service";
 import { rpcPortfolioProcedure } from "@backend/procedures/protected.procedure";
@@ -56,11 +54,13 @@ const returns = rpcPortfolioProcedure
 	.output(returnsZod)
 	.handler(({ input }) => getReturns(input.scope, input.period, input.range));
 
-// Every share and fund held, each against NIFTY on the same buys and sells.
+// Every share and fund held, each over the header's days against the same money in the baseline.
 const holdings = rpcPortfolioProcedure
 	.input(holdingsInputZod)
 	.output(holdingsZod)
-	.handler(({ input }) => getHoldings(input.scope, input.includeSold));
+	.handler(({ input }) =>
+		getHoldings(input.scope, input.includeSold, input.period, input.range),
+	);
 
 // The latest day, week, month, quarter and year: the selection and each
 // script held now, against the baseline over the same days, weakest first.
@@ -75,17 +75,19 @@ const sectors = rpcPortfolioProcedure
 	.output(sectorsZod)
 	.handler(({ input }) => getSectors(input.scope, input.period, input.range));
 
-// Every script sold, against the same shares kept instead: did selling pay?
+// Every script sold in the header's days, against the same shares kept instead: did selling pay?
 const sold = rpcPortfolioProcedure
 	.input(soldInputZod)
 	.output(soldZod)
-	.handler(({ input }) => getSold(input.scope));
+	.handler(({ input }) => getSold(input.scope, input.period, input.range));
 
 // One share or fund: where it is held, its buys and sells, its price.
 const script = rpcPortfolioProcedure
 	.input(scriptInputZod)
 	.output(scriptZod)
-	.handler(({ input }) => getScript(input.scope, input.instrumentId));
+	.handler(({ input }) =>
+		getScript(input.scope, input.instrumentId, input.period, input.range),
+	);
 
 // The caller's groups, side by side.
 const groups = rpcPortfolioProcedure

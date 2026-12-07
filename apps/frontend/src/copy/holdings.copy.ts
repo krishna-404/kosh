@@ -53,7 +53,18 @@ export const HOLDINGS = {
 	/** "41 scripts in 6 accounts." — and, when some have been sold outright, "…, and 3 more you’ve sold." */
 	count: (held: number, accountCount: number, sold = 0): string =>
 		`${scripts(held)} in ${accounts(accountCount)}${sold > 0 ? `, and ${sold} more you’ve sold` : ""}.`,
-	judged: (b: string): string => `Each is compared with the same money in ${b}, on the same dates.`,
+	/**
+	 * Since when, from `windowWords`: null over the whole history.
+	 * "Each is compared with the same money in NIFTY 50 since 7 Dec 2025, or from its first buy if later."
+	 */
+	judged: (b: string, when: string | null): string =>
+		when === null
+			? `Each is compared with the same money in ${b}, on the same dates, since it was first bought.`
+			: `Each is compared with the same money in ${b} ${when}, or from its first buy if later.`,
+	/** Mid-sentence: "since 7 Dec 2025". */
+	since: (date: string): string => `since ${date}`,
+	/** Under the list when the window is too short for yearly rates. */
+	shortWindow: "Over so few days a yearly return would mislead, so each shows its change in total.",
 
 	// The make-up card
 	makeUpTitle: "What it’s made of",
@@ -78,6 +89,8 @@ export const HOLDINGS = {
 		heldIn: "Held in",
 		value: "Value",
 		returns: "Return",
+		/** In place of Return over a window too short for a yearly rate. */
+		change: "Change",
 		vs: (b: string): string => `Against ${b}, same money`,
 		effect: "Effect",
 	},
@@ -98,6 +111,8 @@ export const HOLDINGS = {
 	notComparedYet: (b: string): string => `Not compared yet: ${b}’s prices aren’t in.`,
 	notComparedShort: "Not compared yet",
 	noYearlyRate: "Too early for a yearly return.",
+	/** Held now, but bought after the days picked: nothing of it to judge in them. */
+	notHeldThen: "Not held in these days",
 
 	// Under the table
 	showing: (shown: number, total: number): string => `Showing ${shown} of ${total}`,
@@ -162,6 +177,10 @@ export const SCRIPT = {
 	priceOf: (date: string): string => `Price of ${date}`,
 	lastPaid: "No market price yet, so this is at the price last paid.",
 	invested: "Money invested",
+	/** Over a window: what it was worth at the start, plus buys since. */
+	moneyIn: "Money in",
+	/** "Its value at the start plus buys, since 7 Dec 2025" */
+	moneyInHint: (when: string): string => `Its value at the start plus buys, ${when}`,
 	trades: (buys: number, sells: number): string => {
 		const bought = buys === 1 ? "1 buy" : `${buys} buys`;
 		const sold = sells === 1 ? "1 sell" : `${sells} sells`;
@@ -169,13 +188,23 @@ export const SCRIPT = {
 	},
 	gain: "Gain",
 	gainHint: "Today’s value plus sales and dividends, minus buys",
+	/** "Made or lost since 7 Dec 2025, sales and dividends included" */
+	gainSince: (when: string): string => `Made or lost ${when}, sales and dividends included`,
 	returns: "Return (XIRR)",
 	noReturn: "Too early for a yearly return.",
+	/** "a year, since 7 Dec 2025" */
+	aYearSince: (when: string): string => `a year, ${when}`,
+	change: "Change",
+	/** "in total, since 24 Dec 2025" */
+	inTotal: (when: string | null): string => (when === null ? "in total" : `in total, ${when}`),
 
 	// The same money in the baseline
 	sameMoneyEyebrow: "Same money, another choice",
 	sameMoneyTitle: (b: string): string => `If the same money had gone into ${b}`,
 	sameMoneyBody: "The same buys and sells, on the same dates. Only where the money went changes.",
+	/** "Its value at the start and the buys and sells since 7 Dec 2025, on the same dates. …" */
+	sameMoneyBodySince: (when: string): string =>
+		`Its value at the start and the buys and sells ${when}, on the same dates. Only where the money went changes.`,
 	thisScript: "This script",
 	aYear: "a year",
 	stillWouldBe: {
@@ -200,6 +229,8 @@ export const SCRIPT = {
 	// Price chart
 	priceTitle: "Price",
 	priceBody: "Closing price since the first buy.",
+	/** "Closing price since 7 Dec 2025." */
+	priceBodySince: (when: string): string => `Closing price ${when}.`,
 	priceSeries: "Closing price",
 	priceSummary: (name: string, from: string, to: string, first: string, last: string): string =>
 		`${name}’s closing price from ${from} to ${to}: from ${first} to ${last}.`,

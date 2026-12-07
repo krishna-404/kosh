@@ -156,7 +156,7 @@ describe("What selling did", () => {
 	afterEach(() => unfix());
 
 	it("sets each sale's time held against the same money in NIFTY", async () => {
-		const sold = await anil.money.sold(scope());
+		const sold = await anil.money.sold({ ...scope(), period: "all" });
 		// The newest sale first.
 		expect(sold.scripts.map((s) => [s.symbol, s.stillHeld, s.soldFor])).toEqual(
 			[
@@ -196,7 +196,7 @@ describe("What selling did", () => {
 	});
 
 	it("sets the shares kept against what the money bought, and against NIFTY", async () => {
-		const sold = await anil.money.sold(scope());
+		const sold = await anil.money.sold({ ...scope(), period: "all" });
 		const [alphax, betax] = sold.scripts;
 		expect(betax?.after).toMatchObject({
 			worthToday: "10000.00",
@@ -268,7 +268,7 @@ describe("What selling did", () => {
 			).toString("base64"),
 		});
 		// Both accounts at once: Mira's ₹50,000 buy on 5 Mar is not where Anil's money went.
-		const sold = await anil.money.sold({});
+		const sold = await anil.money.sold({ period: "all" });
 		const alphax = sold.scripts.find((s) => s.symbol === "ALPHAX");
 		expect(alphax?.after).toMatchObject({
 			reinvested: "3000.00",
@@ -290,7 +290,7 @@ describe("What selling did", () => {
 			})
 			.delete();
 		clearSeriesCache();
-		const sold = await anil.money.sold(scope());
+		const sold = await anil.money.sold({ ...scope(), period: "all" });
 		const [alphax, betax] = sold.scripts;
 		expect(betax?.after).toMatchObject({
 			worthToday: null,
@@ -329,18 +329,21 @@ describe("What selling did", () => {
 			.where({ id: session.user.id })
 			.update({ emailVerified: true });
 		const stranger = as(session);
-		await expect(stranger.money.sold(scope())).rejects.toMatchObject({
+		await expect(
+			stranger.money.sold({ ...scope(), period: "all" }),
+		).rejects.toMatchObject({
 			code: "NOT_FOUND",
 		});
-		expect((await stranger.money.sold({})).scripts).toEqual([]);
+		expect((await stranger.money.sold({ period: "all" })).scripts).toEqual([]);
 
 		await anil.access.grant({
 			target: { accountId: account },
 			email: stranger.email,
 			level: "view",
 		});
-		expect((await stranger.money.sold(scope())).total.after.result).toBe(
-			"-5100.00",
-		);
+		expect(
+			(await stranger.money.sold({ ...scope(), period: "all" })).total.after
+				.result,
+		).toBe("-5100.00");
 	});
 });

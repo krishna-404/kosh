@@ -12,13 +12,18 @@ import { SCRIPT } from "@frontend/copy/holdings.copy";
 import { benchmarkTone } from "@frontend/modules/account/account.utils";
 import type { ReactNode } from "react";
 import { useBaseline } from "../baseline.queries";
+import { baselineReturnOf, isChange, returnOf } from "./holdings.utils";
 
 interface SameMoneyCardProps {
 	holding: Holding;
+	/** Since when its figures are ("since 7 Dec 2025"); null over all its history. */
+	when: string | null;
+	/** The days were picked on a chart and may end before today: the bars are then that day's worth. */
+	picked: boolean;
 }
 
-/** A value and the yearly return beside it, the same width on every row so the bars share one scale. */
-const Figure = ({ value, rate, strong }: { value: string; rate: number | null; strong?: boolean }) => (
+/** A value and its return beside it, the same width on every row so the bars share one scale. */
+const Figure = ({ value, rate, unit, strong }: { value: string; rate: number | null; unit: string; strong?: boolean }) => (
 	<Box
 		component="span"
 		sx={{
@@ -33,22 +38,25 @@ const Figure = ({ value, rate, strong }: { value: string; rate: number | null; s
 		<Money value={value} />
 		<Box component="span" sx={{ fontSize: { xs: "0.75rem", sm: "inherit" }, whiteSpace: "nowrap" }}>
 			<Percent value={rate} />
-			{rate !== null && ` ${SCRIPT.aYear}`}
+			{rate !== null && ` ${unit}`}
 		</Box>
 	</Box>
 );
 
 /**
- * The script against the same buys and sells put in the baseline: what each would
- * be worth today, each one's return a year, and the gap in rupees in a
+ * The script against the same money put in the baseline over the period: what each would
+ * be worth at its end, each one's return (a year, or over a short period in total), and the gap in rupees in a
  * sentence. A script that is sold out has no value to draw, so there the
  * two returns stand side by side instead of bars.
  */
-export const SameMoneyCard = ({ holding }: SameMoneyCardProps) => {
+export const SameMoneyCard = ({ holding, when, picked }: SameMoneyCardProps) => {
 	const baseline = useBaseline();
 	const b = baseline.short;
-	const { value, benchmarkValue, effect } = holding;
+	const { benchmarkValue, effect } = holding;
 	const compared = benchmarkValue !== null && effect !== null;
+	// What it was worth when the days end: today's value, or for days picked the baseline's plus the gap.
+	const value = picked && compared ? (Number(benchmarkValue) + Number(effect)).toFixed(2) : holding.value;
+	const unit = isChange(holding) ? SCRIPT.inTotal(null) : SCRIPT.aYear;
 	const ahead = compared && Number(effect) >= 0;
 	const gap = compared ? formatMoney(Math.abs(Number(effect))) : "";
 	const longest = Math.max(Number(value), Number(benchmarkValue ?? 0), 0);
@@ -94,7 +102,7 @@ export const SameMoneyCard = ({ holding }: SameMoneyCardProps) => {
 						{SCRIPT.sameMoneyTitle(b)}
 					</Typography>
 					<Typography variant="body2" sx={{ mt: 0.5, color: "text.secondary" }}>
-						{SCRIPT.sameMoneyBody}
+						{when === null ? SCRIPT.sameMoneyBody : SCRIPT.sameMoneyBodySince(when)}
 					</Typography>
 				</Box>
 
@@ -104,21 +112,21 @@ export const SameMoneyCard = ({ holding }: SameMoneyCardProps) => {
 					<>
 						{holding.sold ? (
 							<Box sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 2 }}>
-								<Stat label={SCRIPT.thisScript} value={<Percent value={holding.xirr} />} hint={SCRIPT.aYear} />
-								<Stat label={baseline.name} value={<Percent value={holding.benchmarkXirr} />} hint={SCRIPT.aYear} />
+								<Stat label={SCRIPT.thisScript} value={<Percent value={returnOf(holding)} />} hint={unit} />
+								<Stat label={baseline.name} value={<Percent value={baselineReturnOf(holding)} />} hint={unit} />
 							</Box>
 						) : (
 							<Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
 								<CompareBar
 									label={SCRIPT.thisScript}
 									value={share(value)}
-									figure={<Figure value={value} rate={holding.xirr} strong />}
+									figure={<Figure value={value} rate={returnOf(holding)} unit={unit} strong />}
 									emphasis
 								/>
 								<CompareBar
 									label={baseline.name}
 									value={share(benchmarkValue)}
-									figure={<Figure value={benchmarkValue} rate={holding.benchmarkXirr} />}
+									figure={<Figure value={benchmarkValue} rate={baselineReturnOf(holding)} unit={unit} />}
 									color={benchmarkTone(baseline.slug)}
 								/>
 							</Box>

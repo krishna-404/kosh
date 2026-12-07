@@ -11,7 +11,6 @@ import {
 	largest,
 	moneyStory,
 	peopleIn,
-	pointsOf,
 	primaryBenchmark,
 	sentenceText,
 	standingOf,
@@ -64,6 +63,9 @@ const holding = (name: string, effect: string | null, over: Partial<Holding> = {
 	benchmarkXirr: 0.1,
 	benchmarkValue: "950.00",
 	effect,
+	change: null,
+	benchmarkChange: null,
+	since: "2025-11-13",
 	heldIn: [],
 	sold: false,
 	...over,
@@ -316,10 +318,7 @@ describe("the scripts ahead of and behind NIFTY", () => {
 		expect(topMovers([sharp, big]).ahead.map((h) => h.name)).toEqual(["Big", "Sharp"]);
 	});
 
-	it("works out the points only when both returns are there", () => {
-		expect(pointsOf({ xirr: 0.19, benchmarkXirr: 0.1 })).toBeCloseTo(0.09);
-		expect(pointsOf({ xirr: null, benchmarkXirr: 0.1 })).toBeNull();
-		expect(pointsOf({ xirr: 0.1, benchmarkXirr: null })).toBeNull();
+	it("finds the longest bar either way", () => {
 		expect(largest([0.02, null, -0.09, 0.05])).toBeCloseTo(0.09);
 		expect(largest([null])).toBe(0);
 	});

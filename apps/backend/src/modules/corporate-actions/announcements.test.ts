@@ -70,7 +70,11 @@ describe("What NSE announced", () => {
 	const scope = () => ({ scope: { kind: "account" as const, id: account } });
 	const holding = async () =>
 		(
-			await anil().money.holdings({ ...scope(), includeSold: true })
+			await anil().money.holdings({
+				...scope(),
+				includeSold: true,
+				period: "all",
+			})
 		).holdings.find((h) => h.symbol === "ALPHAX");
 	/** An announcement as an earlier, poorer reading of it left it. */
 	const readBefore = (actionType: string, exDate: string, rawText: string) =>
@@ -388,6 +392,7 @@ describe("What NSE announced", () => {
 		// ALPHAX's page shows it, not counted yet.
 		const before = await anil().money.script({
 			...scope(),
+			period: "all",
 			instrumentId: alphax,
 		});
 		expect(before.history.find((e) => e.kind === "action")).toMatchObject({
@@ -423,7 +428,11 @@ describe("What NSE announced", () => {
 			note: "Scheme of amalgamation, 23 for 2, record date 18 Nov",
 		});
 		const gammax = (
-			await anil().money.holdings({ ...scope(), includeSold: true })
+			await anil().money.holdings({
+				...scope(),
+				includeSold: true,
+				period: "all",
+			})
 		).holdings.find((h) => h.symbol === "GAMMAX");
 		expect(gammax).toMatchObject({ quantity: "1725", invested: "64500.00" });
 		expect(
@@ -435,6 +444,7 @@ describe("What NSE announced", () => {
 		// GAMMAX's page tells how it came: ALPHAX's buys, whose cost it carries, then the merger.
 		const { history } = await anil().money.script({
 			...scope(),
+			period: "all",
 			instrumentId: waiting[0]?.counterpart?.id as string,
 		});
 		expect(
@@ -492,7 +502,11 @@ describe("What NSE announced", () => {
 		).toEqual([]);
 		expect(
 			(
-				await anil().money.holdings({ ...scope(), includeSold: true })
+				await anil().money.holdings({
+					...scope(),
+					includeSold: true,
+					period: "all",
+				})
 			).holdings.find((h) => h.symbol === "GAMMAX"),
 		).toMatchObject({ quantity: "1725", invested: "64500.00" });
 		// The announcement filed under another company's ISIN is never read as this one's.

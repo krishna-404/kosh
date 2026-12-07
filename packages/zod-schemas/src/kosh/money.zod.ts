@@ -205,16 +205,37 @@ export const holdingZod = z.object({
 	value: z.string(),
 	/** Share of the selection's holdings. */
 	weight: z.number(),
-	/** What was bought, less any capital a REIT or InvIT paid back. */
+	/*
+	 * From here to `since`, the figures are over the header's window
+	 * (`Holdings.window`): its value at the window's start counts as money put
+	 * in that day, buys, sells and dividends inside it on their days, its value
+	 * at the window's end as money taken out. Over the whole history ("All")
+	 * that is every trade since the first buy.
+	 */
+	/** Its value at the window's start plus what was bought in it, less any capital a REIT or InvIT paid back. */
 	invested: z.string(),
-	/** Value now, plus what was sold and the income it paid, minus what was invested. */
+	/** Value at the window's end, plus what was sold and the income it paid in it, minus what was invested. */
 	gain: z.string(),
+	/** A yearly rate (XIRR); null over a window too short for one (`window.yearly`), or when none can be worked out. */
 	xirr: z.number().nullable(),
-	/** The person's baseline (NIFTY 50 unless they chose another) on the same buys and sells. */
+	/** The person's baseline (NIFTY 50 unless they chose another) on the same money and dates. */
 	benchmarkXirr: z.number().nullable(),
-	/** What that money would be worth in the baseline now; `effect` = value − this. */
+	/** What that money would be worth in the baseline at the window's end; `effect` = that day's value − this. */
 	benchmarkValue: z.string().nullable(),
 	effect: z.string().nullable(),
+	/**
+	 * Over a window too short for a yearly rate: `gain` ÷ the money in it (its
+	 * value at the start plus what was bought) — not a yearly rate. Null when
+	 * `xirr` is the figure to show.
+	 */
+	change: z.number().nullable(),
+	/** The baseline's `change` on the same money and dates. */
+	benchmarkChange: z.number().nullable(),
+	/**
+	 * The day its figures start from: the window's start when it was held
+	 * then, else its first buy in the window. Null when it was not held in it.
+	 */
+	since: z.string().nullable(),
 	heldIn: z.array(heldInZod),
 	/** Fully sold: kept so the list can include what was held before. */
 	sold: z.boolean(),
@@ -231,8 +252,23 @@ export type Holding = z.infer<typeof holdingZod>;
 
 export const holdingsInputZod = z.object({
 	scope: scopeZod.default({ kind: "everything" }),
+	/** With it, the scripts no longer held that were held at some point in the window. */
 	includeSold: z.boolean().default(false),
+	...spanInputZod.shape,
 });
+
+/** The days a list's figures are over: the header's period or the days picked. */
+export const figuresWindowZod = z.object({
+	/** The day whose close the window starts from ("since 7 Dec 2025"). */
+	since: z.string(),
+	to: z.string(),
+	days: z.number().int(),
+	/** The whole history ("All", or a period longer than it): each script's figures are since its first buy. */
+	whole: z.boolean(),
+	/** Long enough for yearly rates; when false, `change` stands in for `xirr`. */
+	yearly: z.boolean(),
+});
+export type FiguresWindow = z.infer<typeof figuresWindowZod>;
 
 export const holdingsZod = z.object({
 	scope: returnsZod.shape.scope,
@@ -242,6 +278,7 @@ export const holdingsZod = z.object({
 	holdings: z.array(holdingZod),
 	ahead: z.number().int(),
 	behind: z.number().int(),
+	window: figuresWindowZod,
 	flags: returnsZod.shape.flags.pick({ unpricedHoldings: true, pricesLoading: true, empty: true }),
 });
 export type Holdings = z.infer<typeof holdingsZod>;
@@ -249,6 +286,7 @@ export type Holdings = z.infer<typeof holdingsZod>;
 export const scriptInputZod = z.object({
 	scope: scopeZod.default({ kind: "everything" }),
 	instrumentId: z.string(),
+	...spanInputZod.shape,
 });
 
 // ─── One script's history ───────────────────────────────────────────────
@@ -313,9 +351,12 @@ export const shareEventZod = z.discriminatedUnion("kind", [
 export type ShareEvent = z.infer<typeof shareEventZod>;
 
 export const scriptZod = z.object({
+	/** Its figures over `window`, as on Holdings. */
 	holding: holdingZod,
-	/** Newest first. */
+	window: figuresWindowZod,
+	/** Everything that ever happened to it, newest first, whatever the window. */
 	history: z.array(shareEventZod),
+	/** Its closes over the window, from its first buy when that is later. */
 	chart: z.object({ dates: z.array(z.string()), closes: z.array(z.number()) }),
 });
 export type Script = z.infer<typeof scriptZod>;
