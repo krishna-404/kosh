@@ -11,14 +11,20 @@ the Free Software Foundation, either version 3 of the License, or
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    
+    <!-- viewport-fit=cover: the page runs under an iPhone's home bar and notch, and the
+         shell pads itself with env(safe-area-inset-*) (PhoneBars, UpdateBanner, theme). -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
     <!-- PWA Icons -->
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
     <link rel="manifest" href="/manifest.webmanifest">
+    <!-- The name under the Home Screen icon, and a full-screen app once added there. -->
+    <meta name="apple-mobile-web-app-title" content="Kosh">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     
     <!-- Browser chrome colour: the page background of each scheme
          (packages/ui-mui/src/theme/tokens.ts, `bg`). -->

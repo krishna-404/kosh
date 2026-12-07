@@ -91,9 +91,16 @@ export default defineConfig(({ mode }) => {
 					}
 					: {}),
 				manifest: {
+					// `id` keeps the installed app the same app if start_url ever moves.
+					id: "/",
 					name: "Kosh",
 					short_name: "Kosh",
+					description:
+						"Every family broker account in one place, with the return your money really earned.",
+					lang: "en-IN",
+					categories: ["finance"],
 					start_url: "/",
+					scope: "/",
 					display: "standalone",
 					// Kosh green and the light page background
 					// (packages/ui-mui/src/theme/tokens.ts: `accent`, `bg`).
@@ -123,7 +130,13 @@ export default defineConfig(({ mode }) => {
 							sizes: '180x180',
 							type: 'image/png'
 						}
-					]
+					],
+					// A long press on the installed icon (ROUTES in copy/nav.copy.ts).
+					shortcuts: [
+						{ name: "Overview", url: "/overview", icons: [{ src: "android-chrome-192x192.png", sizes: "192x192" }] },
+						{ name: "Holdings", url: "/holdings", icons: [{ src: "android-chrome-192x192.png", sizes: "192x192" }] },
+						{ name: "Accounts", url: "/accounts", icons: [{ src: "android-chrome-192x192.png", sizes: "192x192" }] },
+					],
 				}
 			}),
 			// Sentry Vite plugin — only include it when a real prod upload is

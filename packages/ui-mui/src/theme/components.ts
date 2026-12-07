@@ -18,6 +18,16 @@ export const components: Components<Theme> = {
 				backgroundColor: theme.vars.palette.kosh.bg,
 				WebkitFontSmoothing: "antialiased",
 				MozOsxFontSmoothing: "grayscale",
+				// No grey flash on every tap: buttons show their own pressed state.
+				WebkitTapHighlightColor: "transparent",
+				// A phone on its side keeps the page clear of the notch (viewport-fit=cover).
+				paddingLeft: "env(safe-area-inset-left)",
+				paddingRight: "env(safe-area-inset-right)",
+			},
+			// The installed app draws its own pull to refresh (PullToRefresh): no rubber band
+			// showing a bare edge, and no second, browser pull underneath it.
+			"@media (display-mode: standalone)": {
+				"html, body": { overscrollBehaviorY: "none" },
 			},
 			"@media (prefers-reduced-motion: reduce)": {
 				"*, *::before, *::after": {

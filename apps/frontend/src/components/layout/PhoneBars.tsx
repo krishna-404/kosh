@@ -98,6 +98,9 @@ export const BottomTabs = () => (
 			zIndex: theme.zIndex.appBar,
 			height: `calc(${BOTTOM_NAV_HEIGHT}px + env(safe-area-inset-bottom))`,
 			pb: "env(safe-area-inset-bottom)",
+			// Clear of the notch when the phone is on its side.
+			pl: "env(safe-area-inset-left)",
+			pr: "env(safe-area-inset-right)",
 			display: "flex",
 			bgcolor: theme.vars.palette.kosh.surface,
 			borderTop: `1px solid ${theme.vars.palette.kosh.line}`,
