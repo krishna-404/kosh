@@ -163,6 +163,8 @@ export const OVERVIEW = {
 		aheadTitle: (b: string): string => `Ahead of ${b}`,
 		behindTitle: (b: string): string => `Behind ${b}`,
 		sameMoney: "same money, same dates",
+		/** Over the header's window: "same money, since 7 Dec 2025". */
+		sameMoneySince: (when: string): string => `same money, ${when}`,
 		all: (count: number): string => plural(count, "The 1 script", `All ${count} scripts`),
 		accounts: (count: number): string => plural(count, "1 account", `${count} accounts`),
 		nothingBehind: (b: string): string => `Nothing is behind ${b} right now`,

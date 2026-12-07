@@ -5,6 +5,7 @@ import {
 	FIRST_ROWS,
 	filterHoldings,
 	heldInWords,
+	isChange,
 	isNotFound,
 	largestGap,
 	makeUp,
@@ -13,6 +14,7 @@ import {
 	pointsWords,
 	priceWords,
 	quantityWords,
+	returnOf,
 	shareWords,
 	sortHoldings,
 	standingFromParam,
@@ -20,6 +22,7 @@ import {
 	tradeCounts,
 	viewFromParams,
 	visibleCount,
+	windowWords,
 	withView,
 } from "./holdings.utils";
 
@@ -118,6 +121,15 @@ describe("the gap against NIFTY, in points", () => {
 	it("is not worked out when either rate is missing", () => {
 		expect(pointsOf({ xirr: null, benchmarkXirr: 0.1 })).toBeNull();
 		expect(pointsOf({ xirr: 0.1, benchmarkXirr: null })).toBeNull();
+	});
+
+	it("over a short window, is the plain change minus the baseline's", () => {
+		const short = { xirr: null, benchmarkXirr: null, change: 0.032, benchmarkChange: 0.017 };
+		expect(returnOf(short)).toBe(0.032);
+		expect(isChange(short)).toBe(true);
+		expect(pointsOf(short)).toBeCloseTo(0.015);
+		expect(isChange({ xirr: 0.1, benchmarkXirr: 0.08, change: null, benchmarkChange: null })).toBe(false);
+		expect(returnOf({ xirr: null, benchmarkXirr: null, change: null, benchmarkChange: null })).toBeNull();
 	});
 
 	it("scales the bars to the biggest gap either way", () => {
@@ -321,5 +333,26 @@ describe("one script", () => {
 		expect(isNotFound({ code: "INTERNAL_SERVER_ERROR", status: 500 })).toBe(false);
 		expect(isNotFound(new TypeError("Failed to fetch"))).toBe(false);
 		expect(isNotFound(null)).toBe(false);
+	});
+});
+
+describe("since when the figures count", () => {
+	const window = { since: "2025-12-07", to: "2026-12-07", whole: false };
+
+	it("says nothing over the whole history", () => {
+		expect(windowWords({ ...window, whole: true }, null)).toBeNull();
+	});
+
+	it("names the window's start, or a script's own first buy when later", () => {
+		expect(windowWords(window, null)).toBe("since 7 Dec 2025");
+		expect(windowWords(window, null, "2026-03-02")).toBe("since 2 Mar 2026");
+		expect(windowWords(window, null, "2024-01-01")).toBe("since 7 Dec 2025");
+	});
+
+	it("names both ends of days picked on a chart", () => {
+		const range = { from: "2026-03-01", to: "2026-06-30" };
+		expect(windowWords({ since: "2026-02-28", to: "2026-06-30", whole: false }, range)).toBe(
+			"from 1 Mar 2026 to 30 Jun 2026",
+		);
 	});
 });

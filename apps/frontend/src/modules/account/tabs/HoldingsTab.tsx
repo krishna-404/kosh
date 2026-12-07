@@ -22,8 +22,10 @@ import { scriptPath } from "@frontend/copy/nav.copy";
 import { useBaseline } from "@frontend/modules/money/baseline.queries";
 import { Caveats } from "@frontend/modules/money/components/Caveats";
 import { Explain } from "@frontend/modules/money/components/Explain";
+import { baselineReturnOf, isChange, returnOf, windowWords } from "@frontend/modules/money/holdings/holdings.utils";
 import { useHoldings } from "@frontend/modules/money/money.queries";
 import { scopeSearch } from "@frontend/modules/money/scope";
+import { useSpan } from "@frontend/modules/money/view.queries";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import type { AccountInfo } from "../account.types";
@@ -55,11 +57,26 @@ const Effect = ({ holding, b }: { holding: Holding; b: string }) => {
 	);
 };
 
-/** The quiet line under it: the baseline's own rate on the same buys and sells, or why there is none. */
+/** The quiet line under it: the baseline's own return on the same money, or why there is none. */
 const baselineLine = (holding: Holding, b: string): string => {
+	if (holding.since === null) return H.notHeldThen;
 	if (holding.effect === null) return H.noCompare;
-	return holding.benchmarkXirr === null ? "" : H.baselineRate(formatPercent(holding.benchmarkXirr), b);
+	const rate = baselineReturnOf(holding);
+	if (rate === null) return "";
+	return isChange(holding)
+		? H.baselineChange(formatPercent(rate, { sign: "always" }), b)
+		: H.baselineRate(formatPercent(rate), b);
 };
+
+/** A script's return over the header's window, and its unit: "12.4% a year", or over a short one "+3.2% in total". */
+const ReturnFigure = ({ holding }: { holding: Holding }) => (
+	<Percent
+		value={returnOf(holding)}
+		sign={isChange(holding) ? "always" : "auto"}
+		tone="auto"
+		sx={{ fontWeight: 700 }}
+	/>
+);
 
 /**
  * Holdings: what this account holds — how many, at what price and on which
@@ -72,7 +89,8 @@ export const HoldingsTab = ({ info }: { info: AccountInfo }) => {
 	const [withSold, setWithSold] = useState(false);
 	const b = useBaseline().short;
 	const scope = useMemo(() => ({ kind: "account" as const, id: info.account.id }), [info.account.id]);
-	const holdings = useHoldings(scope, withSold);
+	const span = useSpan();
+	const holdings = useHoldings(scope, span, withSold);
 	const data = holdings.data;
 
 	const scriptTo = (holding: Holding) => `${scriptPath(holding.instrumentId)}${scopeSearch(scope)}`;
@@ -91,6 +109,9 @@ export const HoldingsTab = ({ info }: { info: AccountInfo }) => {
 	if (data.flags.empty) return <NothingYet info={info} />;
 
 	const rows = data.holdings;
+	// Every comparison says since when: null over all the account's history.
+	const when = windowWords(data.window, span.range);
+	const unit = data.window.yearly ? H.aYear : H.inTotal;
 	const held = rows.filter((holding) => !holding.sold);
 	const widest = Math.max(0, ...rows.map((holding) => Math.abs(toNumber(holding.effect ?? 0))));
 	const soldToggle = (
@@ -115,7 +136,7 @@ export const HoldingsTab = ({ info }: { info: AccountInfo }) => {
 						{H.summary(held.length)}
 					</Box>{" "}
 					{H.worth} <Money value={data.total} sx={{ fontWeight: 700, color: "text.primary" }} />
-					{data.ahead + data.behind > 0 && <> · {H.aheadBehind(data.ahead, data.behind, b)}</>}
+					{data.ahead + data.behind > 0 && <> · {H.aheadBehind(data.ahead, data.behind, b, when)}</>}
 				</Typography>
 				{soldToggle}
 			</Box>
@@ -183,7 +204,7 @@ export const HoldingsTab = ({ info }: { info: AccountInfo }) => {
 											{H.ofHoldings}
 										</Typography>
 										<Typography variant="body2" component="div" sx={{ mt: 0.25 }}>
-											<Percent value={holding.xirr} tone="auto" sx={{ fontWeight: 700 }} /> {H.aYear} ·{" "}
+											<ReturnFigure holding={holding} /> {unit} ·{" "}
 											<Effect holding={holding} b={b} />
 										</Typography>
 									</Box>
@@ -207,8 +228,8 @@ export const HoldingsTab = ({ info }: { info: AccountInfo }) => {
 								<TableCell align="right">{H.columns.value}</TableCell>
 								<TableCell align="right">{H.columns.share}</TableCell>
 								<TableCell align="right">
-									{H.columns.returns}
-									<Explain {...INFO.xirr} />
+									{data.window.yearly ? H.columns.returns : H.columns.change}
+									<Explain {...(data.window.yearly ? INFO.xirr : INFO.windowChange)} />
 								</TableCell>
 								<TableCell>{H.columns.vsBaseline(b)}</TableCell>
 							</TableRow>
@@ -258,9 +279,9 @@ export const HoldingsTab = ({ info }: { info: AccountInfo }) => {
 										<Percent value={holding.weight} />
 									</TableCell>
 									<TableCell align="right">
-										<Percent value={holding.xirr} tone="auto" sx={{ fontWeight: 700 }} />
+										<ReturnFigure holding={holding} />
 										<Typography variant="caption" sx={cellNote}>
-											{H.aYear}
+											{unit}
 										</Typography>
 									</TableCell>
 									<TableCell>

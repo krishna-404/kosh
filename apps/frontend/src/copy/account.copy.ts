@@ -154,8 +154,9 @@ export const ACCOUNT = {
 		caption: (b: string): string => `What this account holds, each against ${b} on the same money`,
 		summary: (n: number): string => count(n, "holding", "holdings"),
 		worth: "worth",
-		aheadBehind: (ahead: number, behind: number, b: string): string =>
-			`${ahead} ahead of ${b} on the same money, ${behind} behind`,
+		/** "2 ahead of NIFTY on the same money since 7 Dec 2025, 1 behind"; `when` is null over the whole history. */
+		aheadBehind: (ahead: number, behind: number, b: string, when: string | null = null): string =>
+			`${ahead} ahead of ${b} on the same money${when ? ` ${when}` : ""}, ${behind} behind`,
 		includeSold: "Include scripts you’ve sold",
 		filterLabel: "Which scripts to list",
 		columns: {
@@ -165,6 +166,7 @@ export const ACCOUNT = {
 			value: "Value",
 			share: "Share of holdings",
 			returns: "Return (XIRR)",
+			change: "Change",
 			vsBaseline: (b: string): string => `Against ${b} on the same money`,
 		},
 		ofHoldings: "of holdings",
@@ -174,11 +176,15 @@ export const ACCOUNT = {
 		atLastPaid: "at the price last paid",
 		sold: "Sold",
 		aYear: "a year",
+		/** After a plain change over a window too short for a yearly rate. */
+		inTotal: "in total",
 		ahead: "ahead",
 		behind: "behind",
 		level: (b: string): string => `level with ${b}`,
 		baselineRate: (rate: string, b: string): string => `${capFirst(b)} ${rate} a year`,
+		baselineChange: (rate: string, b: string): string => `${capFirst(b)} ${rate} in total`,
 		noCompare: "Can’t be compared yet",
+		notHeldThen: "Not held in these days",
 		open: (name: string): string => `Open ${name}`,
 		noneNow: {
 			title: "Nothing held right now",

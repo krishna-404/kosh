@@ -208,10 +208,6 @@ export const primaryBenchmark = (benchmarks: readonly Benchmark[]): Benchmark | 
 
 // ─── Scripts ahead of and behind the baseline ───────────────────────────
 
-/** Percentage points a year ahead of (or behind) the baseline on the same buys and sells. */
-export const pointsOf = (holding: Pick<Holding, "xirr" | "benchmarkXirr">): number | null =>
-	holding.xirr === null || holding.benchmarkXirr === null ? null : holding.xirr - holding.benchmarkXirr;
-
 export interface Movers {
 	/** The scripts furthest ahead, by rupees, furthest first. */
 	ahead: Holding[];

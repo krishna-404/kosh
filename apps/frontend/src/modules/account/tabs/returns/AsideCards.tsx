@@ -15,6 +15,7 @@ import { connectionWords } from "@frontend/copy/connections.copy";
 import { MONEY } from "@frontend/copy/money.copy";
 import { errorWords, firstNameOf, possessive } from "@frontend/modules/access/people.utils";
 import { useHoldings } from "@frontend/modules/money/money.queries";
+import { useSpan } from "@frontend/modules/money/view.queries";
 import { type ReactNode, useMemo } from "react";
 import { Link } from "react-router";
 import type { AccountInfo } from "../../account.types";
@@ -76,7 +77,7 @@ const asideRow = {
 /** The four holdings that make up most of the account, by share of what is held. */
 export const BiggestHoldings = ({ accountId }: { accountId: string }) => {
 	const scope = useMemo(() => ({ kind: "account" as const, id: accountId }), [accountId]);
-	const holdings = useHoldings(scope);
+	const holdings = useHoldings(scope, useSpan());
 	const { linkTo } = useTabLink();
 
 	const all = holdings.data?.holdings ?? [];

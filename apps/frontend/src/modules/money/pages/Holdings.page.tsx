@@ -39,6 +39,7 @@ import {
 	type StandingFilter,
 	sortHoldings,
 	visibleCount,
+	windowWords,
 } from "@frontend/modules/money/holdings/holdings.utils";
 import { ListFooter } from "@frontend/modules/money/holdings/ListFooter";
 import { HoldingsSkeleton, NothingMatches } from "@frontend/modules/money/holdings/ListStates";
@@ -86,8 +87,8 @@ export default function HoldingsPage() {
 	const [bySector, setBySector] = useBySector();
 	const span = useSpan();
 
-	const holdings = useHoldings(scope);
-	const sold = useSold(scope);
+	const holdings = useHoldings(scope, span);
+	const sold = useSold(scope, span);
 	const directory = useDirectory();
 
 	// A group or account that is not there any more (deleted, no longer shared):
@@ -156,11 +157,14 @@ export default function HoldingsPage() {
 	);
 
 	const count = data && listed ? HOLDINGS.count(all.length, data.scope.accounts, soldOut) : null;
+	// Every comparison says since when: the header's window, or each script's first buy.
+	const judged = HOLDINGS.judged(baseline.short, data ? windowWords(data.window, span.range) : null);
+	const yearly = data?.window.yearly ?? true;
 
 	return (
 		<Page
 			title={NAV.holdings}
-			subtitle={count ? (phone ? count : `${count} ${HOLDINGS.judged(baseline.short)}`) : HOLDINGS.fallbackSubtitle}
+			subtitle={count ? (phone ? count : `${count} ${judged}`) : HOLDINGS.fallbackSubtitle}
 			actions={<ScopePicker value={scope} onChange={pickScope} />}
 			barAction={
 				phone && listed && !showSold && !showPeriods ? (
@@ -226,7 +230,8 @@ export default function HoldingsPage() {
 				<>
 					<Caveats flags={data.flags} />
 					<SectionCard>
-						{soldScripts?.length === 0 ? (
+						{/* No sales in a shorter window says nothing about whether anything was ever bought. */}
+						{soldScripts?.length === 0 && data.window.whole ? (
 							<EmptyState icon={<IconTrend />} title={HOLDINGS.noTrades.title}>
 								{HOLDINGS.noTrades.body}
 							</EmptyState>
@@ -297,7 +302,7 @@ export default function HoldingsPage() {
 					{!showSold && <GroupSwitch value={bySector} onChange={setBySector} phone={phone} />}
 
 					{showSold ? (
-						<SoldView scope={scope} search={search} />
+						<SoldView scope={scope} span={span} search={search} />
 					) : showPeriods ? (
 						<PeriodsView scope={scope} search={search} phone={phone} bySector={bySector} />
 					) : filtered.length === 0 ? (
@@ -339,6 +344,7 @@ export default function HoldingsPage() {
 									footer={footer}
 									sections={grouped.sections}
 									noteOf={grouped.noteOf}
+									yearly={yearly}
 								/>
 							)}
 						</SectionCard>
@@ -348,8 +354,14 @@ export default function HoldingsPage() {
 						{/* On a wide screen the column headings carry these ⓘ; a phone's list has no headings. */}
 						{phone && !showSold && !showPeriods && (
 							<Typography variant="caption" sx={{ color: "text.secondary" }}>
-								{HOLDINGS.judged(baseline.short)}
+								{judged}
 								<Explain {...INFO.effect(baseline.words)} />
+							</Typography>
+						)}
+						{!yearly && !showSold && !showPeriods && (
+							<Typography variant="caption" sx={{ color: "text.secondary" }}>
+								{HOLDINGS.shortWindow}
+								<Explain {...INFO.windowChange} />
 							</Typography>
 						)}
 						<Caveats flags={{}} pricesAsOf={data.pricesAsOf} />

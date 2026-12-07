@@ -9,15 +9,15 @@ import { Money, Percent } from "@connected-repo/ui-mui/kosh/Money";
 import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { Link } from "@connected-repo/ui-mui/navigation/Link";
-import type { Holding, Holdings } from "@connected-repo/zod-schemas/kosh/money.zod";
+import type { DateRange, Holding, Holdings } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { MONEY } from "@frontend/copy/money.copy";
 import { ROUTES } from "@frontend/copy/nav.copy";
 import { OVERVIEW } from "@frontend/copy/overview.copy";
-import { holdingPath } from "@frontend/modules/money/holdings/holdings.utils";
+import { holdingPath, pointsOf, windowWords } from "@frontend/modules/money/holdings/holdings.utils";
 import type { ReactNode } from "react";
 import { Link as RouterLink } from "react-router";
 import { useBaseline } from "../baseline.queries";
-import { heldInLine, largest, type Movers, pointsOf, staleSx, topMovers } from "./overview.utils";
+import { heldInLine, largest, type Movers, staleSx, topMovers } from "./overview.utils";
 
 interface ScriptListsProps {
 	holdings: Holdings | undefined;
@@ -27,6 +27,8 @@ interface ScriptListsProps {
 	onRetry: () => void;
 	/** These are still the scripts of the selection being left. */
 	stale: boolean;
+	/** The days picked on a chart, if any: the comparison says them. */
+	range: DateRange | null;
 	/** The scope and period, as a query string, carried to Holdings and to a script. */
 	search: string;
 	phone: boolean;
@@ -78,7 +80,7 @@ interface ScriptRowProps {
 	phone: boolean;
 }
 
-/** One script: where it is held, how far ahead or behind the baseline a year, and what that came to in rupees. */
+/** One script: where it is held, how far ahead or behind the baseline over the header's days, and what that came to in rupees. */
 const ScriptRow = ({ holding, max, search, phone }: ScriptRowProps) => {
 	const points = pointsOf(holding);
 	const heldIn = heldInLine(
@@ -156,7 +158,17 @@ const Title = ({ icon, children }: { icon: ReactNode; children: ReactNode }) => 
  * the three furthest ahead and the three furthest behind — side by side when
  * there is room, one above the other on a phone, ahead first.
  */
-export const ScriptLists = ({ holdings, isPending, failed, onRetry, stale, search, phone, wide }: ScriptListsProps) => {
+export const ScriptLists = ({
+	holdings,
+	isPending,
+	failed,
+	onRetry,
+	stale,
+	range,
+	search,
+	phone,
+	wide,
+}: ScriptListsProps) => {
 	const b = useBaseline().short;
 	if (failed)
 		return (
@@ -187,6 +199,7 @@ export const ScriptLists = ({ holdings, isPending, failed, onRetry, stale, searc
 
 	const movers = topMovers(holdings.holdings);
 	const max = largest([...movers.ahead, ...movers.behind].map(pointsOf));
+	const when = windowWords(holdings.window, range);
 	const all = (
 		<Link
 			component={RouterLink}
@@ -227,7 +240,7 @@ export const ScriptLists = ({ holdings, isPending, failed, onRetry, stale, searc
 				}
 				action={
 					<Typography variant="caption" sx={{ flex: "none" }}>
-						{WORDS.sameMoney}
+						{when ? WORDS.sameMoneySince(when) : WORDS.sameMoney}
 					</Typography>
 				}
 			>

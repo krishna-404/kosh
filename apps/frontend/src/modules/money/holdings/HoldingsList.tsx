@@ -10,7 +10,7 @@ import { HOLDINGS } from "@frontend/copy/holdings.copy";
 import { useBaseline } from "@frontend/modules/money/baseline.queries";
 import type { ReactNode } from "react";
 import type { HoldingSection } from "./HoldingsTable";
-import { handValueWords, heldInWords, holdingPath, pointsOf } from "./holdings.utils";
+import { handValueWords, heldInWords, holdingPath, isChange, pointsOf, returnOf } from "./holdings.utils";
 import { linkedRow, RowLink } from "./RowLink";
 
 interface HoldingsListProps {
@@ -47,9 +47,10 @@ export const HoldingsList = ({ rows, shortNameOf, search, footer, sections, note
 			{section.rows.map((holding) => {
 				const note = noteOf?.(holding);
 				const points = pointsOf(holding);
+				const rate = returnOf(holding);
 				const line = [
 					holding.sold ? null : formatMoney(holding.value),
-					holding.xirr === null ? null : formatPercent(holding.xirr),
+					rate === null ? null : formatPercent(rate, { sign: isChange(holding) ? "always" : "auto" }),
 					heldInWords(holding.heldIn, 1, shortNameOf),
 				].filter((part): part is string => part !== null);
 				return (
@@ -99,7 +100,7 @@ export const HoldingsList = ({ rows, shortNameOf, search, footer, sections, note
 						<Box sx={{ textAlign: "right", flex: "none" }}>
 							{holding.effect === null ? (
 								<Typography variant="caption" sx={{ color: "text.secondary" }}>
-									{HOLDINGS.notComparedShort}
+									{holding.since === null ? HOLDINGS.notHeldThen : HOLDINGS.notComparedShort}
 								</Typography>
 							) : (
 								<>

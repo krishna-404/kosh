@@ -35,7 +35,7 @@ import { describeWindow, type Window, windowFor } from "./window.metrics";
 
 const trim = (n: number): string => String(Math.round(n * 1e6) / 1e6);
 
-export interface Built {
+interface Built {
 	holdings: Holding[];
 	closes: Map<string, CloseSeries>;
 	labels: Map<

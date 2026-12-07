@@ -15,8 +15,10 @@ import {
 	handValueWords,
 	heldInWords,
 	holdingPath,
+	isChange,
 	pointsOf,
 	pointsWords,
+	returnOf,
 	type Sort,
 	type SortKey,
 	standingOf,
@@ -56,6 +58,8 @@ interface HoldingsTableProps {
 	sections?: readonly HoldingSection[];
 	/** A muted line under a script's name. */
 	noteOf?: (holding: Holding) => ReactNode;
+	/** False over a window too short for yearly rates: the Return column is then each script's change. */
+	yearly?: boolean;
 }
 
 /** Rows under a heading of their own, inside one table. */
@@ -71,7 +75,17 @@ export interface HoldingSection {
  * grid with table roles, so the whole row can be one link and it still reads
  * row by row, column by column.
  */
-export const HoldingsTable = ({ rows, largestGap, sort, onSort, search, footer, sections, noteOf }: HoldingsTableProps) => {
+export const HoldingsTable = ({
+	rows,
+	largestGap,
+	sort,
+	onSort,
+	search,
+	footer,
+	sections,
+	noteOf,
+	yearly = true,
+}: HoldingsTableProps) => {
 	const baseline = useBaseline();
 	return (
 	<Box>
@@ -102,10 +116,10 @@ export const HoldingsTable = ({ rows, largestGap, sort, onSort, search, footer, 
 					<SortHeader column="value" label={HOLDINGS.columns.value} sort={sort} onSort={onSort} />
 					<SortHeader
 						column="return"
-						label={HOLDINGS.columns.returns}
+						label={yearly ? HOLDINGS.columns.returns : HOLDINGS.columns.change}
 						sort={sort}
 						onSort={onSort}
-						info={<Explain {...INFO.xirr} />}
+						info={<Explain {...(yearly ? INFO.xirr : INFO.windowChange)} />}
 					/>
 					<Box role="columnheader" sx={{ textAlign: { md: "right", lg: "left" } }}>
 						{HOLDINGS.columns.vs(baseline.short)}
@@ -213,6 +227,7 @@ const HoldingRow = ({ holding, largestGap, search, note }: HoldingRowProps) => {
 	const heldIn = heldInWords(holding.heldIn) ?? HOLDINGS.notHeldNow;
 	const points = pointsOf(holding);
 	const standing = standingOf(holding);
+	const rate = returnOf(holding);
 	return (
 		<Box
 			role="row"
@@ -259,15 +274,20 @@ const HoldingRow = ({ holding, largestGap, search, note }: HoldingRowProps) => {
 			<Box role="cell" sx={right}>
 				{/* Green only when it beat the same money in the baseline; a loss is red whatever the baseline did. */}
 				<Percent
-					value={holding.xirr}
-					tone={holding.xirr !== null && holding.xirr < 0 ? "neg" : standing === "ahead" ? "pos" : "plain"}
+					value={rate}
+					sign={isChange(holding) ? "always" : "auto"}
+					tone={rate !== null && rate < 0 ? "neg" : standing === "ahead" ? "pos" : "plain"}
 					sx={{ fontWeight: 700 }}
 				/>
 			</Box>
 			<Box role="cell" sx={{ minWidth: 0 }}>
 				{points === null ? (
 					<Typography variant="caption" component="div" sx={{ color: "text.secondary" }}>
-						{standing === null ? HOLDINGS.notComparedYet(b) : HOLDINGS.noYearlyRate}
+						{holding.since === null
+							? HOLDINGS.notHeldThen
+							: standing === null
+								? HOLDINGS.notComparedYet(b)
+								: HOLDINGS.noYearlyRate}
 					</Typography>
 				) : (
 					<Box sx={{ display: "flex", alignItems: "center", gap: 1.25, justifyContent: { md: "flex-end", lg: "flex-start" } }}>

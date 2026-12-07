@@ -71,7 +71,7 @@ export default function OverviewPage() {
 	const pickRange = usePickRange();
 	const fnoOnly = view.kinds.length === 1 && view.kinds[0] === "fno";
 	const returns = useReturns(scope, span);
-	const holdings = useHoldings(scope);
+	const holdings = useHoldings(scope, span);
 	const moves = useMoves(scope, span.range);
 	const charges = useCharges(scope, span);
 	const fno = useFno(scope, span);
@@ -183,6 +183,7 @@ export default function OverviewPage() {
 					failed={holdings.isError ? errorWords(holdings.error, OVERVIEW.scripts.loadFailed) : null}
 					onRetry={() => void holdings.refetch()}
 					stale={holdings.isPlaceholderData && !stale}
+					range={span.range}
 					search={scopeSearch(scope)}
 					phone={phone}
 					wide={wide}

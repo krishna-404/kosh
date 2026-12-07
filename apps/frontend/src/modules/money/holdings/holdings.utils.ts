@@ -1,11 +1,19 @@
 import { formatDate } from "@connected-repo/ui-mui/format/date";
 import { formatMoney } from "@connected-repo/ui-mui/format/money";
 import { formatPercent } from "@connected-repo/ui-mui/format/percent";
-import { ASSET_CLASSES, type Holding, type Holdings, type Script } from "@connected-repo/zod-schemas/kosh/money.zod";
+import {
+	ASSET_CLASSES,
+	type DateRange,
+	type FiguresWindow,
+	type Holding,
+	type Holdings,
+	type Script,
+} from "@connected-repo/zod-schemas/kosh/money.zod";
 import { ASSETS } from "@frontend/copy/assets.copy";
 import { HOLDINGS } from "@frontend/copy/holdings.copy";
 import { MONEY } from "@frontend/copy/money.copy";
 import { accountPath, scriptPath } from "@frontend/copy/nav.copy";
+import { VIEW } from "@frontend/copy/view.copy";
 
 /**
  * The small decisions behind Holdings and the page of one script: what counts
@@ -87,17 +95,54 @@ export const filterHoldings = <H extends Pick<Holding, "effect" | "assetClass">>
 			(filter === "all" || standingOf(holding) === filter) && (kind === "all" || holding.assetClass === kind),
 	);
 
+/** A script's rates over the header's window: yearly, or (over a short window) the plain change. */
+type Rates = Pick<Holding, "xirr" | "benchmarkXirr"> & Partial<Pick<Holding, "change" | "benchmarkChange">>;
+
 /**
- * The gap between a script's yearly return and the baseline's on the same buys and
- * sells, as a fraction (0.086 is 8.6 percentage points). Null when either
- * rate is missing.
+ * A script's return over the window: its yearly rate, or over a window too
+ * short for one its plain change (the server gives one or the other). Null
+ * when there is neither.
  */
-export const pointsOf = (holding: Pick<Holding, "xirr" | "benchmarkXirr">): number | null =>
-	holding.xirr === null || holding.benchmarkXirr === null ? null : holding.xirr - holding.benchmarkXirr;
+export const returnOf = (holding: Rates): number | null => holding.xirr ?? holding.change ?? null;
+
+/** The baseline's return on the same money and dates, in the same terms as `returnOf`. */
+export const baselineReturnOf = (holding: Rates): number | null =>
+	holding.benchmarkXirr ?? holding.benchmarkChange ?? null;
+
+/** Whether a script's return is a plain change over a short window, not a yearly rate. */
+export const isChange = (holding: Rates): boolean => holding.xirr === null && holding.change != null;
+
+/**
+ * The gap between a script's return and the baseline's on the same buys and
+ * sells, as a fraction (0.086 is 8.6 percentage points): yearly rates, or
+ * plain changes over a short window. Null when either is missing.
+ */
+export const pointsOf = (holding: Rates): number | null => {
+	const mine = returnOf(holding);
+	const theirs = baselineReturnOf(holding);
+	return mine === null || theirs === null ? null : mine - theirs;
+};
 
 /** The longest bar on the "against the baseline" scale: the biggest gap among the rows, either way. */
-export const largestGap = (holdings: readonly Pick<Holding, "xirr" | "benchmarkXirr">[]): number =>
+export const largestGap = (holdings: readonly Rates[]): number =>
 	holdings.reduce((max, holding) => Math.max(max, Math.abs(pointsOf(holding) ?? 0)), 0);
+
+/**
+ * When figures over the header's window start, in words, for "compared …
+ * since when": "since 7 Dec 2025"; for days picked on a chart, "from 1 Mar
+ * 2026 to 30 Jun 2026"; null over the whole history. `start` is one script's
+ * own start (its first buy) when that is later than the window's.
+ */
+export const windowWords = (
+	window: Pick<FiguresWindow, "since" | "to" | "whole">,
+	range: DateRange | null,
+	start: string | null = null,
+): string | null => {
+	const own = start !== null && start > window.since ? start : null;
+	if (range) return VIEW.overRange(formatDate(own ?? range.from), formatDate(window.to));
+	if (window.whole) return null;
+	return HOLDINGS.since(formatDate(own ?? window.since));
+};
 
 /** "+8.6 ahead", "−4.6 behind", or "Level" when the gap rounds to nothing. */
 export const pointsWords = (points: number): string => {
@@ -124,11 +169,11 @@ export const defaultSort = (filter: StandingFilter): Sort => ({
 export const nextSort = (current: Sort, key: SortKey): Sort =>
 	current.key === key ? { key, dir: current.dir === "desc" ? "asc" : "desc" } : { key, dir: "desc" };
 
-type Sortable = Pick<Holding, "effect" | "value" | "xirr" | "name">;
+type Sortable = Pick<Holding, "effect" | "value" | "name"> & Rates;
 
 const sortFigure = (holding: Sortable, key: SortKey): number | null => {
 	if (key === "value") return Number(holding.value);
-	if (key === "return") return holding.xirr;
+	if (key === "return") return returnOf(holding);
 	return holding.effect === null ? null : Number(holding.effect);
 };
 
