@@ -7,7 +7,6 @@ import {
 	type Upload,
 } from "@connected-repo/zod-schemas/kosh/statements.zod";
 import {
-	HISTORY,
 	LINE_ANSWER_AS,
 	LINE_ANSWER_EFFECT,
 	LINE_ANSWER_LABEL,
@@ -25,7 +24,6 @@ import {
 	fileProblem,
 	fileToBase64,
 	formatQuantity,
-	historyChecklist,
 	historyIsEmpty,
 	isIsin,
 	isUsableDay,
@@ -115,13 +113,7 @@ const PREVIEW: StatementPreview = {
 	rows: [],
 	moreRows: 0,
 	previous: null,
-};
-
-const HISTORY_FULL: History = {
-	ledger: { from: "2023-04-03", to: "2026-04-15", lines: 17, openingBalance: "0.00", openingExplained: true, gaps: [] },
-	trades: { from: "2023-04-05", to: "2025-08-12", count: 10, missingMonths: [] },
-	holdings: null,
-	complete: true,
+	covers: null,
 };
 
 describe("reading a file to base64", () => {
@@ -366,6 +358,29 @@ describe("what Kosh read from a file", () => {
 		expect(UPLOAD.added("Ledger.csv", 96, 3)).toBe("Ledger.csv added — 96 lines, 3 questions to answer");
 	});
 
+	it("says the dates a file states over the span of its lines", () => {
+		const stated = problemWords(
+			{
+				...PREVIEW,
+				canApply: false,
+				problem: { code: "nothing_new", message: "Nothing new." },
+				summary: { total: 0, new: 0, duplicate: 0, error: 0, questions: 0 },
+				span: null,
+				covers: { from: "2024-04-01", to: "2025-03-31" },
+			},
+			"Zerodha",
+		);
+		expect(stated?.body).toBe("Nothing new. It covers 1 Apr 2024 to 31 Mar 2025.");
+	});
+
+	it("offers to note the dates of a file with no new lines", () => {
+		const quiet = { total: 0, new: 0, duplicate: 0, error: 0, questions: 0 };
+		expect(previewFacts(quiet, "ledger", { from: "2024-04-01", to: "2025-03-31" })).toEqual([
+			{ key: "dates", text: UPLOAD.datesOnly("1 Apr 2024 to 31 Mar 2025"), tone: "plain" },
+		]);
+		expect(UPLOAD.addDates).toBe("Add the dates");
+	});
+
 	it("is silent about a file that can go in", () => {
 		expect(problemWords(PREVIEW, "Zerodha")).toBeNull();
 	});
@@ -382,7 +397,9 @@ describe("what Kosh read from a file", () => {
 			"Zerodha",
 		);
 		expect(same?.title).toBe("Already uploaded");
-		expect(same?.body).toBe(`This file came in as Tradebook Oct 2026.csv on ${formatDay(at)}. Nothing was added.`);
+		expect(same?.body).toBe(
+			`This file came in as Tradebook Oct 2026.csv on ${formatDay(at)}. Nothing was added. It covers 1 Oct 2026 to 30 Oct 2026.`,
+		);
 
 		const lines = problemWords(
 			{
@@ -395,7 +412,7 @@ describe("what Kosh read from a file", () => {
 		);
 		expect(lines).toEqual({
 			title: "Already uploaded",
-			body: "These 88 lines are already in from earlier uploads. Nothing was added.",
+			body: "These 88 lines are already in from earlier uploads. Nothing was added. It covers 1 Oct 2026 to 30 Oct 2026.",
 			tryThis: null,
 		});
 	});
@@ -448,6 +465,7 @@ describe("uploads", () => {
 		byMe: true,
 		added: 214,
 		span: null,
+		covers: null,
 		canUndo: true,
 		undoBlocked: null,
 	};
@@ -469,99 +487,12 @@ describe("uploads", () => {
 	});
 });
 
-describe("how complete the history is", () => {
-	const states = (history: History) => historyChecklist(history).map((item) => `${item.key}:${item.state}`);
-
-	it("ticks everything for a whole history, and marks the holdings statement as optional", () => {
-		const items = historyChecklist(HISTORY_FULL);
-		expect(states(HISTORY_FULL)).toEqual(["ledger:ok", "opening:ok", "gaps:ok", "trades:ok", "holdings:optional"]);
-		expect(items[0]?.title).toBe("Ledger: 3 Apr 2023 to 15 Apr 2026 · 17 lines");
-		expect(items[1]?.title).toBe(HISTORY.startsFromZero);
-		expect(items[3]?.title).toBe("Trades: 5 Apr 2023 to 12 Aug 2025 · 10 trades");
-		expect(historyIsEmpty(HISTORY_FULL)).toBe(false);
-	});
-
-	it("asks for a ledger and a tradebook when nothing is in", () => {
-		const nothing: History = { ledger: null, trades: null, holdings: null, complete: false };
-		expect(states(nothing)).toEqual(["ledger:missing", "trades:missing", "holdings:optional"]);
-		expect(historyChecklist(nothing)[0]?.detail).toBe(HISTORY.noLedgerFix);
+describe("whether any history is in", () => {
+	const plan: History["plan"] = { years: [], next: [], ledgerTo: null, tradebookTo: null };
+	it("says nothing is in only when no ledger, trade or holdings statement is", () => {
+		const nothing: History = { ledger: null, trades: null, holdings: null, plan, complete: false };
 		expect(historyIsEmpty(nothing)).toBe(true);
-	});
-
-	it("says deposits are worked out from trades while there is no ledger", () => {
-		const tradesOnly: History = { ...HISTORY_FULL, ledger: null, complete: false };
-		expect(historyChecklist(tradesOnly)[0]?.detail).toContain(HISTORY.noLedgerButTrades);
-	});
-
-	it("flags an opening balance nobody has explained, and accepts one that has been", () => {
-		const ledger = { ...(HISTORY_FULL.ledger as NonNullable<History["ledger"]>), openingBalance: "50000.00" };
-		const open = historyChecklist({ ...HISTORY_FULL, ledger: { ...ledger, openingExplained: false }, complete: false });
-		expect(open[1]).toEqual({
-			key: "opening",
-			state: "missing",
-			title: "It starts on 3 Apr 2023 with ₹50,000 already in, and nobody has said where from",
-			detail: HISTORY.openingFix,
-		});
-		const explained = historyChecklist({ ...HISTORY_FULL, ledger: { ...ledger, openingExplained: true } });
-		expect(explained[1]?.state).toBe("ok");
-		expect(explained[1]?.title).toBe("It starts with ₹50,000 already in, counted as money put in on 3 Apr 2023");
-		const short = historyChecklist({
-			...HISTORY_FULL,
-			ledger: { ...ledger, openingBalance: "-1200.50", openingExplained: false },
-			complete: false,
-		});
-		expect(short[1]?.title).toBe("It starts on 3 Apr 2023 already ₹1,200.50 short, so earlier lines are missing");
-	});
-
-	it("lists each gap with what to upload", () => {
-		const gapped: History = {
-			...HISTORY_FULL,
-			ledger: {
-				...(HISTORY_FULL.ledger as NonNullable<History["ledger"]>),
-				gaps: [{ after: "2024-03-28", before: "2024-07-02", missing: "-15000.00" }],
-			},
-			complete: false,
-		};
-		const gap = historyChecklist(gapped).find((item) => item.key.startsWith("gap:"));
-		expect(gap).toMatchObject({
-			state: "missing",
-			title: "Lines are missing between 28 Mar 2024 and 2 Jul 2024 — the balance jumps by ₹15,000",
-			detail: HISTORY.gapFix,
-		});
-		expect(states(gapped)).not.toContain("gaps:ok");
-	});
-
-	it("names the months trades were paid for with no tradebook", () => {
-		const missing: History = {
-			...HISTORY_FULL,
-			trades: { from: "2023-04-05", to: "2025-08-12", count: 10, missingMonths: ["2024-03", "2024-04"] },
-			complete: false,
-		};
-		expect(historyChecklist(missing).find((item) => item.key === "months")?.title).toBe(
-			"The ledger shows trades being paid for in Mar 2024 and Apr 2024, but no tradebook covers them",
-		);
-		// No tradebook at all, yet the ledger shows trades settling.
-		const none: History = { ...HISTORY_FULL, trades: { from: "", to: "", count: 0, missingMonths: ["2024-03"] }, complete: false };
-		expect(states(none)).toContain("trades:missing");
-		expect(historyChecklist(none).find((item) => item.key === "months")?.title).toContain("no tradebook covers it");
-	});
-
-	it("does not call a tradebook missing when the ledger shows no trade", () => {
-		const cashOnly: History = { ...HISTORY_FULL, trades: null };
-		expect(historyChecklist(cashOnly).find((item) => item.key === "trades")).toEqual({
-			key: "trades",
-			state: "optional",
-			title: HISTORY.noTrades,
-			detail: HISTORY.noTradesNeeded,
-		});
-	});
-
-	it("shows a holdings statement that is in", () => {
-		const held: History = { ...HISTORY_FULL, holdings: { asOf: "2026-03-31", lines: 23 } };
-		expect(historyChecklist(held).at(-1)).toMatchObject({
-			state: "ok",
-			title: "Holdings statement for 31 Mar 2026 · 23 lines",
-		});
+		expect(historyIsEmpty({ ...nothing, holdings: { asOf: "2026-03-31", lines: 23 } })).toBe(false);
 	});
 });
 

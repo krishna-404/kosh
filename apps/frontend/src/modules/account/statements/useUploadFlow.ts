@@ -6,7 +6,7 @@ import { useRefreshMoney } from "@frontend/modules/money/money.queries";
 import { orpc } from "@frontend/utils/orpc.tanstack.client";
 import { useMutation } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
-import { type FileDates, fileProblem, fileToBase64, isUsableDay, oldestFirst } from "./statements.utils";
+import { type FileDates, fileDates, fileProblem, fileToBase64, isUsableDay, oldestFirst } from "./statements.utils";
 import type { StatementActions } from "./useStatementActions";
 
 /** Where an upload stands. Nothing is saved before `apply`. */
@@ -154,7 +154,7 @@ export const useUploadFlow = (
 			const contentBase64 = await fileToBase64(file);
 			const result = await preview.mutateAsync({ accountId, fileName, contentBase64 });
 			readAhead.current.set(file, { contentBase64, preview: result });
-			return { file, kind: result.detected?.kind ?? null, from: result.span?.from ?? null };
+			return { file, kind: result.detected?.kind ?? null, from: fileDates(result)?.from ?? null };
 		} catch {
 			return unknown;
 		}

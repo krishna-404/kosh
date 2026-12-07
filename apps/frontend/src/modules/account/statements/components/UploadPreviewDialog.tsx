@@ -9,6 +9,7 @@ import { Money } from "@connected-repo/ui-mui/kosh/Money";
 import { ResponsiveDialog } from "@connected-repo/ui-mui/kosh/ResponsiveDialog";
 import { Tag, type TagTone } from "@connected-repo/ui-mui/kosh/Tag";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
+import type { Broker } from "@connected-repo/zod-schemas/enums.zod";
 import type { StatementPreview } from "@connected-repo/zod-schemas/kosh/statements.zod";
 import { UPLOAD } from "@frontend/copy/statements.copy";
 import { type ReactNode, useEffect, useState } from "react";
@@ -21,9 +22,13 @@ import {
 	todayIso,
 } from "../statements.utils";
 import type { UploadFlow, UploadStep } from "../useUploadFlow";
+import { SameFileAgain } from "./SameFileAgain";
 
 interface UploadPreviewDialogProps {
+	accountId: string;
 	flow: UploadFlow;
+	/** The account's broker, for where its site keeps each file still needed. */
+	accountBroker: Broker | null;
 	/** The account's broker by name, for "what to try"; null when it is "another broker". */
 	broker: string | null;
 	/** Open the file picker again. */
@@ -36,6 +41,7 @@ const ROWS_AT_FIRST = 5;
 
 const FACT_ICON: Record<PreviewFact["key"], ReactNode> = {
 	new: <IconAdd />,
+	dates: <IconCheck />,
 	duplicate: <IconCopy />,
 	sameElsewhere: <IconCopy />,
 	questions: <IconHelp />,
@@ -135,7 +141,7 @@ const PreviewRows = ({ preview }: { preview: StatementPreview }) => {
 /** What the statement is and what adding it would do — shared by every verdict that got that far. */
 const WhatKoshRead = ({ preview }: { preview: StatementPreview }) => {
 	const headline = previewHeadline(preview);
-	const facts = previewFacts(preview.summary, preview.detected?.kind ?? null);
+	const facts = previewFacts(preview.summary, preview.detected?.kind ?? null, preview.covers);
 	if (!headline && facts.length === 0) return null;
 	return (
 		<Box sx={{ display: "flex", flexDirection: "column", gap: 1.25 }}>
@@ -181,7 +187,13 @@ const Errors = ({ preview }: { preview: StatementPreview }) =>
  * be asked about, and any it could not read. Then "Add N lines" or Cancel.
  * A file that cannot go in gets the reason and what to try instead.
  */
-export const UploadPreviewDialog = ({ flow, broker, onChooseAnother }: UploadPreviewDialogProps) => {
+export const UploadPreviewDialog = ({
+	accountId,
+	flow,
+	accountBroker,
+	broker,
+	onChooseAnother,
+}: UploadPreviewDialogProps) => {
 	const { state, busy, applyError, position, remaining } = flow;
 	// The last file stays on screen while the dialog closes.
 	const [shown, setShown] = useState<UploadStep>(state);
@@ -292,7 +304,11 @@ export const UploadPreviewDialog = ({ flow, broker, onChooseAnother }: UploadPre
 							onClick={flow.apply}
 							disabled={!preview.canApply || busy !== null || (needsDate && !dayGiven)}
 						>
-							{busy === "adding" ? UPLOAD.adding : UPLOAD.add(preview.summary.new)}
+							{busy === "adding"
+								? UPLOAD.adding
+								: preview.summary.new === 0
+									? UPLOAD.addDates
+									: UPLOAD.add(preview.summary.new)}
 						</Button>
 					</>
 				}
@@ -350,6 +366,9 @@ export const UploadPreviewDialog = ({ flow, broker, onChooseAnother }: UploadPre
 					</>
 				)}
 				{problem?.tryThis && <Typography variant="body2">{problem.tryThis}</Typography>}
+				{(code === "already_uploaded" || code === "nothing_new") && (
+					<SameFileAgain accountId={accountId} broker={accountBroker} />
+				)}
 			</Box>
 		</ResponsiveDialog>
 	);

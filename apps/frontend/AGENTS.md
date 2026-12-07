@@ -129,7 +129,10 @@ Rules, enforced by `yarn lint:design` (blocking in CI):
   `copy/fno.copy.ts`; ADR-032): rupees only, never a percentage, never inside
   the shares' return or gains. Shares and F&O added up only behind its
   "together" switch. Which files to download from a broker, and where, is
-  `copy/download-guide.copy.ts` (a broker Kosh reads gets an entry).
+  `copy/download-guide.copy.ts` (a broker Kosh reads gets an entry, its
+  files tagged with the plan's `kind` and what its site does with dates);
+  "What Kosh still needs" (`HistoryCard`, words in `copy/history.copy.ts`)
+  shows the server's plan and leads the Statements tab while a file is missing.
 
 ### UI Standards
 - **Motion**: 200–300ms transitions; honours reduced-motion (handled by the theme).

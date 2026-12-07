@@ -6,8 +6,8 @@ import type {
 
 /**
  * Words for the account page's "Statements and questions" tab — uploads,
- * the check before anything is saved, undo, the questions Kosh asks and
- * how complete the history is. From the design's wording board; the
+ * the check before anything is saved, undo and the questions Kosh asks
+ * (how complete the history is: `history.copy.ts`). From the design's wording board; the
  * square-bracket blanks on the board are the function arguments here.
  *
  * Amounts, dates and quantities arrive already formatted (see
@@ -294,6 +294,15 @@ export const UPLOAD = {
 		`This file came in as ${file} on ${date}. Nothing was added.`,
 	alreadyLines: (n: number): string =>
 		`${n === 1 ? "This line is" : `These ${n.toLocaleString("en-IN")} lines are`} already in from earlier uploads. Nothing was added.`,
+	/** "It covers 1 Apr 2020 to 31 Mar 2021." — after either of the two above. */
+	itCovers: (dates: string): string => `It covers ${dates}.`,
+	/** The same year twice: the broker's site kept the dates chosen last time. */
+	sameDates: "Downloaded the same dates twice?",
+	stillNeeded: "Still needed",
+	/** A file with no new lines whose dates nothing covered yet. */
+	datesOnly: (dates: string): string =>
+		`No new lines: nothing happened from ${dates}. Kosh notes those dates as covered, so it stops asking for them.`,
+	addDates: "Add the dates",
 	/** What to try, for a file that cannot be read at all. */
 	tryThis: (broker: string | null): string =>
 		`What to try: download the tradebook, ledger or holdings statement from ${broker ?? "your broker"} as CSV or XLSX, and upload that file as it is — without opening and saving it in between.`,
@@ -335,55 +344,6 @@ export const UPLOADS = {
 	keep: "Keep",
 	undoneSnack: (file: string, n: number): string => `${file} undone — its ${lines(n)} came out`,
 	undoFailed: "Couldn’t undo this upload. Nothing was changed.",
-} as const;
-
-export const HISTORY = {
-	title: "How complete the history is",
-	complete: "Complete",
-	incomplete: "Incomplete",
-	completeBody: "Everything needed for true returns is in, from the account’s first day.",
-	incompleteBody: "Returns are Kosh’s best estimate until what’s marked below is in.",
-	nothingYet: "Nothing is in yet. This is what true returns need.",
-	loadFailed: "Couldn’t load how complete the history is.",
-	stateOk: "In",
-	stateMissing: "Missing",
-	stateOptional: "Optional",
-
-	ledger: (span: string, n: number): string => `Ledger: ${span} · ${lines(n)}`,
-	noLedger: "No ledger yet",
-	noLedgerFix:
-		"Upload the ledger from the account’s first day, so every rupee put in or taken out is counted on its day.",
-	noLedgerButTrades: "Until then, money put in is worked out from the trades.",
-
-	startsFromZero: "It starts from zero, so nothing came before it",
-	openingExplained: (amount: string, date: string): string =>
-		`It starts with ${amount} already in, counted as money put in on ${date}`,
-	openingExplainedNote: "What happened before that day isn’t known to Kosh.",
-	openingUnexplained: (amount: string, date: string): string =>
-		`It starts on ${date} with ${amount} already in, and nobody has said where from`,
-	openingFix: "Upload the ledger from before that day, or answer the question above.",
-	openingOverdrawn: (amount: string, date: string): string =>
-		`It starts on ${date} already ${amount} short, so earlier lines are missing`,
-	openingOverdrawnFix: "Upload the ledger from before that day.",
-
-	noGaps: "No gaps: every line follows from the one before",
-	gap: (after: string, before: string, amount: string): string =>
-		`Lines are missing between ${after} and ${before} — the balance jumps by ${amount}`,
-	gapFix: "Upload the ledger that covers those days.",
-
-	trades: (span: string, n: number): string =>
-		`Trades: ${span} · ${n.toLocaleString("en-IN")} ${plural(n, "trade", "trades")}`,
-	noTrades: "No tradebook yet",
-	noTradesFix: "Upload the tradebook to see what the account holds and what each share has done.",
-	noTradesNeeded: "The ledger shows no trade being paid for, so none is missing.",
-	missingMonths: (months: string): string =>
-		`The ledger shows trades being paid for in ${months}, but no tradebook covers ${months.includes(",") || months.includes(" and ") ? "them" : "it"}`,
-	missingMonthsFix: "Upload the tradebook for that time.",
-
-	holdings: (date: string, n: number): string => `Holdings statement for ${date} · ${lines(n)}`,
-	holdingsNote: "Kosh checks its own working against it, and asks when the two differ.",
-	noHoldings: "No holdings statement",
-	noHoldingsNote: "Not needed for returns. Upload one and Kosh checks its working against the broker’s.",
 } as const;
 
 export const TODAY = {

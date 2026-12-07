@@ -1,60 +1,58 @@
 import { Typography } from "@connected-repo/ui-mui/data-display/Typography";
 import { Skeleton } from "@connected-repo/ui-mui/feedback/Skeleton";
 import { Button } from "@connected-repo/ui-mui/form/Button";
+import { formatDate } from "@connected-repo/ui-mui/format/date";
 import { Banner } from "@connected-repo/ui-mui/kosh/Banner";
-import { IconAlert, IconCheck, IconInfo } from "@connected-repo/ui-mui/kosh/icons";
+import { IconAlert, IconCheck } from "@connected-repo/ui-mui/kosh/icons";
 import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { Tag } from "@connected-repo/ui-mui/kosh/Tag";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
-import { HISTORY, STATEMENTS } from "@frontend/copy/statements.copy";
+import type { Broker } from "@connected-repo/zod-schemas/enums.zod";
+import type { History } from "@connected-repo/zod-schemas/kosh/statements.zod";
+import { HISTORY } from "@frontend/copy/history.copy";
+import { STATEMENTS } from "@frontend/copy/statements.copy";
 import { errorWords } from "@frontend/modules/access/people.utils";
-import type { ReactNode } from "react";
+import { needsFiles } from "../plan.utils";
 import { useHistory } from "../statements.queries";
-import { type HistoryItem, historyChecklist, historyIsEmpty } from "../statements.utils";
+import { historyIsEmpty, ledgerMoney } from "../statements.utils";
+import { NextDownloads } from "./NextDownloads";
+import { YearGrid } from "./YearGrid";
 
-const STATE: Record<HistoryItem["state"], { icon: ReactNode; label: string }> = {
-	ok: { icon: <IconCheck />, label: HISTORY.stateOk },
-	missing: { icon: <IconAlert />, label: HISTORY.stateMissing },
-	optional: { icon: <IconInfo />, label: HISTORY.stateOptional },
+/** What the ledger starts from and what the holdings statement checks, one line each. */
+const Footnotes = ({ history }: { history: History }) => {
+	const { ledger, holdings } = history;
+	const lines = [
+		ledger && Number(ledger.openingBalance) === 0 ? HISTORY.startsFromZero : null,
+		ledger && Number(ledger.openingBalance) !== 0 && ledger.openingExplained
+			? HISTORY.openingExplained(ledgerMoney(ledger.openingBalance), formatDate(ledger.from))
+			: null,
+		holdings ? HISTORY.holdings(formatDate(holdings.asOf)) : null,
+	].filter((line): line is string => line !== null);
+	if (lines.length === 0) return null;
+	return (
+		<Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
+			{lines.map((line) => (
+				<Typography key={line} variant="caption" component="p" sx={{ m: 0 }}>
+					{line}
+				</Typography>
+			))}
+		</Box>
+	);
 };
 
-/** One line of the checklist. Its state is an icon with a name, never colour alone. */
-const Item = ({ item }: { item: HistoryItem }) => (
-	<Box component="li" sx={{ display: "flex", alignItems: "flex-start", gap: 1.25 }}>
-		<Box
-			role="img"
-			aria-label={STATE[item.state].label}
-			sx={(theme) => {
-				const k = theme.vars.palette.kosh;
-				return {
-					display: "grid",
-					pt: "1px",
-					color: item.state === "ok" ? k.accentText : item.state === "missing" ? k.sunText : k.ink3,
-					"& svg": { fontSize: 19 },
-				};
-			}}
-		>
-			{STATE[item.state].icon}
-		</Box>
-		<Box sx={{ minWidth: 0 }}>
-			<Typography component="div" sx={{ fontWeight: item.state === "missing" ? 700 : 500 }}>
-				{item.title}
-			</Typography>
-			{item.detail && (
-				<Typography variant="body2" component="div">
-					{item.detail}
-				</Typography>
-			)}
-		</Box>
-	</Box>
-);
+interface HistoryCardProps {
+	accountId: string;
+	/** The account's broker, to name its files and where its site keeps them. */
+	broker: Broker | null;
+}
 
 /**
- * How complete this account's history is, as a short checklist: what is in
- * and from when to when, what is missing or unexplained, and what to upload
- * to fix it. True returns need every rupee since the account's first day.
+ * "What Kosh still needs" while anything is: exactly which files to
+ * download next, then what is in, year by year. Once nothing is missing,
+ * "How complete the history is", with the same years. True returns need
+ * every rupee since the account's first day, up to today.
  */
-export const HistoryCard = ({ accountId }: { accountId: string }) => {
+export const HistoryCard = ({ accountId, broker }: HistoryCardProps) => {
 	const history = useHistory(accountId);
 
 	if (history.isPending) return <Skeleton variant="rounded" height={190} sx={{ borderRadius: 2.5 }} />;
@@ -72,13 +70,15 @@ export const HistoryCard = ({ accountId }: { accountId: string }) => {
 			</Banner>
 		);
 
+	const { plan, complete } = history.data;
 	const empty = historyIsEmpty(history.data);
+	const needs = needsFiles(plan);
 	return (
 		<SectionCard
-			title={HISTORY.title}
-			subtitle={empty ? HISTORY.nothingYet : history.data.complete ? HISTORY.completeBody : HISTORY.incompleteBody}
+			title={needs ? HISTORY.needsTitle : HISTORY.title}
+			subtitle={empty ? HISTORY.nothingYet : complete ? HISTORY.completeBody : HISTORY.needsBody}
 			action={
-				empty ? undefined : history.data.complete ? (
+				empty ? undefined : complete ? (
 					<Tag tone="new" icon={<IconCheck />}>
 						{HISTORY.complete}
 					</Tag>
@@ -89,10 +89,17 @@ export const HistoryCard = ({ accountId }: { accountId: string }) => {
 				)
 			}
 		>
-			<Box component="ul" sx={{ m: 0, p: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 1.25 }}>
-				{historyChecklist(history.data).map((item) => (
-					<Item key={item.key} item={item} />
-				))}
+			<Box sx={{ display: "flex", flexDirection: "column", gap: 2.25 }}>
+				<NextDownloads steps={plan.next} broker={broker} withOptional />
+				{plan.years.length > 0 && (
+					<Box sx={{ display: "flex", flexDirection: "column", gap: 0.75 }}>
+						<Typography variant="subtitle2" component="h3">
+							{HISTORY.gridTitle}
+						</Typography>
+						<YearGrid plan={plan} />
+					</Box>
+				)}
+				<Footnotes history={history.data} />
 			</Box>
 		</SectionCard>
 	);
