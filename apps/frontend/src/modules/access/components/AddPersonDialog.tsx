@@ -18,7 +18,11 @@ export interface AddedPerson {
 	displayName: string;
 	kind: HolderKind;
 	isMe: boolean;
+	/** For someone who will use Kosh: the address to invite, when one was given. */
+	email: string | null;
 }
+
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 interface AddPersonDialogProps {
 	open: boolean;
@@ -50,6 +54,8 @@ export const AddPersonDialog = ({ open, onClose, selfName, onAdded }: AddPersonD
 	const [name, setName] = useState("");
 	const [kind, setKind] = useState<HolderKind>("login");
 	const [nameMissing, setNameMissing] = useState(false);
+	const [email, setEmail] = useState("");
+	const [emailBad, setEmailBad] = useState(false);
 	const [failure, setFailure] = useState<string | null>(null);
 
 	// Each opening starts clean.
@@ -58,10 +64,14 @@ export const AddPersonDialog = ({ open, onClose, selfName, onAdded }: AddPersonD
 		setName(selfName ?? "");
 		setKind("login");
 		setNameMissing(false);
+		setEmail("");
+		setEmailBad(false);
 		setFailure(null);
 	}, [open, selfName]);
 
 	const trimmed = name.trim();
+	const inviting = !self && kind === "login";
+	const address = email.trim();
 	const first = kind === "huf" ? trimmed : firstNameOf(trimmed);
 
 	const submit = async (event: FormEvent) => {
@@ -70,12 +80,16 @@ export const AddPersonDialog = ({ open, onClose, selfName, onAdded }: AddPersonD
 			setNameMissing(true);
 			return;
 		}
+		if (inviting && address !== "" && !EMAIL_SHAPE.test(address)) {
+			setEmailBad(true);
+			return;
+		}
 		setFailure(null);
 		try {
 			const person = { displayName: trimmed, kind: self ? ("login" as const) : kind, isMe: self };
 			const { id } = await create.mutateAsync(person);
 			await refresh();
-			onAdded({ id, ...person });
+			onAdded({ id, ...person, email: inviting && address !== "" ? address : null });
 			onClose();
 		} catch (error) {
 			setFailure(errorWords(error, ADD_PERSON.failed));
@@ -84,7 +98,7 @@ export const AddPersonDialog = ({ open, onClose, selfName, onAdded }: AddPersonD
 
 	return (
 		<ResponsiveDialog
-			isDirty={name.trim() !== ""}
+			isDirty={name.trim() !== "" || email.trim() !== ""}
 			open={open}
 			onClose={onClose}
 			title={self ? ADD_PERSON.titleSelf : ADD_PERSON.title}
@@ -137,6 +151,22 @@ export const AddPersonDialog = ({ open, onClose, selfName, onAdded }: AddPersonD
 						value={kind}
 						onChange={setKind}
 						options={KINDS.map((value) => ({ value, ...ADD_PERSON.kinds[value] }))}
+					/>
+				)}
+				{inviting && (
+					<TextField
+						label={ADD_PERSON.email}
+						type="email"
+						value={email}
+						onChange={(event) => {
+							setEmail(event.target.value);
+							setEmailBad(false);
+						}}
+						error={emailBad}
+						helperText={emailBad ? ADD_PERSON.emailInvalid : `${ADD_PERSON.emailHelp} ${ADD_PERSON.emailLater}`}
+						fullWidth
+						autoComplete="off"
+						slotProps={{ htmlInput: { maxLength: 320, inputMode: "email" } }}
 					/>
 				)}
 				<Banner icon={<IconOwner fontSize="inherit" />}>{ownerNote(trimmed, kind, self)}</Banner>

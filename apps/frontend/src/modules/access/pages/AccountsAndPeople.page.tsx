@@ -78,6 +78,7 @@ export default function AccountsAndPeoplePage() {
 	const [accountOpen, setAccountOpen] = useState(false);
 	const [accountHolderId, setAccountHolderId] = useState<string | null>(null);
 	const [share, setShare] = useState<ShareDialogProps["target"]>(null);
+	const [shareEmail, setShareEmail] = useState<string | null>(null);
 	const [rename, setRename] = useState<RenameSubject | null>(null);
 	const [addMenu, setAddMenu] = useState<HTMLElement | null>(null);
 	const [scope, setScope] = useState<Scope>("everything");
@@ -120,6 +121,13 @@ export default function AccountsAndPeoplePage() {
 
 	const onPersonAdded = (person: AddedPerson) => {
 		const invite = person.kind === "login" && !person.isMe;
+		// An address was given: straight on to what they may do, then the invite goes.
+		if (invite && person.email) {
+			snack(ADD_PERSON.added(person.displayName));
+			setShareEmail(person.email);
+			setShare({ personId: person.id });
+			return;
+		}
 		snack({
 			message: ADD_PERSON.added(person.displayName),
 			actionLabel: invite ? ADD_PERSON.inviteThem : ACCOUNTS.addAccount,
@@ -201,7 +209,14 @@ export default function AccountsAndPeoplePage() {
 				onChangeAccess={(personId) => setShare({ personId })}
 			/>
 			<RenameDialog subject={rename} onClose={() => setRename(null)} />
-			<ShareDialog target={share} onClose={() => setShare(null)} />
+			<ShareDialog
+				target={share}
+				initialEmail={shareEmail ?? undefined}
+				onClose={() => {
+					setShare(null);
+					setShareEmail(null);
+				}}
+			/>
 		</>
 	);
 
