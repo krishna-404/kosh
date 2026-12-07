@@ -110,7 +110,8 @@ export const ACCOUNT = {
 	chartPart: (name: string, value: string): string => `${name} ${value}`,
 	pricesStart: (name: string, date: string): string => `${name} is compared from ${date}, when its prices start.`,
 	noValueToday: (name: string): string => `No price for ${name} today yet, so it isn’t compared.`,
-	onTheSameMoney: "On the same money, this account is ",
+	/** "On the same money, this account is " · "On the same money, your money is ". */
+	onTheSameMoney: (you: string): string => `On the same money, ${you.charAt(0).toLowerCase()}${you.slice(1)} is `,
 
 	// Aside
 	questions: {

@@ -232,7 +232,7 @@ export const SameMoneyCard = ({ returns, onSelectRange, you = { name: ACCOUNT.th
 						tone={aheadTone(ahead)}
 						icon={aheadTone(ahead) === "good" ? <IconTrend fontSize="inherit" /> : undefined}
 					>
-						{ACCOUNT.onTheSameMoney}
+						{ACCOUNT.onTheSameMoney(you.name)}
 						{ahead.map((part, index) => (
 							<Fragment key={part.slug}>
 								{index > 0 && (index === ahead.length - 1 ? " and " : ", ")}

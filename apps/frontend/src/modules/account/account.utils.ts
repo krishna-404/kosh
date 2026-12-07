@@ -201,7 +201,7 @@ export const aheadPhrase = (part: AheadPart): string =>
 
 /** The whole line, each benchmark worded for what it really is. */
 export const aheadSentence = (parts: readonly AheadPart[]): string =>
-	parts.length === 0 ? "" : `${ACCOUNT.onTheSameMoney}${listOf(parts.map(aheadPhrase))}.`;
+	parts.length === 0 ? "" : `${ACCOUNT.onTheSameMoney(ACCOUNT.thisAccount)}${listOf(parts.map(aheadPhrase))}.`;
 
 /** Good news only when the account is ahead of everything it is compared with. */
 export const aheadTone = (parts: readonly AheadPart[]): "good" | "info" =>
