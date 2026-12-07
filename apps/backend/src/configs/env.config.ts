@@ -74,6 +74,9 @@ const envSchema = z.object({
 	// Seals broker API keys and tokens at rest (32 bytes, base64). Blank: derived
 	// from BETTER_AUTH_SECRET (modules/connections/lib/secret_box.ts).
 	BROKER_CREDENTIALS_KEY: optionalString,
+	// Seals uploaded statements at rest (32 bytes, base64). Blank: derived from
+	// BETTER_AUTH_SECRET (lib/file_box.ts).
+	STATEMENTS_KEY: optionalString,
 	DB_HOST: zString.min(1),
 	DB_PORT: zString.min(1),
 	DB_USER: zString.min(1),

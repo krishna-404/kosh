@@ -1,5 +1,6 @@
 import { db } from "@backend/db/db";
 import { tbus } from "@backend/events/tbus";
+import { openBytes } from "@backend/lib/file_box";
 import { setDhanFetchForTests } from "@backend/modules/connections/brokers/dhan/dhan.client";
 import { connectionsRouter } from "@backend/modules/connections/connections.router";
 import { windows } from "@backend/modules/connections/lib/windows.connections";
@@ -556,7 +557,7 @@ describe("Dhan connection", () => {
 			.find(batch.importFileId as string)
 			.select("content");
 		expect(
-			JSON.parse(Buffer.from(stored.content).toString()).trades,
+			JSON.parse(openBytes(stored.content).toString()).trades,
 		).toHaveLength(4);
 
 		const status = await anil.connections.status({ accountId: dhan });

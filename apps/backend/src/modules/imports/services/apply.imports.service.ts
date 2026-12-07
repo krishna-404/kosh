@@ -1,4 +1,5 @@
 import { db } from "@backend/db/db";
+import { sealBytes } from "@backend/lib/file_box";
 import { onLedgerChanged } from "@backend/modules/metrics/services/ledger_changed";
 import {
 	requireAccess,
@@ -74,7 +75,8 @@ export async function applyAnalysis(input: {
 			fileName,
 			sizeBytes: bytes.length,
 			sha256,
-			content: bytes,
+			content: sealBytes(bytes),
+			sealed: true,
 			uploadedByUserId: userId,
 		});
 		const batch = await db.importBatches.create({

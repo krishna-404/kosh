@@ -18,6 +18,7 @@ import { startPurgeDeletionsCron } from "@backend/cron_jobs/purge_deletions.cron
 import { startReconcileFcmTokensCron } from "@backend/cron_jobs/reconcile_fcm_tokens.cron";
 import { startTeamDigestCron } from "@backend/cron_jobs/team_digest.cron";
 import { startEventBus } from "@backend/events/events.utils";
+import { sealOldStatements } from "@backend/modules/imports/services/seal_files.imports.service";
 import { syncNovuBridge } from "@backend/novu/bridge_sync";
 import { decideNovuSync, recordNovuSync } from "@backend/novu/sync_state";
 import { captureBackendException } from "@backend/utils/backend-error-tracking.utils";
@@ -160,6 +161,9 @@ try {
 	startBrokerSyncCron();
 	startPurgeDeletionsCron();
 	startTeamDigestCron();
+	void sealOldStatements().catch((error) =>
+		logger.error({ error }, "Could not seal old statements"),
+	);
 
 	handleServerClose(server);
 } catch (err) {

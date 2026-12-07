@@ -110,7 +110,7 @@ A file is applied **atomically or not at all**. Failures land in `import_quarant
 - All access lives in one table, `access_grants`. Rows are never updated or deleted — revoking stamps `revoked_at`, a level change is a revoke plus a new row — so it is its own audit trail. Ledger changes already record their actor on `events` / `import_batches`.
 - Enforcement is two layers: every account-scoped table filters itself to the caller's accounts (so a handler that forgets a check still cannot read another account's rows), and every handler that changes data states the level it needs (`requireAccountLevel`).
 - A "family" is a **saved group**: a named set of accounts a user builds from the ones they can see ("Parents", "Kids", a manager's "Mehta household"). It carries no permission.
-- Statements are sensitive financial documents: encrypted at rest (storage-level).
+- Statements are sensitive financial documents: each kept file (an upload, a broker's API answer) is sealed with AES-256-GCM in the app (`lib/file_box.ts`, `STATEMENTS_KEY`, else derived from `BETTER_AUTH_SECRET`), so a copy of the database or a backup alone shows none; files kept before that are sealed when the server starts. Storage-level encryption stays expected on top.
 - No broker credentials exist in v1 (file drop only). When the API phase arrives, tokens get envelope encryption + a dedicated secrets table — out of scope now.
 
 ## 6. Frontend architecture

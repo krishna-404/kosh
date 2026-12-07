@@ -1,4 +1,5 @@
 import { db } from "@backend/db/db";
+import { openBytes } from "@backend/lib/file_box";
 import { activityRouter } from "@backend/modules/activity/activity.router";
 import { importsRouter } from "@backend/modules/imports/imports.router";
 import { ledgerRouter } from "@backend/modules/ledger/ledger.router";
@@ -482,7 +483,7 @@ describe("Statements", () => {
 				.select("fileName", "sizeBytes", "content")
 				.take();
 			expect(stored.fileName).toBe("ledger.csv");
-			expect(Buffer.from(stored.content).toString("utf8")).toBe(SEPTEMBER);
+			expect(openBytes(stored.content).toString("utf8")).toBe(SEPTEMBER);
 		});
 
 		it("adds nothing when the same file, or the same lines, come in again", async () => {

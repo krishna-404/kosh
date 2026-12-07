@@ -5,8 +5,10 @@ import { getRequestContext } from "@backend/lib/request-context";
  * Every uploaded statement, kept exactly as it arrived — the bytes each raw
  * row came from. Stored in Postgres beside its batch (not in object storage)
  * so the trail from a number back to its file needs nothing else running.
- * Statements are sensitive financial documents: the database is expected to
- * be encrypted at rest.
+ * Statements are sensitive financial documents: `content` is sealed with
+ * AES-256-GCM (`lib/file_box.ts`), so a copy of the database or a backup
+ * alone shows none of them. `sealed` is false only on files kept before
+ * that, until the server seals them at start (`sealOldStatements`).
  */
 export class ImportFileTable extends BaseTable {
 	readonly table = "import_files";
@@ -22,6 +24,7 @@ export class ImportFileTable extends BaseTable {
 			sizeBytes: t.integer(),
 			sha256: t.string(64),
 			content: t.bytea(),
+			sealed: t.boolean().default(false),
 			uploadedByUserId: t.uuid().foreignKey("users", "id", {
 				onUpdate: "RESTRICT",
 				onDelete: "RESTRICT",
