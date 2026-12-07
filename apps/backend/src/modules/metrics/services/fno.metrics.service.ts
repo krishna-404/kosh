@@ -7,11 +7,8 @@ import type {
 	Scope,
 } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { money } from "./dates.metrics";
-import {
-	loadSelection,
-	resolveScope,
-	windowFor,
-} from "./returns.metrics.service";
+import { loadSelection, resolveScope } from "./selection.metrics.service";
+import { windowFor } from "./window.metrics";
 
 // F&O for any selection of accounts, kept apart from shares. The money is
 // the ledger's F&O lines (in each account's series as `fno`); a tax report,

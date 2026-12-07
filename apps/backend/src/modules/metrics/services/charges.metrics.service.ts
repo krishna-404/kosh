@@ -9,11 +9,8 @@ import {
 } from "@connected-repo/zod-schemas/kosh/money.zod";
 import type { ChargePoint } from "./charge_parts.metrics";
 import { money } from "./dates.metrics";
-import {
-	loadSelection,
-	resolveScope,
-	windowFor,
-} from "./returns.metrics.service";
+import { loadSelection, resolveScope } from "./selection.metrics.service";
+import { windowFor } from "./window.metrics";
 
 // What the accounts in view paid to trade and to keep a demat account, in a
 // period: by kind, by financial year, and by share. Read from each account's

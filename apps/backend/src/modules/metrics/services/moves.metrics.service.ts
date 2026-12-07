@@ -17,12 +17,9 @@ import {
 	priceMove,
 	rangeSpan,
 } from "./moves.metrics";
-import {
-	coreReturns,
-	loadSelection,
-	resolveScope,
-} from "./returns.metrics.service";
 import { groupBySector, together } from "./sectors.metrics";
+import { loadSelection, resolveScope } from "./selection.metrics.service";
+import { coreReturns } from "./window.metrics";
 
 // How things moved (`money.moves`): over each rolling period the header
 // offers, and over the days picked by hand, for the selection and for each

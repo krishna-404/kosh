@@ -20,12 +20,12 @@ import { loadBenchmarks } from "./benchmarks.metrics.service";
 import { addDays, money } from "./dates.metrics";
 import { shareHistory } from "./history.metrics.service";
 import { rate } from "./rate.metrics";
+import { pricesLoading } from "./returns.metrics.service";
 import {
 	loadSelection,
-	pricesLoading,
 	resolveScope,
 	type Selection,
-} from "./returns.metrics.service";
+} from "./selection.metrics.service";
 import type { TradePoint } from "./series.types.metrics";
 
 // Share by share: what each holding is worth, what it has returned, and what

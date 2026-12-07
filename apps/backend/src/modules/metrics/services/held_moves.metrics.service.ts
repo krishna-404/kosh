@@ -7,7 +7,7 @@ import { sectorOf } from "@backend/modules/sectors/lib/sector_of.sectors";
 import type { ScriptMove } from "@connected-repo/zod-schemas/kosh/moves.zod";
 import { addDays, money } from "./dates.metrics";
 import { priceMove, type ShareFactor } from "./moves.metrics";
-import type { Selection } from "./returns.metrics.service";
+import type { Selection } from "./selection.metrics.service";
 
 // The scripts a selection holds now and how each one's own price moved over
 // some days: what `money.moves` lists under every period and what

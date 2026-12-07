@@ -16,8 +16,8 @@ import {
 	priceMove,
 	rangeSpan,
 } from "./moves.metrics";
-import { loadSelection, resolveScope } from "./returns.metrics.service";
 import { bySector, type IndexMove } from "./sectors.metrics";
+import { loadSelection, resolveScope } from "./selection.metrics.service";
 
 // The Sectors page (`money.sectors`): every script held now, added up by the
 // sector its holdings statement files it under, each sector's move over the

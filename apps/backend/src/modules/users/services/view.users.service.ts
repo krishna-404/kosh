@@ -12,7 +12,7 @@ import {
 	todayInIndia,
 	yearsBefore,
 } from "@backend/modules/metrics/services/dates.metrics";
-import { resolveScope } from "@backend/modules/metrics/services/returns.metrics.service";
+import { resolveScope } from "@backend/modules/metrics/services/selection.metrics.service";
 import type { Scope } from "@connected-repo/zod-schemas/kosh/money.zod";
 import {
 	type BaselineChoice,

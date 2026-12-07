@@ -13,7 +13,7 @@ import {
 import type { Scope } from "@connected-repo/zod-schemas/kosh/money.zod";
 import type { Sold } from "@connected-repo/zod-schemas/kosh/sold.zod";
 import { loadBenchmarks } from "./benchmarks.metrics.service";
-import { loadSelection, resolveScope } from "./returns.metrics.service";
+import { loadSelection, resolveScope } from "./selection.metrics.service";
 import { payoutsFor } from "./series_sources.metrics";
 import {
 	sameMoneyOnSaleDay,

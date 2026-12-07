@@ -10,11 +10,8 @@ import {
 	nameBaselines,
 } from "@backend/modules/users/services/view.users.service";
 import type { BaselineChoice } from "@connected-repo/zod-schemas/users/view.zod";
-import {
-	loadSelection,
-	resolveScope,
-	selectionIndex,
-} from "./returns.metrics.service";
+import { loadSelection, resolveScope } from "./selection.metrics.service";
+import { selectionIndex } from "./window.metrics";
 
 // What "the same money" is compared with: the person's baselines (`users.view`),
 // the main one first. Every "ahead of / behind" in the app — the hero, the

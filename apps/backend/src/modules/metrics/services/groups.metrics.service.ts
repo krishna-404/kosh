@@ -8,15 +8,14 @@ import type {
 import { ORPCError } from "@orpc/server";
 import { loadBenchmarks } from "./benchmarks.metrics.service";
 import { money } from "./dates.metrics";
+import { loadSelection, type Selection } from "./selection.metrics.service";
 import {
 	afterFees,
 	coreReturns,
-	loadSelection,
-	type Selection,
 	selectionIndex,
 	shadowOf,
 	windowFor,
-} from "./returns.metrics.service";
+} from "./window.metrics";
 
 // Groups side by side — each measured against the person's baseline (NIFTY 50
 // unless they chose another) on its own deposits and

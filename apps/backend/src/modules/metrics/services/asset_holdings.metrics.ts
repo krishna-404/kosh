@@ -8,7 +8,7 @@ import type { AssetKind } from "@connected-repo/zod-schemas/kosh/assets.zod";
 import type { Holding } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { money } from "./dates.metrics";
 import { rate } from "./rate.metrics";
-import type { Selection } from "./returns.metrics.service";
+import type { Selection } from "./selection.metrics.service";
 
 // Each hand-entered asset in the selection as one line of Holdings, beside
 // the shares: its value from what was entered, its return on the money put in
