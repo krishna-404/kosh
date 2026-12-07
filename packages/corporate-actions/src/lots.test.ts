@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HoldingEvent } from "./holdings.js";
-import type { Payout } from "./kept.js";
+import type { Payout } from "./lots.js";
 import { type LotTrade, saleLots } from "./lots.js";
 
 const buy = (date: string, quantity: number, value: number, instrumentId = "A"): LotTrade => ({

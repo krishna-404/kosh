@@ -329,11 +329,11 @@ export const INFO = {
 		example: ["Reliance Industries shares are one script; NIFTY BeES, an ETF that follows NIFTY 50, is another."],
 	},
 
-	/** The Sold tab's first judgement: each sale's shares, while held, against the same money in the baseline. */
+	/** The Sold tab's second question: each sale's shares, while held, against the same money in the baseline. */
 	soldWhileHeld: (b: BaselineWords) => ({
 		title: "While you held them",
 		ask: "How is while you held them worked out?",
-		body: `Each sale is set against the same money in ${b.mid}: what was paid for the shares it sold, put into ${b.mid} on the days they were bought and taken out on the day of the sale. Ahead means the shares did better than ${b.mid} over the same days.`,
+		body: `Each sale is set against putting the same money into ${b.mid}: in on the days you bought the shares, out on the day you sold them. Ahead means your shares did better than ${b.mid} over those days.`,
 		example: [
 			"You bought 100 shares for ₹50,000 on 1 Jan 2024 and sold them for ₹60,000 on 1 Jan 2025.",
 			`${b.name} rose 8% over the same days: the same ₹50,000 put into it on 1 Jan 2024 would have come out at ₹54,000.`,
@@ -345,40 +345,6 @@ export const INFO = {
 		hereFor: (paid: string, soldFor: string, dividends: string | null, same: string, verdict: string): string =>
 			`The shares these sales took cost ${paid} and were sold for ${soldFor}${dividends ? `, after paying ${dividends} in dividends` : ""}. The same ${paid} in ${b.mid}, on the same days${dividends ? `, with the same ${dividends} taken out when the dividends came` : ""}, came to ${same} on the days of the sales. ${verdict}.`,
 	}),
-	/** The Sold tab's second judgement: the shares kept instead, against what the money went into and the baseline. */
-	soldAfter: (b: BaselineWords) => ({
-		title: "After you sold",
-		ask: "How is after you sold worked out?",
-		body: `Each sale is set against what its money went into: the shares you bought after it, followed to today, plus any money never spent on shares. Against them stand the shares you sold, kept instead: what they’d be worth today, plus the dividends they’d have paid since. If what you bought did better, the switch paid off. The shares kept are also set against the same money put into ${b.mid} on the day of the sale.`,
-		example: [
-			"You sold 100 shares of one company for ₹60,000 on 1 Jan 2024, and bought shares of another with ₹50,000 of it.",
-			"Those are worth ₹58,000 today. With the ₹10,000 never spent, the money came to ₹68,000.",
-			"The shares you sold close at ₹640 today and have paid ₹10 a share in dividends since: kept, they’d come to ₹65,000.",
-			"The switch has paid off by ₹3,000.",
-		],
-		how: `A sale’s money pays for the buys the same person makes after it (a buy on the day of the sale counts), the oldest sale’s money first, before any new money; another family member’s buys never count. What was bought is followed to today as if kept, even if it was sold later (that sale has its own row), through every split, bonus and merger, with its dividends; so are the shares sold. Money no buy used counts as cash, at what it was. ${b.name} is measured with a fund’s NAV, so its dividends are in. Sales count at their price, before charges and tax.`,
-		/** The page's own figures, for `here`. `idle` is null when every rupee went into shares; `inBaseline` when the baseline has no prices. */
-		hereFor: (f: {
-			soldFor: string;
-			bought: string;
-			idle: string | null;
-			instead: string;
-			kept: string;
-			verdict: string;
-			inBaseline: string | null;
-			baselineVerdict: string;
-		}): string =>
-			[
-				`You sold for ${f.soldFor}. What the money went into is worth ${f.bought} today${f.idle ? `, and ${f.idle} of it was never spent on shares` : ""}: ${f.instead} in all.`,
-				`The same shares, kept, would come to ${f.kept}, dividends since included. ${f.verdict}.`,
-				f.inBaseline
-					? `Put into ${b.mid} on the days of the sales, the money would be ${f.inBaseline} today: ${f.baselineVerdict}.`
-					: "",
-			]
-				.filter(Boolean)
-				.join(" "),
-	}),
-
 	// ─── Splits, bonuses, mergers and dividends ──────────────────────────
 	beingChecked: {
 		title: "Being checked",

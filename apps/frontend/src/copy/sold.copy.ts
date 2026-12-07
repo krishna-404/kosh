@@ -1,9 +1,8 @@
 /**
- * Words for the Sold tab of Holdings: every script sold, judged twice and
- * apart. While held: the shares against the same money in the person's
- * baseline (`b`, mid-sentence: "NIFTY", "gold"). After the sale: the same
- * shares kept instead, against what the money from the sale went into (the
- * switch), and against the same money in the baseline.
+ * Words for the Sold tab of Holdings: every script sold, asked two things.
+ * Did it make money — what the sales brought in, with dividends, less what
+ * was paid? And did buying and selling it beat the same money in the
+ * person's baseline (`b`, mid-sentence: "NIFTY", "gold")?
  */
 
 const scripts = (count: number): string => (count === 1 ? "1 script" : `${count} scripts`);
@@ -14,22 +13,28 @@ export const SOLD = {
 	/** The tab; without a count while it loads. */
 	tab: (count?: number): string => (count === undefined ? "Sold" : `Sold · ${count}`),
 
-	// The card on the time the shares were held
+	// Two questions about the sales: did they make money (`exits`), and did
+	// buying and selling them do better than the same money in the baseline
+	// (`held`)?
+
+	// Against the baseline, from each buy to its sale
 	held: {
-		title: "While you held them",
-		ahead: (amount: string, b: string): string => `${amount} ahead of ${b}`,
-		behind: (amount: string, b: string): string => `${amount} behind ${b}`,
-		level: (b: string): string => `Level with ${b}`,
+		title: (b: string): string => `While you held them, did they beat ${b}?`,
+		ahead: (amount: string): string => `Yes, ${amount} ahead`,
+		behind: (amount: string): string => `No, ${amount} behind`,
+		level: "Level with it",
 		/** Over the bars: where both start. */
-		from: (paid: string): string => `${paid} paid, from the days the shares were bought to the days they were sold`,
-		shares: "The shares",
-		sharesWithDividends: "The shares, with dividends",
-		sameIn: (b: string): string => `Same money in ${b}`,
-		aheadCount: (count: number, b: string): string => `${scripts(count)} ahead of ${b}`,
-		behindCount: (count: number, b: string): string => `${scripts(count)} behind ${b}`,
+		from: (paid: string): string => `You paid ${paid}. Both start the day you bought and end the day you sold.`,
+		shares: "Your shares",
+		sharesWithDividends: "Your shares, with dividends",
+		sameIn: (b: string): string => `The same money in ${b}`,
+		aheadCount: (count: number): string => `${scripts(count)} beat it`,
+		behindCount: (count: number): string => `${scripts(count)} didn’t`,
 		unknown: (count: number, b: string): string =>
 			`${scripts(count)} ${isAre(count)} left out: some of the shares were bought before your statements begin, or ${b} has no price for those days.`,
-		none: "None of the shares sold were bought within your statements, so there’s nothing to compare yet.",
+		/** No sale could be compared: either reason may hold. */
+		none: (b: string): string =>
+			`None of these sales can be compared yet: the shares were bought before your statements begin, or ${b} has no price for those days.`,
 		/** The verdict in the ⓘ, after the sum. */
 		verdict: (lead: number, amount: string, b: string): string =>
 			lead > 0
@@ -39,55 +44,31 @@ export const SOLD = {
 					: `So while you held them, the shares did as well as ${b}`,
 	},
 
-	// The card on the time since the sales
-	after: {
-		title: "After you sold",
-		paidOff: (amount: string): string => `Switching has paid off by ${amount}`,
-		cost: (amount: string): string => `Switching has cost you ${amount}`,
-		level: "Switching has come out level",
-		/** Under the answer: the same sales, had the money gone into the baseline. The amount is set in bold. */
-		baseline: {
-			before: (b: string): string => `Had the money gone into ${b} instead, selling would have `,
-			paidOff: (amount: string): string => `paid off by ${amount}`,
-			cost: (amount: string): string => `cost you ${amount}`,
-			level: "come out level",
+	// Which sales made money: what they brought in, with dividends, less what was paid
+	exits: {
+		title: "Did your sales make money?",
+		profit: (count: number): string => `${scripts(count)} sold at a profit`,
+		loss: (count: number): string => `${scripts(count)} sold at a loss`,
+		/** Under the two: dividends count, as part of what the shares brought in. */
+		note: "What you got for each sale, plus its dividends, minus what you paid.",
+		unknown: (count: number): string =>
+			`${scripts(count)} ${isAre(count)} left out: they were bought before your statements begin, so what you paid isn’t known.`,
+		filterLabel: "Which sales to list",
+		filter: {
+			all: (count: number): string => `All · ${count}`,
+			profit: (count: number): string => `At a profit · ${count}`,
+			loss: (count: number): string => `At a loss · ${count}`,
 		},
-		/** Over the bars: where all three start. */
-		from: (soldFor: string): string => `${soldFor} sold for, from each sale to today`,
-		instead: "What the money went into",
-		sameIn: (b: string): string => `Same money in ${b}`,
-		kept: "The shares, kept",
-		/** Under the bars, when some of the money was never spent on shares. */
-		idle: (amount: string): string =>
-			`${amount} of it was never spent on shares; it counts as cash, at what it was.`,
-		paidOffCount: (count: number): string => `${count === 1 ? "1 switch" : `${count} switches`} paid off`,
-		tooSoonCount: (count: number): string => `${scripts(count)} better kept`,
-		unpriced: (count: number): string =>
-			`${scripts(count)} with no price today ${isAre(count)} left out of the sum.`,
-		none: "Nothing you sold, or bought with the money, has a price today, so there’s nothing to set the sales against yet.",
-		/** The verdicts in the ⓘ, after the sums. */
-		verdict: (result: number, amount: string): string =>
-			result > 0
-				? `So the switch has paid off by ${amount}`
-				: result < 0
-					? `So the switch has cost you ${amount}`
-					: "So the switch has come out level",
-		baselineVerdict: (lead: number, amount: string): string =>
-			lead > 0 ? `selling would have paid off by ${amount}` : lead < 0 ? `selling would have cost you ${amount}` : "it would have come out level",
 	},
 
 	// The list
-	listLabel: (b: string): string =>
-		`Scripts sold: while held against ${b}; after the sale, the switch and ${b} against keeping`,
+	listLabel: (b: string): string => `Scripts sold: profit or loss, and while held against ${b}`,
 	columns: {
 		script: "Script",
 		soldFor: "Sold for",
+		result: "Profit or loss",
 		held: (b: string): string => `While held, against ${b}`,
-		switched: "Switch, vs kept",
-		afterBaseline: (b: string): string => `Had it gone into ${b}`,
 	},
-	/** On narrower screens, before the switch's verdict: "Switch into TCS, ITC"; "Not reinvested" when no buy used the money. */
-	switchLabel: (into: string | null): string => (into ? `Switch into ${into}` : "Not reinvested"),
 	stillHeld: "Some still held",
 	/** Several sales of one script in one month: "3 sales in Mar 2024". */
 	salesIn: (count: number, month: string): string => `${count} sales in ${month}`,
@@ -95,22 +76,19 @@ export const SOLD = {
 	salesOver: (count: number, from: string, to: string, sameYear: boolean): string =>
 		`${count} sales, ${sameYear ? `${from}–${to}` : `${from} – ${to}`}`,
 	soldFor: (amount: string): string => `Sold for ${amount}`,
-	aheadAmount: (amount: string): string => `Ahead ${amount}`,
-	behindAmount: (amount: string): string => `Behind ${amount}`,
-	/** After the sale, against keeping: the switch's, or the baseline's had the money gone into it. */
-	paidOffAmount: (amount: string): string => `Paid off ${amount}`,
-	costAmount: (amount: string): string => `Cost ${amount}`,
-	levelAmount: "Level",
+	/** Before the sale: "₹56,913 behind NIFTY". */
+	aheadAmount: (amount: string, b: string): string => `${amount} ahead of ${b}`,
+	behindAmount: (amount: string, b: string): string => `${amount} behind ${b}`,
+	levelWith: (b: string): string => `Level with ${b}`,
+	/** What the sales made: "₹12,300 profit", over "Paid ₹1.2 L · +10.3%". */
+	profitAmount: (amount: string): string => `${amount} profit`,
+	lossAmount: (amount: string): string => `${amount} loss`,
+	evenAmount: "No profit or loss",
+	paidChange: (paid: string, change: string): string => `Paid ${paid} · ${change}`,
 	notKnown: "Not known",
 	noPrice: "No price today",
 	/** Under a verdict: the two changes it compares. */
-	heldChanges: (shares: string, base: string, b: string): string => `${shares} · ${b} ${base}`,
-	switchChanges: (kept: string, into: string | null, instead: string): string =>
-		into ? `Kept ${kept} · ${into} ${instead}` : `Kept ${kept} · cash ${instead}`,
-	afterBaselineChanges: (kept: string, base: string, b: string): string => `Kept ${kept} · ${b} ${base}`,
-	/** What a sale's money went into, named: "GAMMAX", "TCS, ITC", "TCS, ITC +2". */
-	intoNames: (symbols: readonly string[], more: number): string =>
-		`${symbols.join(", ")}${more > 0 ? ` +${more}` : ""}`,
+	heldChanges: (shares: string, base: string, b: string): string => `Shares ${shares} · ${b} ${base}`,
 	sortedBy: "newest sale first",
 
 	/** Over the totals: "Sales since 7 Dec 2025", "Sales from 1 Mar 2026 to 30 Jun 2026". */
@@ -124,7 +102,7 @@ export const SOLD = {
 	}),
 	none: {
 		title: "Nothing sold yet",
-		body: "Once a share or fund is sold in these accounts, it shows here: how it did while you held it, and how it has done since.",
+		body: "Once a share or fund is sold in these accounts, it shows here: whether it made money, and whether it beat your baseline.",
 	},
 	seeSold: "See what you sold",
 } as const;

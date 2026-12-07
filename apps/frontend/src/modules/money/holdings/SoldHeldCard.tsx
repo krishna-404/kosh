@@ -14,9 +14,9 @@ import { leanOf } from "./sold.utils";
 const short = (amount: number): string => formatMoney(amount, { notation: "compact" });
 
 /**
- * The first judgement of the sales: the shares they took, from the days
- * they were bought to the days they were sold, against the same money in
- * the person's baseline. Both bars count the dividends the shares were
+ * The first question about the sales: before you sold, did the shares beat
+ * the baseline? The shares they took, from the days they were bought to the
+ * days they were sold, against the same money in the person's baseline. Both bars count the dividends the shares were
  * paid, so the gap between them is the shares' lead alone.
  */
 export const SoldHeldCard = ({ held }: { held: Sold["total"]["held"] }) => {
@@ -28,12 +28,12 @@ export const SoldHeldCard = ({ held }: { held: Sold["total"]["held"] }) => {
 	const amount = short(Math.abs(lead));
 	const dividends = Number(held.dividends);
 	const note = INFO.soldWhileHeld(baseline.words);
-	const headline = lean === "up" ? SOLD.held.ahead(amount, b) : lean === "down" ? SOLD.held.behind(amount, b) : SOLD.held.level(b);
+	const headline = lean === "up" ? SOLD.held.ahead(amount) : lean === "down" ? SOLD.held.behind(amount) : SOLD.held.level;
 
 	return (
-		<SectionCard title={SOLD.held.title}>
+		<SectionCard title={SOLD.held.title(b)}>
 			{!compared ? (
-				<Typography variant="body2">{SOLD.held.none}</Typography>
+				<Typography variant="body2">{SOLD.held.none(b)}</Typography>
 			) : (
 				<Box sx={{ display: "flex", flexDirection: "column", gap: 2.25 }}>
 					<Headline
@@ -72,12 +72,12 @@ export const SoldHeldCard = ({ held }: { held: Sold["total"]["held"] }) => {
 						]}
 					/>
 					<Counts>
-						<Count tone="pos" words={SOLD.held.aheadCount(held.ahead, b)} />
-						<Count tone="neg" words={SOLD.held.behindCount(held.behind, b)} />
+						<Count tone="pos" words={SOLD.held.aheadCount(held.ahead)} />
+						<Count tone="neg" words={SOLD.held.behindCount(held.behind)} />
 					</Counts>
 				</Box>
 			)}
-			{held.unknown > 0 && <LeftOut>{SOLD.held.unknown(held.unknown, b)}</LeftOut>}
+			{compared && held.unknown > 0 && <LeftOut>{SOLD.held.unknown(held.unknown, b)}</LeftOut>}
 		</SectionCard>
 	);
 };

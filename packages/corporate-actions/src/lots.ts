@@ -8,7 +8,14 @@
 // as the company it merged into is still matched to that buy.
 
 import { afterFactor, type HoldingEvent } from "./holdings.js";
-import type { Payout } from "./kept.js";
+
+/** Cash a share paid on each share held going into its ex-date: a dividend, as announced. */
+export interface Payout {
+	instrumentId: string;
+	/** The ex-date, YYYY-MM-DD. */
+	date: string;
+	perShare: number;
+}
 
 export interface LotTrade {
 	instrumentId: string;

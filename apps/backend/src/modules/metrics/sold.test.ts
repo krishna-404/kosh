@@ -195,88 +195,26 @@ describe("What selling did", () => {
 		expect(sold.total.held.baselineChange).toBeCloseTo(4000 / 30000, 12);
 	});
 
-	it("sets the shares kept against what the money bought, and against NIFTY", async () => {
+	it("says which sales made money and which lost it", async () => {
 		const sold = await anil.money.sold({ ...scope(), period: "all" });
 		const [alphax, betax] = sold.scripts;
-		expect(betax?.after).toMatchObject({
-			worthToday: "10000.00",
-			dividends: "500.00",
-			kept: "10500.00",
-			reinvested: "12000.00",
-			idle: "0.00",
-			into: [{ symbol: "GAMMAX", amount: "12000.00" }],
-			bought: "11520.00",
-			instead: "11520.00",
-			result: "1020.00",
-			inBaseline: "13800.00",
-			vsBaseline: "3300.00",
-		});
-		expect(betax?.after.keptChange).toBeCloseTo(-0.125, 12);
-		expect(betax?.after.insteadChange).toBeCloseTo(-0.04, 12);
-		expect(betax?.after.baselineChange).toBeCloseTo(0.15, 12);
-		expect(alphax?.after).toMatchObject({
-			kept: "28000.00",
-			reinvested: "3000.00",
-			idle: "19000.00",
-			bought: "2880.00",
-			instead: "21880.00",
-			result: "-6120.00",
-			inBaseline: "24200.00",
-			vsBaseline: "-3800.00",
+		// BETAX: ₹12,000 and ₹150 of dividends on ₹10,000 paid; ALPHAX: ₹22,000 on ₹20,000.
+		expect(betax?.held?.gain).toBe("2150.00");
+		expect(alphax?.held?.gain).toBe("2000.00");
+		expect(sold.total.exits).toEqual({
+			profit: { count: 2, amount: "4150.00" },
+			loss: { count: 0, amount: "0.00" },
+			unknown: 0,
 		});
 		expect(betax).toMatchObject({
 			sales: 1,
 			firstSold: "2024-03-04",
 			quantity: "50",
 			soldFrom: [{ accountId: account, label: "Anil · Zerodha" }],
-			priceDate: "2024-12-31",
-		});
-		expect(sold.total.after).toMatchObject({
-			soldFor: "34000.00",
-			kept: "38500.00",
-			reinvested: "15000.00",
-			idle: "19000.00",
-			bought: "14400.00",
-			instead: "33400.00",
-			result: "-5100.00",
-			paidOff: 1,
-			tooSoon: 1,
-			unpriced: 0,
-			inBaseline: "38000.00",
-			vsBaseline: "-500.00",
-		});
-		expect(sold.total.after.baselineChange).toBeCloseTo(4000 / 34000, 12);
-	});
-
-	it("follows a sale's money only into the same person's buys", async () => {
-		const mira = await anil.portfolio.createPerson({ displayName: "Mira" });
-		const theirs = (
-			await anil.portfolio.createAccount({
-				personId: mira.id,
-				broker: "zerodha",
-				label: "Mira · Zerodha",
-			})
-		).id;
-		await anil.imports.apply({
-			accountId: theirs,
-			fileName: "tradebook.csv",
-			contentBase64: Buffer.from(
-				[
-					TRADEBOOK.split("\n")[0],
-					`GAMMAX,${GAMMAX},2024-03-05,NSE,EQ,EQ,buy,false,50,1000,M1,N1,2024-03-05T10:00:00`,
-				].join("\n"),
-			).toString("base64"),
-		});
-		// Both accounts at once: Mira's ₹50,000 buy on 5 Mar is not where Anil's money went.
-		const sold = await anil.money.sold({ period: "all" });
-		const alphax = sold.scripts.find((s) => s.symbol === "ALPHAX");
-		expect(alphax?.after).toMatchObject({
-			reinvested: "3000.00",
-			idle: "19000.00",
 		});
 	});
 
-	it("leaves out what has no price: today's for after the sale, the baseline's for both", async () => {
+	it("leaves out of the comparison what the baseline has no price for", async () => {
 		await db.priceBars
 			.where({ instrumentId: await idOf({ isin: BETAX }) })
 			.delete();
@@ -291,24 +229,7 @@ describe("What selling did", () => {
 			.delete();
 		clearSeriesCache();
 		const sold = await anil.money.sold({ ...scope(), period: "all" });
-		const [alphax, betax] = sold.scripts;
-		expect(betax?.after).toMatchObject({
-			worthToday: null,
-			kept: null,
-			result: null,
-		});
-		expect(alphax?.after).toMatchObject({
-			result: "-6120.00",
-			inBaseline: null,
-			vsBaseline: null,
-		});
-		expect(sold.total.after).toMatchObject({
-			soldFor: "22000.00",
-			result: "-6120.00",
-			unpriced: 1,
-			inBaseline: null,
-			vsBaseline: null,
-		});
+		const [alphax] = sold.scripts;
 		// What was paid is still known; only the comparison is not.
 		expect(alphax?.held).toMatchObject({
 			boughtFor: "20000.00",
@@ -321,6 +242,8 @@ describe("What selling did", () => {
 			behind: 0,
 			unknown: 2,
 		});
+		// The profit is still known: it needs no price.
+		expect(sold.total.exits.profit.count).toBe(2);
 	});
 
 	it("answers only for accounts the caller can see", async () => {
@@ -342,8 +265,8 @@ describe("What selling did", () => {
 			level: "view",
 		});
 		expect(
-			(await stranger.money.sold({ ...scope(), period: "all" })).total.after
-				.result,
-		).toBe("-5100.00");
+			(await stranger.money.sold({ ...scope(), period: "all" })).total.exits
+				.profit.amount,
+		).toBe("4150.00");
 	});
 });

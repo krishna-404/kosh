@@ -1,14 +1,14 @@
 import { formatDate, formatMonth } from "@connected-repo/ui-mui/format/date";
-import type { SoldAfter, SoldScript } from "@connected-repo/zod-schemas/kosh/sold.zod";
+import type { SoldScript } from "@connected-repo/zod-schemas/kosh/sold.zod";
 import { SOLD } from "@frontend/copy/sold.copy";
 
 /**
  * The small decisions behind the Sold tab: which way a figure went, when a
- * script was sold, what its money went into. Nothing here works out a figure
+ * script was sold, which sales made money. Nothing here works out a figure
  * the API did not give — it only reads, orders and words what came back.
  */
 
-/** Which way a figure went: up (ahead, paid off), down (behind, cost), or level. */
+/** Which way a figure went: up (ahead, profit), down (behind, loss), or level. */
 export type Lean = "up" | "down" | "level";
 
 /** Null when there is no figure. Under half a rupee either way is level. */
@@ -34,11 +34,9 @@ export const soldWhen = (script: Pick<SoldScript, "sales" | "firstSold" | "lastS
 	return SOLD.salesOver(script.sales, sameYear ? from.replace(/\s\d{4}$/, "") : from, to, sameYear);
 };
 
-/** What a sale's money went into, the most first: two names, then how many more. Null when none of it went into shares. */
-export const intoWords = (into: SoldAfter["into"]): string | null =>
-	into.length === 0
-		? null
-		: SOLD.intoNames(
-				into.slice(0, 2).map((i) => i.symbol),
-				into.length - 2,
-			);
+/** Whether a script's sales made money: what they brought in and its dividends, less what was paid. Null when that is not known. */
+export const exitOf = (script: Pick<SoldScript, "held">): "profit" | "loss" | null => {
+	if (!script.held) return null;
+	return Number(script.held.gain) < 0 ? "loss" : "profit";
+};
+

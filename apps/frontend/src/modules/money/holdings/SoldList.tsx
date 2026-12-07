@@ -13,7 +13,7 @@ import type { ReactNode } from "react";
 import { useBaseline } from "../baseline.queries";
 import { heldInWords } from "./holdings.utils";
 import { linkedRow, RowLink } from "./RowLink";
-import { inkOf, intoWords, leanOf, soldWhen } from "./sold.utils";
+import { inkOf, leanOf, soldWhen } from "./sold.utils";
 
 interface SoldListProps {
 	/** The rows to draw, in the server's order (newest sale first), cut to length. */
@@ -34,24 +34,29 @@ const money = (amount: number): string => formatMoney(Math.abs(amount));
 /** A change, signed; a dash where there is none. */
 const pct = (n: number | null): string => (n === null ? "—" : formatPercent(n, { sign: "always" }));
 
-/** "Paid off ₹1,020", "Cost ₹6,120", "Level", or what stands in for a missing figure. */
-const againstKeeping = (amount: string | null, missing: string) => {
-	const lean = leanOf(amount);
-	const n = Number(amount);
+const compact = (amount: number | string): string => formatMoney(amount, { notation: "compact" });
+
+/** What the sales made: "₹12,300 profit", over "Paid ₹1.2 L · +10.3%". */
+const resultOf = (script: SoldScript): Judgement => {
+	const gain = script.held?.gain ?? null;
+	const lean = leanOf(gain);
+	const n = Number(gain);
 	return {
-		lean,
 		words:
 			lean === null
-				? missing
+				? SOLD.notKnown
 				: lean === "level"
-					? SOLD.levelAmount
+					? SOLD.evenAmount
 					: lean === "up"
-						? SOLD.paidOffAmount(money(n))
-						: SOLD.costAmount(money(n)),
+						? SOLD.profitAmount(money(n))
+						: SOLD.lossAmount(money(n)),
+		lean,
+		changes:
+			script.held === null ? null : SOLD.paidChange(compact(script.held.boughtFor), pct(script.held.change)),
 	};
 };
 
-/** While held, against the baseline: "Ahead ₹1,150", over "+21.5% · NIFTY +10.0%". */
+/** Before the sale, against the baseline: "₹1,150 ahead of NIFTY", over "Shares +21.5% · NIFTY +10.0%". */
 const heldOf = (script: SoldScript, b: string): Judgement => {
 	const lead = script.held?.vsBaseline ?? null;
 	const lean = leanOf(lead);
@@ -61,10 +66,10 @@ const heldOf = (script: SoldScript, b: string): Judgement => {
 			lean === null
 				? SOLD.notKnown
 				: lean === "level"
-					? SOLD.levelAmount
+					? SOLD.levelWith(b)
 					: lean === "up"
-						? SOLD.aheadAmount(money(n))
-						: SOLD.behindAmount(money(n)),
+						? SOLD.aheadAmount(money(n), b)
+						: SOLD.behindAmount(money(n), b),
 		lean,
 		changes:
 			lean === null
@@ -73,35 +78,10 @@ const heldOf = (script: SoldScript, b: string): Judgement => {
 	};
 };
 
-/** The switch against keeping: "Paid off ₹1,020", over "Kept −12.5% · GAMMAX −4.0%". */
-const switchOf = (script: SoldScript): Judgement => {
-	const verdict = againstKeeping(script.after.result, SOLD.noPrice);
-	return {
-		...verdict,
-		changes:
-			verdict.lean === null
-				? null
-				: SOLD.switchChanges(pct(script.after.keptChange), intoWords(script.after.into), pct(script.after.insteadChange)),
-	};
-};
-
-/** The baseline against keeping, had the money gone into it: "Paid off ₹3,300", over "Kept −12.5% · NIFTY +15.0%". */
-const afterBaselineOf = (script: SoldScript, b: string): Judgement => {
-	const verdict = againstKeeping(script.after.vsBaseline, script.after.kept === null ? SOLD.noPrice : SOLD.notKnown);
-	return {
-		...verdict,
-		changes:
-			verdict.lean === null
-				? null
-				: SOLD.afterBaselineChanges(pct(script.after.keptChange), pct(script.after.baselineChange), b),
-	};
-};
-
 /**
- * Each script sold, judged apart: while held, against the same money in the
- * baseline; after the sale, the switch (what the money went into) and the
- * baseline, each against keeping the shares. The row opens the script. Three
- * verdicts need room: below a wide screen each row lists them.
+ * Each script sold: what the sales made, and whether buying and selling it
+ * did better than the same money in the baseline. The row opens the script.
+ * Below a wide screen each row lists the two.
  */
 export const SoldList = ({ rows, search, footer }: SoldListProps) => {
 	const b = useBaseline().short;
@@ -139,13 +119,10 @@ export const SoldList = ({ rows, search, footer }: SoldListProps) => {
 								{SOLD.columns.soldFor}
 							</Box>
 							<Box role="columnheader" sx={right}>
+								{SOLD.columns.result}
+							</Box>
+							<Box role="columnheader" sx={right}>
 								{SOLD.columns.held(b)}
-							</Box>
-							<Box role="columnheader" sx={right}>
-								{SOLD.columns.switched}
-							</Box>
-							<Box role="columnheader" sx={right}>
-								{SOLD.columns.afterBaseline(b)}
 							</Box>
 						</Box>
 					</Box>
@@ -164,8 +141,8 @@ export const SoldList = ({ rows, search, footer }: SoldListProps) => {
 const rowGrid = {
 	display: "grid",
 	gridTemplateColumns: {
-		lg: "minmax(0,1fr) 104px 184px 196px 184px",
-		xl: "minmax(0,1fr) 120px 208px 232px 208px",
+		lg: "minmax(0,1fr) 120px 200px 240px",
+		xl: "minmax(0,1fr) 136px 224px 264px",
 	},
 	columnGap: 2,
 	alignItems: "center",
@@ -227,7 +204,7 @@ const ListedRow = ({ script, b, search }: { script: SoldScript; b: string; searc
 				sx={{
 					m: 0,
 					display: "grid",
-					gridTemplateColumns: { xs: "minmax(0, 1fr) auto", sm: "repeat(3, minmax(0, 1fr))" },
+					gridTemplateColumns: { xs: "minmax(0, 1fr) auto", sm: "repeat(2, minmax(0, 1fr))" },
 					gridAutoFlow: { sm: "column" },
 					gridTemplateRows: { sm: "auto auto" },
 					columnGap: 1.5,
@@ -235,9 +212,8 @@ const ListedRow = ({ script, b, search }: { script: SoldScript; b: string; searc
 				}}
 			>
 				{[
+					[SOLD.columns.result, resultOf(script)] as const,
 					[SOLD.columns.held(b), heldOf(script, b)] as const,
-					[SOLD.switchLabel(intoWords(script.after.into)), switchOf(script)] as const,
-					[SOLD.columns.afterBaseline(b), afterBaselineOf(script, b)] as const,
 				].map(([label, judgement]) => [
 					<Typography
 						key={`${label}-label`}
@@ -293,8 +269,7 @@ const TableRow = ({ script, b, search }: { script: SoldScript; b: string; search
 		<Box role="cell" sx={right}>
 			<Money value={script.soldFor} sx={{ fontWeight: 700 }} />
 		</Box>
+		<JudgementCell judgement={resultOf(script)} />
 		<JudgementCell judgement={heldOf(script, b)} />
-		<JudgementCell judgement={switchOf(script)} />
-		<JudgementCell judgement={afterBaselineOf(script, b)} />
 	</Box>
 );

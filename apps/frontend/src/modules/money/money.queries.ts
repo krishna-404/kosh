@@ -38,7 +38,7 @@ export const useSectors = (scope: Scope, span: Span, enabled = true) =>
 export const usePnl = (scope: Scope, span: Span) =>
 	useQuery(orpc.money.pnl.queryOptions({ input: { scope, ...span }, placeholderData: keepPreviousData }));
 
-/** Every script sold in the span, against the same shares kept instead: what selling saved or cost. */
+/** Every script sold in the span: whether it made money, and whether it beat the baseline while held. */
 export const useSold = (scope: Scope, span: Span) =>
 	useQuery(orpc.money.sold.queryOptions({ input: { scope, ...span }, placeholderData: keepPreviousData }));
 

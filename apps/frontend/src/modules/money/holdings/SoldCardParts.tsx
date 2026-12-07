@@ -77,7 +77,7 @@ export const SameStartBars = ({ from, rows }: { from: string; rows: readonly Bar
 	);
 };
 
-/** "3 scripts sold well", after a dot in the colour of that side. */
+/** "3 scripts beat it", after a dot in the colour of that side. */
 export const Count = ({ tone, words }: { tone: "pos" | "neg"; words: string }) => (
 	<Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.75 }}>
 		<Box

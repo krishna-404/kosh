@@ -1,5 +1,5 @@
 import type { HoldingEvent } from "@connected-repo/corporate-actions/holdings";
-import type { Payout } from "@connected-repo/corporate-actions/kept";
+import type { Payout } from "@connected-repo/corporate-actions/lots";
 import type {
 	DividendPoint,
 	ExternalFlow,

@@ -3,6 +3,7 @@ import { Skeleton } from "@connected-repo/ui-mui/feedback/Skeleton";
 import { Button } from "@connected-repo/ui-mui/form/Button";
 import { Banner } from "@connected-repo/ui-mui/kosh/Banner";
 import { EmptyState } from "@connected-repo/ui-mui/kosh/EmptyState";
+import { FilterChips } from "@connected-repo/ui-mui/kosh/FilterChips";
 import { IconTrend } from "@connected-repo/ui-mui/kosh/icons";
 import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
@@ -15,9 +16,12 @@ import { useSold } from "../money.queries";
 import type { Span } from "../span";
 import { visibleCount, windowWords } from "./holdings.utils";
 import { ListFooter } from "./ListFooter";
-import { SoldAfterCard } from "./SoldAfterCard";
+import { SoldExitsCard } from "./SoldExitsCard";
 import { SoldHeldCard } from "./SoldHeldCard";
 import { SoldList } from "./SoldList";
+import { exitOf } from "./sold.utils";
+
+type ExitFilter = "all" | "profit" | "loss";
 
 /** The two cards: side by side where there is room, one under the other on a phone. */
 const twoUp = {
@@ -35,14 +39,15 @@ interface SoldViewProps {
 }
 
 /**
- * Holdings' Sold tab: every sale in the header's days judged twice and apart —
- * while the shares were held, against the baseline; after the sale, against
- * the portfolio. Both totals first, side by side where there is room, then
- * each script.
+ * Holdings' Sold tab: every sale in the header's days, asked two things —
+ * did it make money, and did buying and selling it beat the same money in
+ * the baseline. Both totals first, side by side where there is room, then
+ * each script, all or only those sold at a profit or at a loss.
  */
 export const SoldView = ({ scope, span, search }: SoldViewProps) => {
 	const sold = useSold(scope, span);
 	const [expanded, setExpanded] = useState(false);
+	const [filter, setFilter] = useState<ExitFilter>("all");
 
 	if (sold.isPending)
 		return (
@@ -82,7 +87,9 @@ export const SoldView = ({ scope, span, search }: SoldViewProps) => {
 		);
 	}
 
-	const rows = scripts.slice(0, visibleCount(scripts.length, expanded));
+	const { exits } = total;
+	const listed = filter === "all" ? scripts : scripts.filter((script) => exitOf(script) === filter);
+	const rows = listed.slice(0, visibleCount(listed.length, expanded));
 	return (
 		<Box
 			aria-busy={sold.isPlaceholderData}
@@ -101,9 +108,22 @@ export const SoldView = ({ scope, span, search }: SoldViewProps) => {
 				</Typography>
 			)}
 			<Box sx={twoUp}>
+				<SoldExitsCard exits={exits} />
 				<SoldHeldCard held={total.held} />
-				<SoldAfterCard after={total.after} />
 			</Box>
+			<FilterChips<ExitFilter>
+				ariaLabel={SOLD.exits.filterLabel}
+				value={filter}
+				onChange={(next) => {
+					setFilter(next === filter ? "all" : next);
+					setExpanded(false);
+				}}
+				options={[
+					{ value: "all", label: SOLD.exits.filter.all(scripts.length) },
+					{ value: "profit", label: SOLD.exits.filter.profit(exits.profit.count) },
+					{ value: "loss", label: SOLD.exits.filter.loss(exits.loss.count) },
+				]}
+			/>
 			<SectionCard padding="none" sx={{ overflow: "hidden" }}>
 				<SoldList
 					rows={rows}
@@ -111,7 +131,7 @@ export const SoldView = ({ scope, span, search }: SoldViewProps) => {
 					footer={
 						<ListFooter
 							shown={rows.length}
-							total={scripts.length}
+							total={listed.length}
 							order={SOLD.sortedBy}
 							onShowAll={() => setExpanded(true)}
 						/>
