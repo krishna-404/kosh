@@ -21,6 +21,9 @@ import { isDecimalString, isValidDate, isValidIsin, type ParseResult, type RowEr
  *   Symbol | ISIN | Sector | Quantity Available | Quantity Discrepant |
  *   Quantity Long Term | Quantity Pledged (Margin) | Quantity Pledged (Loan) |
  *   Average Price | Previous Closing Price | Unrealized P&L | Unrealized P&L Pct.
+ *
+ * Sector is optional: kept as the broker writes it, it is how Kosh groups
+ * shares by sector (an instrument's `sector`).
  */
 const REQUIRED = ["symbol", "isin", "quantity available", "average price"] as const;
 const EXTRA_QUANTITY = [
@@ -28,6 +31,15 @@ const EXTRA_QUANTITY = [
 	"quantity pledged (margin)",
 	"quantity pledged (loan)",
 ] as const;
+
+/** What a Sector cell says when it says nothing. */
+const NO_SECTOR = new Set(["", "-", "--", "na", "n/a", "nil", "null", "none"]);
+
+/** The broker's sector as written, spaces tidied; null when the cell names none. */
+function sectorOf(raw: string): string | null {
+	const sector = raw.replace(/\s+/g, " ").trim();
+	return NO_SECTOR.has(sector.toLowerCase()) ? null : sector;
+}
 
 const AS_OF = /as on\s+(\d{4}-\d{2}-\d{2})/i;
 
@@ -94,6 +106,7 @@ export function parseZerodhaHoldings(
 			continue;
 		}
 		const previousClose = cell(record, "previous closing price");
+		const sector = sectorOf(cell(record, "sector"));
 
 		rows.push({
 			row: n,
@@ -102,6 +115,7 @@ export function parseZerodhaHoldings(
 			quantity: dec6ToString(quantity),
 			averagePrice: averagePrice === "" ? null : averagePrice,
 			previousClose: isDecimalString(previousClose) ? previousClose : null,
+			sector,
 		});
 	}
 

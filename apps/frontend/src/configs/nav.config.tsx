@@ -6,6 +6,7 @@ import {
 	IconInbox,
 	IconOverview,
 	IconRefresh,
+	IconSectors,
 	IconShield,
 	IconTrend,
 } from "@connected-repo/ui-mui/kosh/icons";
@@ -36,6 +37,7 @@ const navSections: NavSection[] = [
 		items: [
 			{ label: NAV.overview, path: ROUTES.overview, icon: <IconOverview />, tab: true },
 			{ label: NAV.holdings, path: ROUTES.holdings, icon: <IconTrend />, tab: true },
+			{ label: NAV.sectors, path: ROUTES.sectors, icon: <IconSectors /> },
 			{ label: NAV.groups, path: ROUTES.groups, icon: <IconGroup />, tab: true },
 		],
 	},

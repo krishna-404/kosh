@@ -14,6 +14,7 @@ import {
 import { marketSyncEnabled } from "@backend/modules/metrics/services/ledger_changed";
 import { getMoves } from "@backend/modules/metrics/services/moves.metrics.service";
 import { getReturns } from "@backend/modules/metrics/services/returns.metrics.service";
+import { getSectors } from "@backend/modules/metrics/services/sectors.metrics.service";
 import { getSold } from "@backend/modules/metrics/services/sold.metrics.service";
 import { rpcPortfolioProcedure } from "@backend/procedures/protected.procedure";
 import { fnoInputZod, fnoZod } from "@connected-repo/zod-schemas/kosh/fno.zod";
@@ -35,6 +36,10 @@ import {
 	movesInputZod,
 	movesZod,
 } from "@connected-repo/zod-schemas/kosh/moves.zod";
+import {
+	sectorsInputZod,
+	sectorsZod,
+} from "@connected-repo/zod-schemas/kosh/sectors.zod";
 import {
 	soldInputZod,
 	soldZod,
@@ -63,6 +68,12 @@ const moves = rpcPortfolioProcedure
 	.input(movesInputZod)
 	.output(movesZod)
 	.handler(({ input }) => getMoves(input.scope, input.range));
+
+// What is held now by sector, each against the baseline over the header's days.
+const sectors = rpcPortfolioProcedure
+	.input(sectorsInputZod)
+	.output(sectorsZod)
+	.handler(({ input }) => getSectors(input.scope, input.period, input.range));
 
 // Every script sold, against the same shares kept instead: did selling pay?
 const sold = rpcPortfolioProcedure
@@ -138,6 +149,7 @@ export const moneyRouter = {
 	returns,
 	holdings,
 	moves,
+	sectors,
 	sold,
 	script,
 	groups,

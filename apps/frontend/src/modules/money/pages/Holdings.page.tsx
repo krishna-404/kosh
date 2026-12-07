@@ -16,6 +16,7 @@ import { HOLDINGS, KIND_LABEL } from "@frontend/copy/holdings.copy";
 import { INFO } from "@frontend/copy/info.copy";
 import { MONEY } from "@frontend/copy/money.copy";
 import { NAV, ROUTES } from "@frontend/copy/nav.copy";
+import { PERIODS_VIEW } from "@frontend/copy/periods.copy";
 import { SOLD } from "@frontend/copy/sold.copy";
 import { useDirectory } from "@frontend/modules/access/people.queries";
 import { errorWords, firstNameOf } from "@frontend/modules/access/people.utils";
@@ -42,6 +43,7 @@ import {
 import { ListFooter } from "@frontend/modules/money/holdings/ListFooter";
 import { HoldingsSkeleton, NothingMatches } from "@frontend/modules/money/holdings/ListStates";
 import { MakeUpCard } from "@frontend/modules/money/holdings/MakeUpCard";
+import { PeriodsView } from "@frontend/modules/money/holdings/PeriodsView";
 import { SoldView } from "@frontend/modules/money/holdings/SoldView";
 import { SortMenu } from "@frontend/modules/money/holdings/SortMenu";
 import { useListView } from "@frontend/modules/money/holdings/useListView";
@@ -65,8 +67,9 @@ export default function HoldingsPage() {
 	// script — so "back" from one returns to this list as it was left.
 	const { filter, change, search } = useListView();
 	const showSold = filter === "sold";
-	/** The held scripts' filter; the Sold tab keeps them as they were. */
-	const standing: StandingFilter = showSold ? "all" : filter;
+	const showPeriods = filter === "periods";
+	/** The held scripts' filter; the Sold and Periods tabs keep them as they were. */
+	const standing: StandingFilter = filter === "sold" || filter === "periods" ? "all" : filter;
 
 	/** Null until the person picks an order; then the default follows the filter. */
 	const [chosenSort, setChosenSort] = useState<Sort | null>(null);
@@ -130,6 +133,7 @@ export default function HoldingsPage() {
 			icon: <IconAlert />,
 		},
 		{ value: "sold", word: SOLD.tabWord, count: soldScripts?.length, label: SOLD.tab(soldScripts?.length) },
+		{ value: "periods", word: PERIODS_VIEW.tab, count: undefined, label: PERIODS_VIEW.tab },
 	] as const;
 	const setFilter = (next: ListFilter) => change({ filter: next });
 
@@ -150,7 +154,7 @@ export default function HoldingsPage() {
 			subtitle={count ? (phone ? count : `${count} ${HOLDINGS.judged(baseline.short)}`) : HOLDINGS.fallbackSubtitle}
 			actions={<ScopePicker value={scope} onChange={pickScope} />}
 			barAction={
-				phone && listed && !showSold ? (
+				phone && listed && !showSold && !showPeriods ? (
 					<IconButton
 						aria-label={`${HOLDINGS.sortLabel}: ${HOLDINGS.sortChoice[sort.key]}`}
 						aria-haspopup="menu"
@@ -254,13 +258,13 @@ export default function HoldingsPage() {
 								value={filter}
 								onChange={setFilter}
 								fullWidth
-								// Four tabs share a phone's width: the count goes under each word.
+								// Five tabs share a phone's width: the count goes under each word.
 								options={tabs.map(({ value, word, count }) => ({
 									value,
 									label: <TabLabel word={word} count={count} />,
 								}))}
 							/>
-							{parts.length > 1 && !showSold && (
+							{parts.length > 1 && !showSold && !showPeriods && (
 								<FilterChips<AssetClass | "all">
 									ariaLabel={HOLDINGS.kindFilterLabel}
 									value={kind}
@@ -283,6 +287,8 @@ export default function HoldingsPage() {
 
 					{showSold ? (
 						<SoldView scope={scope} search={search} />
+					) : showPeriods ? (
+						<PeriodsView scope={scope} search={search} phone={phone} />
 					) : filtered.length === 0 ? (
 						<SectionCard>
 							<NothingMatches
@@ -319,7 +325,7 @@ export default function HoldingsPage() {
 
 					<Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
 						{/* On a wide screen the column headings carry these ⓘ; a phone's list has no headings. */}
-						{phone && !showSold && (
+						{phone && !showSold && !showPeriods && (
 							<Typography variant="caption" sx={{ color: "text.secondary" }}>
 								{HOLDINGS.judged(baseline.short)}
 								<Explain {...INFO.effect(baseline.words)} />

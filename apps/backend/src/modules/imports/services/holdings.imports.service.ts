@@ -6,6 +6,7 @@ import type {
 import type { ParseResult } from "@connected-repo/broker-parsers/types";
 import { type Analysis, chunks } from "../lib/analysis.imports";
 import { trimDecimal } from "../lib/decimal.imports";
+import { recordSectors } from "./sectors.imports.service";
 
 // What the broker says is held on a day, from any source. Never the source
 // of positions — the cross-check against what the trades work out to.
@@ -62,6 +63,8 @@ export async function analyzeHoldingRows(
 						rawRow: { ...h },
 					})),
 				);
+			// The sector each share is filed under, where the statement says.
+			await recordSectors(parsed.rows);
 		},
 	};
 }

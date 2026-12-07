@@ -23,7 +23,7 @@ import { TOP_INSET } from "./top-inset";
 /** The pages whose figures follow the header's period, baselines and kinds. */
 const showsMoney = (pathname: string): boolean =>
 	pathname === ROUTES.overview ||
-	[ROUTES.holdings, ROUTES.groups, `${ROUTES.accounts}/`].some((p) => pathname.startsWith(p));
+	[ROUTES.holdings, ROUTES.sectors, ROUTES.groups, `${ROUTES.accounts}/`].some((p) => pathname.startsWith(p));
 
 /**
  * The frame around every signed-in page.

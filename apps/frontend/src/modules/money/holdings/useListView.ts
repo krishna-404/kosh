@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router";
 import { type ListView, viewFromParams, withView } from "./holdings.utils";
 
 /**
- * The list's tab: all, ahead, behind, or sold.
+ * The list’s tab: all, ahead, behind, sold, or periods.
  *
  * It is written into the address (`?show=behind`, beside the scope) so
  * that opening a script and coming back finds the list as it was left, and

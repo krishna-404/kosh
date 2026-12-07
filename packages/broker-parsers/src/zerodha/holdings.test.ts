@@ -35,6 +35,18 @@ describe("parseZerodhaHoldings", () => {
 		expect(parsed.rows[2]?.quantity).toBe("300.000000");
 	});
 
+	it("keeps the sector as the broker writes it, and none where the cell is empty", () => {
+		expect(parsed.rows.map((r) => r.sector)).toEqual(["IT", "FMCG", "ETF"]);
+		const blank = table("holdings.synthetic.csv").map((row) =>
+			row[0] === "BETAY" ? row.map((cell, i) => (i === 2 ? " - " : cell)) : row,
+		);
+		const spaced = table("holdings.synthetic.csv").map((row) =>
+			row[0] === "ALPHAX" ? row.map((cell, i) => (i === 2 ? "  Information   Technology " : cell)) : row,
+		);
+		expect(parseZerodhaHoldings(blank).rows[1]?.sector).toBeNull();
+		expect(parseZerodhaHoldings(spaced).rows[0]?.sector).toBe("Information Technology");
+	});
+
 	it("reports a row it cannot read instead of guessing", () => {
 		const bad = table("holdings.synthetic.csv").map((row) =>
 			row[0] === "BETAY" ? row.map((cell, i) => (i === 3 ? "forty" : cell)) : row,

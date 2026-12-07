@@ -7,6 +7,7 @@ export const NAV = {
 	sectionPeople: "People and access",
 	overview: "Overview",
 	holdings: "Holdings",
+	sectors: "Sectors",
 	groups: "Groups",
 	accounts: "Accounts and people",
 	accountsShort: "Accounts",
@@ -24,6 +25,7 @@ export const NAV = {
 export const ROUTES = {
 	overview: "/overview",
 	holdings: "/holdings",
+	sectors: "/sectors",
 	groups: "/groups",
 	accounts: "/accounts",
 	shared: "/shared",

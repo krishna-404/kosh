@@ -255,7 +255,7 @@ describe("normaliseDhanHoldings", () => {
 		const res = normaliseDhanHoldings(json, "2026-12-05");
 		expect(res.errors).toEqual([]);
 		expect(res.rows).toEqual([
-			{ row: 1, symbol: "INFY", isin: "INE009A01021", quantity: "15.000000", averagePrice: "1450.35", previousClose: null },
+			{ row: 1, symbol: "INFY", isin: "INE009A01021", quantity: "15.000000", averagePrice: "1450.35", previousClose: null, sector: null },
 		]);
 		expect(res.meta.asOf).toBe("2026-12-05");
 		expect(dhanSymbols(json).get("1594")).toBe("INFY");

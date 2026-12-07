@@ -48,6 +48,7 @@ export { default as IconAddPerson } from "@mui/icons-material/PersonAddAltOutlin
 export { default as IconPerson } from "@mui/icons-material/PersonOutlineRounded";
 export { default as IconRemovePerson } from "@mui/icons-material/PersonRemoveOutlined";
 export { default as IconPhone } from "@mui/icons-material/PhoneIphoneRounded";
+export { default as IconSectors } from "@mui/icons-material/PieChartOutlineRounded";
 export { default as IconRefresh } from "@mui/icons-material/RefreshRounded";
 export { default as IconClock } from "@mui/icons-material/ScheduleRounded";
 export { default as IconSearch } from "@mui/icons-material/SearchRounded";

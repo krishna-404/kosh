@@ -202,8 +202,6 @@ export const OVERVIEW = {
 		yourReturn: "Your return",
 		baseline: (b: string): string => b,
 		against: (b: string): string => `Against ${b}`,
-		/** After a gap in points: "1.7 pts behind", "0.4 pts ahead". */
-		gap: (behind: boolean): string => (behind ? "behind" : "ahead"),
 		notCounted: "Money you put in or took out isn’t counted as made or lost.",
 		scriptsTitle: "Your scripts, weakest first",
 		/** "3 of 5 did worse than NIFTY 50", "All 5 …", "None did worse than NIFTY 50". */

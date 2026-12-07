@@ -89,6 +89,7 @@ describe("the list's view in the address", () => {
 		expect(viewFromParams(new URLSearchParams(""))).toEqual({ filter: "all" });
 		expect(viewFromParams(new URLSearchParams("show=behind"))).toEqual({ filter: "behind" });
 		expect(viewFromParams(new URLSearchParams("show=sold"))).toEqual({ filter: "sold" });
+		expect(viewFromParams(new URLSearchParams("show=periods"))).toEqual({ filter: "periods" });
 		expect(viewFromParams(new URLSearchParams("show=x&sold=1"))).toEqual({ filter: "all" });
 	});
 

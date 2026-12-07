@@ -102,6 +102,35 @@ export const INFO = {
 		body: `How your return compares with ${b.mid}’s over the same days. The gap is in percentage points (pts): one percentage less the other.`,
 		example: ["Your scripts went up 2% this month.", `${b.name} went up 3%.`, `You are 1 pt behind ${b.mid}.`],
 	}),
+	turningWeaker: (b: BaselineWords): Note => ({
+		title: "Turning weaker",
+		ask: "What does turning weaker mean?",
+		body: `A script is turning weaker when it is ahead of ${b.mid} over the long run, but behind it over both the last 3 months and the last month. Each figure is how far its price moved ahead of or behind ${b.mid}’s over the same days, in percentage points (pts).`,
+		example: [
+			`A share went up 30% over the last year, and ${b.mid} went up 20%: 10 pts ahead.`,
+			`Over the last 3 months it went down 2%, and ${b.mid} went up 1%: 3 pts behind.`,
+			`Over the last month it went down 1%, and ${b.mid} went up 0.5%: 1.5 pts behind.`,
+			"Ahead over the year, behind lately: it is turning weaker.",
+		],
+		how: "The long run is the longest of 1 year, 3 years and 5 years that has a price. The latest day and week are left out: a few days swing too much to say where a share is going. Picking up is the other way round: behind over the long run, ahead over both the last 3 months and the last month. Scripts turning weaker come first, then those behind over every one of these. Each gap is the share’s own price, not your buys and sells.",
+	}),
+	sector: {
+		title: "Sector",
+		ask: "Where do sectors come from?",
+		body: "The sector your broker’s holdings statement puts each share in, in the broker’s own words. Kosh reads it from Zerodha’s holdings statement. A share no statement has named, such as a fund or a share held only with another broker, is under “No sector given”. Uploading a Zerodha holdings statement fills it in.",
+	},
+	sectorMove: (b: BaselineWords): Note => ({
+		title: "Price change of a sector",
+		ask: "How is a sector’s price change worked out?",
+		body: "How much the shares you hold now in this sector went up or down over the period, put together. Buying or selling in between isn’t counted as made or lost.",
+		example: [
+			"You hold shares in two IT companies, worth ₹60,000 and ₹10,000 at the start.",
+			"The first went up 10% to ₹66,000; the second went down 5% to ₹9,500.",
+			"Together ₹70,000 became ₹75,500: IT went up 7.9%.",
+			`If ${b.mid} went up 5% over the same days, IT is 2.9 pts ahead of ${b.mid}.`,
+		],
+		how: "Each script’s own price change, through any split or bonus, is weighted by what your shares in it were worth at the start of the period, counting the shares you hold today. That is the same as their value now against their value at the start.",
+	}),
 	vsBaseline: (b: BaselineWords): Note => ({
 		title: `vs ${b.name}`,
 		body: `The gap between two yearly returns (XIRR): this investment’s, and the same money’s in ${b.mid}. It is in percentage points (pts).`,

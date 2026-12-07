@@ -180,6 +180,8 @@ export interface HoldingRow {
 	averagePrice: string | null;
 	/** The broker's own previous close, when the file gives one. */
 	previousClose: string | null;
+	/** The sector the broker files the share under ("IT", "FMCG"), when it says. */
+	sector: string | null;
 }
 
 export interface HoldingsMeta {

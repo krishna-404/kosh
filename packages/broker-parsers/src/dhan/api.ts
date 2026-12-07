@@ -489,6 +489,7 @@ export function normaliseDhanHoldings(
 			quantity: dec6ToString(quantity),
 			averagePrice: avg,
 			previousClose: null,
+			sector: null,
 		});
 	}
 	return { rows, errors, meta: { asOf } };

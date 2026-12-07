@@ -1,5 +1,3 @@
-import { db } from "@backend/db/db";
-import { loadCloses } from "@backend/modules/market-data/services/prices.market.service";
 import type {
 	DateRange,
 	Scope,
@@ -11,13 +9,13 @@ import type {
 	ScriptMove,
 } from "@connected-repo/zod-schemas/kosh/moves.zod";
 import { loadBenchmarks } from "./benchmarks.metrics.service";
-import { addDays, money } from "./dates.metrics";
+import { money } from "./dates.metrics";
+import { loadHeldScripts, movesOver } from "./held_moves.metrics.service";
 import {
 	latestMarketDay,
-	marketDayOnOrBefore,
 	periodFrom,
 	priceMove,
-	type ShareFactor,
+	rangeSpan,
 } from "./moves.metrics";
 import {
 	coreReturns,
@@ -54,21 +52,6 @@ export async function getMoves(
 	// Without a baseline's prices there is no market calendar to measure by.
 	if (selection.start === null || !days) return result;
 
-	// What is held now, across the selection, and what changed share counts.
-	const held = new Map<string, number>();
-	const factors = new Map<string, Map<string, ShareFactor>>();
-	for (const s of selection.series) {
-		for (const [id, quantity] of s.quantities)
-			held.set(id, (held.get(id) ?? 0) + quantity);
-		for (const e of s.events) {
-			if (e.counterpartId !== null) continue;
-			const mine = factors.get(e.instrumentId) ?? new Map();
-			// The same split, seen in each account that held the share.
-			mine.set(e.date, { date: e.date, factor: e.factor });
-			factors.set(e.instrumentId, mine);
-		}
-	}
-	const ids = [...held].filter(([, q]) => q > 1e-9).map(([id]) => id);
 	const start = selection.start;
 	const spans: { period: MovePeriod; from: string; to: string }[] = ROLLING.map(
 		(period) => ({
@@ -77,53 +60,19 @@ export async function getMoves(
 			to: days.latest,
 		}),
 	);
-	if (range) {
-		const to = marketDayOnOrBefore(market, range.to);
-		const from = marketDayOnOrBefore(market, addDays(range.from, -1));
-		if (from < to) spans.push({ period: "range", from, to });
-	}
+	const picked = range && rangeSpan(market, range);
+	if (picked) spans.push({ period: "range", ...picked });
 	const earliest = spans.map((s) => s.from).sort()[0] as string;
-	const closes = await loadCloses(ids, addDays(earliest, -14));
-	const instruments =
-		ids.length === 0
-			? []
-			: await db.instruments
-					.where({ id: { in: ids } })
-					.select("id", "symbolCanonical", "name");
+	const held = await loadHeldScripts(selection, earliest);
 
 	for (const { period, from, to } of spans) {
 		const base = priceMove(market, from, to, []);
 		const core = coreReturns(selection, { from, to });
 		const moved = core.flows.reduce((sum, f) => sum + f.amount, 0);
 		const portfolioMove = core.twr?.cumulative ?? null;
-
-		const scripts: ScriptMove[] = [];
-		for (const instrument of instruments) {
-			const series = closes.get(instrument.id);
-			const price = series?.closes.at(-1);
-			// Held now, priced at the latest close; a range in the past moves the same shares.
-			if (price === undefined) continue;
-			const value = (held.get(instrument.id) ?? 0) * price;
-			const move = priceMove(series, from, to, [
-				...(factors.get(instrument.id)?.values() ?? []),
-			]);
-			scripts.push({
-				instrumentId: instrument.id,
-				symbol: instrument.symbolCanonical,
-				name: instrument.name,
-				value: money(value),
-				move,
-				versus: move === null || base === null ? null : move - base,
-				change: move === null ? null : money((value * move) / (1 + move)),
-			});
-		}
-		const rank = (s: ScriptMove) => s.versus ?? s.move;
-		scripts.sort((a, b) => {
-			const x = rank(a);
-			const y = rank(b);
-			if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
-			return x - y || a.symbol.localeCompare(b.symbol);
-		});
+		const scripts: ScriptMove[] = movesOver(held, { from, to }, base).map(
+			({ sector: _sector, ...script }) => script,
+		);
 
 		result.periods.push({
 			period,

@@ -47,8 +47,11 @@ export const standingFromParam = (raw: string | null): StandingFilter =>
 
 // ─── The list's view, in the address ────────────────────────────────────
 
-/** A tab of the list: the held scripts (all, ahead, behind), or what has been sold. */
-export type ListFilter = StandingFilter | "sold";
+/**
+ * A tab of the list: the held scripts (all, ahead, behind), what has been
+ * sold, or the held scripts over every period side by side.
+ */
+export type ListFilter = StandingFilter | "sold" | "periods";
 
 /** What the list is showing. */
 export interface ListView {
@@ -60,7 +63,7 @@ const SHOW_PARAM = "show";
 /** `?show=behind` → the view. Anything else reads as the plain list. */
 export const viewFromParams = (params: URLSearchParams): ListView => {
 	const raw = params.get(SHOW_PARAM);
-	return { filter: raw === "sold" ? "sold" : standingFromParam(raw) };
+	return { filter: raw === "sold" || raw === "periods" ? raw : standingFromParam(raw) };
 };
 
 /** The same address query with the view written into it; the plain list leaves nothing behind. */

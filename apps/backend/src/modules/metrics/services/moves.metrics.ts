@@ -1,6 +1,9 @@
 import type { CloseSeries } from "@backend/modules/market-data/services/prices.market.service";
 import { closeOn } from "@backend/modules/market-data/services/prices.market.service";
-import type { Period } from "@connected-repo/zod-schemas/kosh/money.zod";
+import type {
+	DateRange,
+	Period,
+} from "@connected-repo/zod-schemas/kosh/money.zod";
 import { addDays, rollingFrom } from "./dates.metrics";
 
 // The arithmetic of "how it moved lately": where each period starts, and a
@@ -20,7 +23,7 @@ export function latestMarketDay(
 }
 
 /** The last day `market` traded on or before `date`; `date` itself when it has none. */
-export function marketDayOnOrBefore(
+function marketDayOnOrBefore(
 	market: CloseSeries | undefined,
 	date: string,
 ): string {
@@ -44,6 +47,20 @@ export function periodFrom(
 	const first = addDays(start, -1);
 	const rolled = period === "all" ? first : rollingFrom(period, days.latest);
 	return marketDayOnOrBefore(market, rolled < first ? first : rolled);
+}
+
+/**
+ * The days picked by hand, as closes to compare: from the last market day
+ * before the first day picked to the last market day picked. Null when that
+ * holds no market day to move over.
+ */
+export function rangeSpan(
+	market: CloseSeries | undefined,
+	range: DateRange,
+): { from: string; to: string } | null {
+	const to = marketDayOnOrBefore(market, range.to);
+	const from = marketDayOnOrBefore(market, addDays(range.from, -1));
+	return from < to ? { from, to } : null;
 }
 
 /** A change to how many shares one holds: 2 for a 1:1 bonus or a split in two. */

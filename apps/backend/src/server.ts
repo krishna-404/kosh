@@ -21,6 +21,7 @@ import { underLock } from "@backend/cron_jobs/under_lock.cron";
 import { startEventBus } from "@backend/events/events.utils";
 import { classifyAgain } from "@backend/modules/imports/services/classify_again.imports.service";
 import { sealOldStatements } from "@backend/modules/imports/services/seal_files.imports.service";
+import { fillSectors } from "@backend/modules/imports/services/sectors.imports.service";
 import { syncNovuBridge } from "@backend/novu/bridge_sync";
 import { decideNovuSync, recordNovuSync } from "@backend/novu/sync_state";
 import { captureBackendException } from "@backend/utils/backend-error-tracking.utils";
@@ -33,6 +34,7 @@ import type {
 import { mainRequestDispatcher } from "./request_handlers/main.handler";
 
 const CLASSIFY_AGAIN_LOCK_KEY = 823_401_101_007n;
+const FILL_SECTORS_LOCK_KEY = 823_401_101_008n;
 
 logger.info({ isDev, isProd, isStaging, isTest }, "Environment:");
 logger.info(allowedOrigins, "Allowed Origins:");
@@ -168,6 +170,12 @@ try {
 	// Lines asked about before a rule for them existed: counted now, by one server.
 	void underLock(CLASSIFY_AGAIN_LOCK_KEY, "Ledger lines read again", () =>
 		classifyAgain(),
+	);
+	// Shares still without a sector take the one a holdings statement in names.
+	void underLock(
+		FILL_SECTORS_LOCK_KEY,
+		"Sectors from holdings statements",
+		() => fillSectors(),
 	);
 	void sealOldStatements().catch((error) =>
 		logger.error({ error }, "Could not seal old statements"),

@@ -23,6 +23,10 @@ export const useHoldings = (scope: Scope, includeSold = false) =>
 export const useMoves = (scope: Scope, range: DateRange | null = null) =>
 	useQuery(orpc.money.moves.queryOptions({ input: { scope, range }, placeholderData: keepPreviousData }));
 
+/** What is held now by sector, each against the main baseline over the span. */
+export const useSectors = (scope: Scope, span: Span = ALL_TIME) =>
+	useQuery(orpc.money.sectors.queryOptions({ input: { scope, ...span }, placeholderData: keepPreviousData }));
+
 /** Every script sold, against the same shares kept instead: what selling saved or cost. */
 export const useSold = (scope: Scope) =>
 	useQuery(orpc.money.sold.queryOptions({ input: { scope }, placeholderData: keepPreviousData }));

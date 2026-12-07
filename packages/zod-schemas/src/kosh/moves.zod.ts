@@ -28,7 +28,7 @@ export const movesInputZod = z.object({
 	range: dateRangeZod.nullable().default(null),
 });
 
-const scriptMoveZod = z.object({
+export const scriptMoveZod = z.object({
 	instrumentId: z.string(),
 	symbol: z.string(),
 	name: z.string(),

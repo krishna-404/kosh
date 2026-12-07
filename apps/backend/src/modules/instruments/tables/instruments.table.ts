@@ -33,6 +33,12 @@ export class InstrumentTable extends BaseTable {
 		/** The first and last day a price is held for. */
 		pricedFrom: t.date().nullable(),
 		pricedThrough: t.date().nullable(),
+		/**
+		 * The sector a broker's holdings statement files it under ("IT",
+		 * "FMCG"), as the broker writes it; the newest statement wins. Null
+		 * while no statement has named one (`imports/services/sectors.imports.service.ts`).
+		 */
+		sector: t.string(120).nullable(),
 
 		...t.timestampsAsNumbers(),
 	}));

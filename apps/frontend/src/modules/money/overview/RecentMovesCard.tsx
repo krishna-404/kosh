@@ -16,10 +16,11 @@ import { INFO } from "@frontend/copy/info.copy";
 import { MONEY } from "@frontend/copy/money.copy";
 import { scriptPath } from "@frontend/copy/nav.copy";
 import { OVERVIEW } from "@frontend/copy/overview.copy";
-import { type ComponentProps, type ReactNode, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Link as RouterLink } from "react-router";
 import { useBaseline } from "../baseline.queries";
 import { Explain } from "../components/Explain";
+import { Gap } from "../components/Gap";
 import { useSpan } from "../view.queries";
 import { shownScripts, spanWords } from "./moves.utils";
 import { largest, staleSx } from "./overview.utils";
@@ -52,42 +53,6 @@ const Figure = ({ label, children }: { label: ReactNode; children: ReactNode }) 
 		{children}
 	</Box>
 );
-
-/** A gap to the baseline with its direction in words: "1.7 pts behind". */
-const Gap = ({ value, figure, sx }: { value: number | null; figure?: boolean; sx?: ComponentProps<typeof Box>["sx"] }) => {
-	const behind = value !== null && value < 0;
-	const tone = value === null ? "plain" : behind ? "neg" : "pos";
-	return (
-		<Box
-			component="span"
-			sx={[
-				// A large figure puts its word on the next line when there is no room beside it.
-				{ display: "inline-flex", alignItems: "baseline", columnGap: 0.5, flexWrap: figure ? "wrap" : "nowrap" },
-				...(Array.isArray(sx) ? sx : [sx]),
-			]}
-		>
-			<Percent
-				value={value === null ? null : Math.abs(value)}
-				suffix=" pts"
-				tone={tone}
-				figure={figure}
-				sx={figure ? undefined : { fontWeight: "inherit" }}
-			/>
-			{value !== null && (
-				<Typography
-					component="span"
-					variant={figure ? "subtitle1" : "inherit"}
-					sx={(theme) => ({
-						fontWeight: figure ? 600 : "inherit",
-						color: behind ? theme.vars.palette.kosh.neg : theme.vars.palette.kosh.pos,
-					})}
-				>
-					{WORDS.gap(behind)}
-				</Typography>
-			)}
-		</Box>
-	);
-};
 
 /** One script: its own price move, how far that is from the baseline's, and what it did to what is held. */
 const Row = ({ script, max, search, phone }: { script: ScriptMove; max: number; search: string; phone: boolean }) => (
