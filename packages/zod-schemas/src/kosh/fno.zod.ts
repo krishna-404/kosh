@@ -20,6 +20,12 @@ const fnoYearZod = z.object({
 	net: z.string(),
 	/** Days with an F&O line in the ledger. */
 	days: z.number().int(),
+	/**
+	 * Some account with F&O that year is at a broker whose tax report Kosh
+	 * reads (Zerodha's Tax P&L), so the year's detail can be had by uploading
+	 * it. Dhan gives none: its years show the ledger's result alone.
+	 */
+	reportable: z.boolean(),
 	/** From the tax report, when one is in for the year; null otherwise. */
 	detail: z
 		.object({

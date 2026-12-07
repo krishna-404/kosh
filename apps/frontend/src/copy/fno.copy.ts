@@ -31,6 +31,8 @@ export const FNO = {
 	/** The ledger and the Tax P&L disagree for the year. */
 	disagrees: "The Tax P&L and the ledger don’t add up to the same — one of them may be missing lines.",
 	noDetail: "Upload this year’s Tax P&L to see which contracts made it up.",
+	/** A year at a broker with no tax report Kosh reads (Dhan). */
+	ledgerOnly: "From the ledger: the broker gives no report of which contracts made it up.",
 
 	onWhatTitle: "On what",
 	onWhatNote: "Profit or loss on each underlying’s contracts, before charges — from the Tax P&L.",

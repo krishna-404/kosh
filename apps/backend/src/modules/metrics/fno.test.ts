@@ -221,7 +221,15 @@ describe("F&O", () => {
 			netAllTime: "-1559.00",
 			first: "2024-05-16",
 			last: "2024-05-20",
-			years: [{ year: "2024-25", net: "-1559.00", days: 3, detail: null }],
+			years: [
+				{
+					year: "2024-25",
+					net: "-1559.00",
+					days: 3,
+					reportable: true,
+					detail: null,
+				},
+			],
 			yearsWithoutDetail: ["2024-25"],
 			accounts: [{ id: account, label: "Anil Zerodha", net: "-1559.00" }],
 		});

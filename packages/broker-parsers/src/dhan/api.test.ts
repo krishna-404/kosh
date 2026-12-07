@@ -224,6 +224,26 @@ describe("normaliseDhanLedger", () => {
 		expect(classifyDhanLedgerLine({ ...dp, debit: "0", credit: "14.75" }).classification).toBeNull();
 		expect(classifyDhanLedgerLine({ ...dp, voucherType: "Interest On Funds" }).classification).toBeNull();
 	});
+
+	it("keeps F&O's bills and square-off charges apart as F&O, by segment or by words", () => {
+		const rows = normaliseDhanLedger(real).rows;
+		const cash = rows[2] as (typeof rows)[number];
+		expect(cash.voucherType).toBe("Trades Executed");
+		const fno = (over: Partial<typeof cash>) => classifyDhanLedgerLine({ ...cash, ...over }).classification;
+		// The cash market's own bill stays a trade's money.
+		expect(fno({})).toBe("trade_settlement");
+		// A bill on the F&O segment, either way the money went.
+		expect(fno({ costCenter: "NSE_FNO" })).toBe("fno");
+		expect(fno({ costCenter: "BSE_FNO", debit: "800", credit: "0" })).toBe("fno");
+		// Said in the words when the exchange doesn't.
+		expect(fno({ particulars: "Trades Executed for the Day in Equity Derivatives" })).toBe("fno");
+		expect(fno({ voucherType: "Intraday Square Off Charges", costCenter: "NSE_FNO", debit: "23.6", credit: "0" })).toBe(
+			"fno",
+		);
+		// Money in or out of the account is that, whatever segment it names.
+		const deposit = rows[0] as (typeof rows)[number];
+		expect(classifyDhanLedgerLine({ ...deposit, costCenter: "NSE_FNO" }).classification).toBe("external_deposit");
+	});
 });
 
 describe("normaliseDhanHoldings", () => {

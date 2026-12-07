@@ -8,9 +8,15 @@ import type { LedgerClassification, LedgerLine } from "../rows.js";
  * 122 lines, every one of them covered here), plus the docs' own example
  * (`PAYIN`). Each rule also checks the direction, so a reversal — money
  * coming back on a charge, a deposit that went out — is not classified and
- * becomes a question. Anything else (an F&O or commodity line, interest, a
- * kind not seen yet) is a question too: never a catch-all guess, because a
- * wrongly classified flow silently skews XIRR.
+ * becomes a question. Anything else (a commodity line, interest, a kind not
+ * seen yet) is a question too: never a catch-all guess, because a wrongly
+ * classified flow silently skews XIRR.
+ *
+ * F&O (ADR-032): a day's bill or a square-off charge on the F&O segment —
+ * the line's exchange (`NSE_FNO`, `BSE_FNO`…) or its words ("…in Equity
+ * Derivatives", "F&O") say so — is F&O's money (`fno`), kept apart from the
+ * shares. No real F&O ledger has been seen yet: the segment names follow
+ * Dhan's API (`NSE_FNO`), and a line that does not fit stays a question.
  *
  * "Trades Executed" is the day's net bill for cash-market trades, charges
  * included: on the real ledger every one equalled that day's trades plus
@@ -50,10 +56,21 @@ const RULES: Rule[] = [
 	},
 ];
 
+/** The F&O segment, by the line's exchange or its words. */
+const FNO_SEGMENT = /^(NSE|BSE)_?(FNO|FO|DERIV)/i;
+const FNO_WORDS = /\b(equity\s+)?derivatives?\b|\bF\s*&\s*O\b|\bfutures?\s*(and|&)\s*options?\b/i;
+/** What an F&O day can put in the ledger: its bill, and a square-off charge. */
+const FNO_KINDS = /^(trades\s+executed|intraday\s+square\s*off\s+charges)$/i;
+
+const isFno = (line: LedgerLine): boolean =>
+	FNO_SEGMENT.test(line.costCenter.trim()) || FNO_WORDS.test(line.particulars);
+
 export function classifyDhanLedgerLine(line: LedgerLine): LedgerClassification {
 	const kind = line.voucherType.trim().replace(/\s+/g, " ");
 	const credit = Number(line.credit) > 0;
 	const debit = Number(line.debit) > 0;
+	if (FNO_KINDS.test(kind) && isFno(line))
+		return { classification: "fno", confidence: "high", rule: "dhan_fno" };
 	for (const rule of RULES) {
 		if (!rule.kind.test(kind)) continue;
 		if (rule.direction === "in" && (!credit || debit)) continue;

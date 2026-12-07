@@ -23,6 +23,9 @@ const financialYear = (date: string): string => {
 	return `${start}-${String((start + 1) % 100).padStart(2, "0")}`;
 };
 
+/** Brokers whose F&O tax report Kosh reads (Zerodha's Tax P&L). */
+const TAX_REPORT_BROKERS: ReadonlySet<string> = new Set(["zerodha"]);
+
 interface YearDetail {
 	to: string;
 	options: number;
@@ -40,7 +43,10 @@ export async function getFno(scopeInput: Scope, period: Period): Promise<Fno> {
 		s.fno.map((f) => ({ ...f, accountId: s.accountId })),
 	);
 	days.sort((a, b) => a.date.localeCompare(b.date));
-	const byYear = new Map<string, { net: number; days: Set<string> }>();
+	const byYear = new Map<
+		string,
+		{ net: number; days: Set<string>; accounts: Set<string> }
+	>();
 	const byAccount = new Map<string, number>();
 	let net = 0;
 	let netAllTime = 0;
@@ -51,8 +57,10 @@ export async function getFno(scopeInput: Scope, period: Period): Promise<Fno> {
 		const year = byYear.get(financialYear(d.date)) ?? {
 			net: 0,
 			days: new Set<string>(),
+			accounts: new Set<string>(),
 		};
 		year.net += d.amount;
+		year.accounts.add(d.accountId);
 		year.days.add(d.date);
 		byYear.set(financialYear(d.date), year);
 	}
@@ -117,16 +125,16 @@ export async function getFno(scopeInput: Scope, period: Period): Promise<Fno> {
 	const years = [...new Set([...byYear.keys(), ...detail.keys()])]
 		.sort()
 		.reverse();
-	const labels =
+	const named =
 		byAccount.size === 0
-			? new Map<string, string>()
-			: new Map(
-					(
-						await db.brokerAccounts
-							.where({ id: { in: [...byAccount.keys()] } })
-							.select("id", "label")
-					).map((a) => [a.id, a.label]),
-				);
+			? []
+			: await db.brokerAccounts
+					.where({ id: { in: [...byAccount.keys()] } })
+					.select("id", "label", "broker");
+	const labels = new Map(named.map((a) => [a.id, a.label]));
+	const reports = new Set(
+		named.filter((a) => TAX_REPORT_BROKERS.has(a.broker)).map((a) => a.id),
+	);
 
 	return {
 		scope: { label: scope.label, accounts: scope.accountIds.length },
@@ -144,6 +152,9 @@ export async function getFno(scopeInput: Scope, period: Period): Promise<Fno> {
 				year,
 				net: money(ledgerNet),
 				days: ledger?.days.size ?? 0,
+				reportable:
+					d !== undefined ||
+					[...(ledger?.accounts ?? [])].some((id) => reports.has(id)),
 				detail: d
 					? {
 							to: d.to,
@@ -167,7 +178,14 @@ export async function getFno(scopeInput: Scope, period: Period): Promise<Fno> {
 			.filter(([, amount]) => Math.abs(amount) >= 0.005)
 			.map(([kind, amount]) => ({ kind, amount: money(amount) }))
 			.sort((a, b) => Number(b.amount) - Number(a.amount)),
-		yearsWithoutDetail: [...byYear.keys()].filter((y) => !detail.has(y)).sort(),
+		// Only the years a report could fill: one at a broker that has none can't be asked for.
+		yearsWithoutDetail: [...byYear]
+			.filter(
+				([y, year]) =>
+					!detail.has(y) && [...year.accounts].some((id) => reports.has(id)),
+			)
+			.map(([y]) => y)
+			.sort(),
 		accounts: [...byAccount].map(([id, amount]) => ({
 			id,
 			label: labels.get(id) ?? "",

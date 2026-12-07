@@ -142,7 +142,7 @@ export const FnoCard = ({ fno, isPending, failed, onRetry, stale, sharesMade }: 
 									</Typography>
 								) : (
 									<Typography variant="caption" component="div">
-										{FNO.noDetail}
+										{y.reportable ? FNO.noDetail : FNO.ledgerOnly}
 									</Typography>
 								)}
 							</Box>
