@@ -129,7 +129,10 @@ Rules, enforced by `yarn lint:design` (blocking in CI):
 - Holdings' tabs (`?show=`): all, ahead, behind, sold, and periods — every
   script's gap to the main baseline over 1D–5Y side by side, the ones turning
   weaker first (`holdings/periods.utils.ts`, ADR-038). `/sectors` adds up what
-  is held by sector (`money.sectors`). A gap in points with its word is `Gap`
+  is held by sector (`money.sectors`). "Each share" / "By sector" (`sectors/GroupSwitch.tsx`,
+  remembered on the device by `use-by-sector.ts`) puts Holdings' rows and the Periods
+  grid under their sectors (`sectors/sector_groups.utils.ts`); a sector's line against its
+  index and the baseline is `SectorAgainst`. A gap in points with its word is `Gap`
   (`modules/money/components/Gap.tsx`).
 - Comparisons are against the person's main baseline: the server puts it
   first in `benchmarks`; words take its name from `useBaseline()`

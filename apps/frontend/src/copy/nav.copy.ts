@@ -18,6 +18,7 @@ export const NAV = {
 	sectionTeam: "Kosh’s team",
 	reviewActions: "Corporate actions",
 	feeds: "Data feeds",
+	sectorDesk: "Sectors and indices",
 	profile: "Profile and settings",
 	signOut: "Sign out",
 } as const;
@@ -38,6 +39,8 @@ export const ROUTES = {
 	reviewActions: "/superadmin/actions",
 	/** Kosh's team's view of every source and job. */
 	feeds: "/superadmin/feeds",
+	/** Kosh's team's desk for sectors: each sector's index, a share's sector. */
+	sectorDesk: "/superadmin/sectors",
 	profile: "/profile",
 	notifications: "/profile/notifications",
 } as const;

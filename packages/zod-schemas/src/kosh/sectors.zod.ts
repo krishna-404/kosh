@@ -1,12 +1,15 @@
 import { z } from "zod";
 import { moneyInputZod, returnsZod } from "./money.zod.js";
 import { movePeriodZod, scriptMoveZod } from "./moves.zod.js";
+import { sectorIndexZod } from "./sector_admin.zod.js";
 
 /**
  * What is held now, by sector, against the person's main baseline over the
- * header's period (or the days picked). A sector is the one a broker's
- * holdings statement files a share under, as the broker writes it; a share
- * no statement has named one for is in `unknown`.
+ * header's period (or the days picked). A sector is the one a superadmin
+ * chose for a share, else the one a broker's holdings statement files it
+ * under, as the broker writes it; a share with neither is in `unknown`. A
+ * sector is also compared with its own index, where Kosh has a fund
+ * tracking it (`index`).
  *
  * A sector's move is what the shares held in it now did over the days, put
  * together: their value now against their value at the period's start, at
@@ -18,6 +21,12 @@ import { movePeriodZod, scriptMoveZod } from "./moves.zod.js";
  */
 
 export const sectorsInputZod = moneyInputZod;
+
+const sectorScriptZod = scriptMoveZod.extend({
+	/** Its move less its sector's index's over the same days: below zero is behind. */
+	versusIndex: z.number().nullable(),
+});
+export type SectorScript = z.infer<typeof sectorScriptZod>;
 
 const sectorZod = z.object({
 	/** As the broker writes it ("IT", "FMCG"); null for the shares with no sector known. */
@@ -31,8 +40,20 @@ const sectorZod = z.object({
 	versus: z.number().nullable(),
 	/** What the move did to the shares held now. */
 	change: z.string().nullable(),
+	/**
+	 * What the sector is compared with besides the main baseline: a fund
+	 * tracking its NSE index; null when it has none (then only the baseline).
+	 */
+	index: sectorIndexZod
+		.extend({
+			/** The index fund's move over the same days. */
+			move: z.number().nullable(),
+			/** The sector's move less the index's: below zero is behind. */
+			versus: z.number().nullable(),
+		})
+		.nullable(),
 	/** Its scripts, weakest against the baseline first. */
-	scripts: z.array(scriptMoveZod),
+	scripts: z.array(sectorScriptZod),
 	ahead: z.number().int(),
 	behind: z.number().int(),
 });

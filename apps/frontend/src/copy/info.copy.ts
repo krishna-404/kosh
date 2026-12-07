@@ -117,7 +117,18 @@ export const INFO = {
 	sector: {
 		title: "Sector",
 		ask: "Where do sectors come from?",
-		body: "The sector your broker’s holdings statement puts each share in, in the broker’s own words. Kosh reads it from Zerodha’s holdings statement. A share no statement has named, such as a fund or a share held only with another broker, is under “No sector given”. Uploading a Zerodha holdings statement fills it in.",
+		body: "The sector your broker’s holdings statement puts each share in, in the broker’s own words. Kosh reads it from Zerodha’s holdings statement, and Kosh’s team corrects one now and then. A share no statement has named, such as a fund or a share held only with another broker, is under “No sector given”. Uploading a Zerodha holdings statement fills it in.",
+	},
+	sectorIndex: {
+		title: "A sector’s own index",
+		ask: "What is a sector compared with?",
+		body: "Besides your main comparison, each sector is set against the NSE index for that sector, such as NIFTY IT for IT shares. Kosh follows the index through a fund that tracks it, named after “through”. A sector with no such fund is compared with your main comparison alone.",
+		example: [
+			"Your IT shares went up 7.9% this month.",
+			"NIFTY IT went up 4% over the same days.",
+			"Your IT shares are 3.9 pts ahead of NIFTY IT.",
+		],
+		how: "The index’s move is its fund’s price change over the same days. A fund’s costs make it trail its index by a little each year.",
 	},
 	sectorMove: (b: BaselineWords): Note => ({
 		title: "Price change of a sector",

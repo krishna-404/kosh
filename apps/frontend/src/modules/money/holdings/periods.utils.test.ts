@@ -52,7 +52,9 @@ const period = (p: PeriodMoves["period"], from: string, versus: Record<string, n
 		move: gap,
 		versus: gap,
 		change: null,
+		sector: null,
 	})),
+	sectors: [],
 	ahead: 0,
 	behind: 0,
 });

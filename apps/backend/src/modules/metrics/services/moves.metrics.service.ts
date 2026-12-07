@@ -22,6 +22,7 @@ import {
 	loadSelection,
 	resolveScope,
 } from "./returns.metrics.service";
+import { groupBySector, together } from "./sectors.metrics";
 
 // How things moved (`money.moves`): over each rolling period the header
 // offers, and over the days picked by hand, for the selection and for each
@@ -70,9 +71,16 @@ export async function getMoves(
 		const core = coreReturns(selection, { from, to });
 		const moved = core.flows.reduce((sum, f) => sum + f.amount, 0);
 		const portfolioMove = core.twr?.cumulative ?? null;
-		const scripts: ScriptMove[] = movesOver(held, { from, to }, base).map(
-			({ sector: _sector, ...script }) => script,
-		);
+		const scripts: ScriptMove[] = movesOver(held, { from, to }, base);
+		const sectors = [...groupBySector(scripts)].map(([sector, list]) => {
+			const { value, move } = together(list);
+			return {
+				sector,
+				value: money(value),
+				move,
+				versus: move === null || base === null ? null : move - base,
+			};
+		});
 
 		result.periods.push({
 			period,
@@ -86,6 +94,7 @@ export async function getMoves(
 			},
 			baseline: base,
 			scripts,
+			sectors,
 			ahead: scripts.filter((s) => s.versus !== null && s.versus >= 0).length,
 			behind: scripts.filter((s) => s.versus !== null && s.versus < 0).length,
 		});

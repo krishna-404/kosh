@@ -15,6 +15,7 @@ import {
 	todayInIndia,
 } from "@backend/modules/metrics/services/dates.metrics";
 import { announceQuietly } from "@backend/modules/realtime/services/realtime.service";
+import { keepSectorIndices } from "@backend/modules/sectors/services/indices.sectors.service";
 import {
 	watchJob,
 	watchSource,
@@ -109,6 +110,9 @@ async function trackInstruments(): Promise<void> {
 	);
 	if (since)
 		for (const id of chosen) await trackFrom({ id }, addDays(since, -7));
+
+	// Each sector's yardstick, while anyone has traded a share in it.
+	await keepSectorIndices();
 }
 
 /** Track these instruments from `since`, unless already tracked from that day or earlier. */

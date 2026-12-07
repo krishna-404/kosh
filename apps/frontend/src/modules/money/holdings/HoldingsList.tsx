@@ -9,6 +9,7 @@ import type { Holding } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { HOLDINGS } from "@frontend/copy/holdings.copy";
 import { useBaseline } from "@frontend/modules/money/baseline.queries";
 import type { ReactNode } from "react";
+import type { HoldingSection } from "./HoldingsTable";
 import { handValueWords, heldInWords, holdingPath, pointsOf } from "./holdings.utils";
 import { linkedRow, RowLink } from "./RowLink";
 
@@ -20,6 +21,10 @@ interface HoldingsListProps {
 	/** The scope, as a query string, carried to each script's page. */
 	search: string;
 	footer: ReactNode;
+	/** The rows under headings (by sector) instead of `rows` alone. */
+	sections?: readonly HoldingSection[];
+	/** A muted line under a script's name. */
+	noteOf?: (holding: Holding) => ReactNode;
 }
 
 /**
@@ -27,12 +32,20 @@ interface HoldingsListProps {
  * left; how far ahead or behind the baseline it is, in points and in rupees, on
  * the right. The row opens the script.
  */
-export const HoldingsList = ({ rows, shortNameOf, search, footer }: HoldingsListProps) => {
+export const HoldingsList = ({ rows, shortNameOf, search, footer, sections, noteOf }: HoldingsListProps) => {
 	const b = useBaseline().short;
 	return (
 	<Box>
+		{(sections ?? [{ key: "", header: null, rows }]).map((section) => (
+		<Box key={section.key} component="section">
+		{section.header && (
+			<Box sx={(theme) => ({ px: 2, py: 1.25, bgcolor: theme.vars.palette.kosh.surface2, borderTop: `1px solid ${theme.vars.palette.kosh.line}` })}>
+				{section.header}
+			</Box>
+		)}
 		<Box component="ul" aria-label={HOLDINGS.tableLabel(b)} sx={{ listStyle: "none", m: 0, p: 0 }}>
-			{rows.map((holding) => {
+			{section.rows.map((holding) => {
+				const note = noteOf?.(holding);
 				const points = pointsOf(holding);
 				const line = [
 					holding.sold ? null : formatMoney(holding.value),
@@ -77,6 +90,11 @@ export const HoldingsList = ({ rows, shortNameOf, search, footer }: HoldingsList
 							>
 								{line.join(" · ")}
 							</Typography>
+							{note && (
+								<Typography variant="caption" component="div" sx={{ color: "text.secondary" }}>
+									{note}
+								</Typography>
+							)}
 						</Box>
 						<Box sx={{ textAlign: "right", flex: "none" }}>
 							{holding.effect === null ? (
@@ -113,6 +131,8 @@ export const HoldingsList = ({ rows, shortNameOf, search, footer }: HoldingsList
 				);
 			})}
 		</Box>
+		</Box>
+		))}
 		{footer}
 	</Box>
 	);

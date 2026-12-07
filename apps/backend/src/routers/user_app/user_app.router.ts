@@ -16,6 +16,7 @@ import { handoverRouter } from "@backend/modules/portfolio/handover.router";
 import { portfolioRouter } from "@backend/modules/portfolio/portfolio.router";
 import { questionsRouter } from "@backend/modules/questions/questions.router";
 import { realtimeRouter } from "@backend/modules/realtime/realtime.router";
+import { sectorsRouter } from "@backend/modules/sectors/sectors.router";
 import { teamRouter } from "@backend/modules/team/team.router";
 import { meRouter } from "@backend/modules/users/me.user_app.router";
 import { rpcPublicProcedure } from "@backend/procedures/public.procedure";
@@ -71,6 +72,7 @@ export const userAppRouter = {
 	questions: questionsRouter,
 	realtime: realtimeRouter,
 	team: teamRouter,
+	sectors: sectorsRouter,
 };
 
 export type UserAppRouter = RouterClient<typeof userAppRouter>;

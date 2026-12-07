@@ -42,6 +42,8 @@ export interface PeriodRow {
 	instrumentId: string;
 	symbol: string;
 	name: string;
+	/** The sector it is in; null when none is known. */
+	sector: string | null;
 	/** Held now, at the latest price. */
 	value: string;
 	/** Points ahead of (above zero) or behind the baseline, per period shown. */
@@ -93,6 +95,7 @@ export const periodRows = (moves: Moves): { columns: Column[]; rows: PeriodRow[]
 				instrumentId: script.instrumentId,
 				symbol: script.symbol,
 				name: script.name,
+				sector: script.sector,
 				value: script.value,
 				gaps: {},
 				trend: "unknown" as Trend,
@@ -102,21 +105,20 @@ export const periodRows = (moves: Moves): { columns: Column[]; rows: PeriodRow[]
 		}
 	}
 	const list = [...rows.values()].map((row) => ({ ...row, trend: trendOf(row.gaps, columns) }));
-	const month = (row: PeriodRow) => row.gaps["1m"] ?? null;
-	list.sort((a, b) => {
-		const byTrend = TREND_ORDER[a.trend] - TREND_ORDER[b.trend];
-		if (byTrend !== 0) return byTrend;
-		// Within a trend, the furthest behind over the last month first.
-		const x = month(a);
-		const y = month(b);
-		if (x !== y) {
-			if (x === null) return 1;
-			if (y === null) return -1;
-			return x - y;
-		}
-		return a.symbol.localeCompare(b.symbol);
-	});
+	list.sort((a, b) => trendRank(a, b) || a.symbol.localeCompare(b.symbol));
 	return { columns, rows: list };
+};
+
+/** Turning weaker first, steady ahead last; within a trend, the furthest behind over the last month first. */
+export const trendRank = (a: { trend: Trend; gaps: Gaps }, b: { trend: Trend; gaps: Gaps }): number => {
+	const byTrend = TREND_ORDER[a.trend] - TREND_ORDER[b.trend];
+	if (byTrend !== 0) return byTrend;
+	const x = a.gaps["1m"] ?? null;
+	const y = b.gaps["1m"] ?? null;
+	if (x === y) return 0;
+	if (x === null) return 1;
+	if (y === null) return -1;
+	return x - y;
 };
 
 /** How many rows are turning weaker. */

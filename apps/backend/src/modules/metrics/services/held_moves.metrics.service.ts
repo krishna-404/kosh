@@ -3,6 +3,7 @@ import {
 	type CloseSeries,
 	loadCloses,
 } from "@backend/modules/market-data/services/prices.market.service";
+import { sectorOf } from "@backend/modules/sectors/lib/sector_of.sectors";
 import type { ScriptMove } from "@connected-repo/zod-schemas/kosh/moves.zod";
 import { addDays, money } from "./dates.metrics";
 import { priceMove, type ShareFactor } from "./moves.metrics";
@@ -19,16 +20,11 @@ interface HeldScript {
 	id: string;
 	symbol: string;
 	name: string;
-	/** As a holdings statement names it; null when none has. */
+	/** A superadmin's choice, else its holdings statement's; null when neither names one. */
 	sector: string | null;
 	quantity: number;
 	closes: CloseSeries | undefined;
 	factors: ShareFactor[];
-}
-
-/** A script's move over some days, with its sector. */
-export interface HeldMove extends ScriptMove {
-	sector: string | null;
 }
 
 /** Every script the selection holds now, with its closes from `from` on (and a little before). */
@@ -55,13 +51,13 @@ export async function loadHeldScripts(
 		loadCloses(ids, addDays(from, -14)),
 		db.instruments
 			.where({ id: { in: ids } })
-			.select("id", "symbolCanonical", "name", "sector"),
+			.select("id", "symbolCanonical", "name", "sector", "sectorChosen"),
 	]);
 	return instruments.map((i) => ({
 		id: i.id,
 		symbol: i.symbolCanonical,
 		name: i.name,
-		sector: i.sector,
+		sector: sectorOf(i),
 		quantity: held.get(i.id) ?? 0,
 		closes: closes.get(i.id),
 		factors: [...(factors.get(i.id)?.values() ?? [])],
@@ -78,8 +74,8 @@ export function movesOver(
 	scripts: readonly HeldScript[],
 	span: { from: string; to: string } | null,
 	base: number | null,
-): HeldMove[] {
-	const out: HeldMove[] = [];
+): ScriptMove[] {
+	const out: ScriptMove[] = [];
 	for (const s of scripts) {
 		const price = s.closes?.closes.at(-1);
 		// Held now, priced at the latest close.

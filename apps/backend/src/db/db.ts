@@ -36,6 +36,7 @@ import { AccountGroupTable } from "@backend/modules/portfolio/tables/account_gro
 import { BrokerAccountTable } from "@backend/modules/portfolio/tables/broker_accounts.table";
 import { HandoverTable } from "@backend/modules/portfolio/tables/handovers.table";
 import { PersonTable } from "@backend/modules/portfolio/tables/persons.table";
+import { SectorIndexTable } from "@backend/modules/sectors/tables/sector_indices.table";
 import { SubscriptionsTable } from "@backend/modules/subscriptions/tables/subscriptions.table";
 import { FeatureFlagTable } from "@backend/modules/system/tables/feature_flags.table";
 import { RateLimitTable } from "@backend/modules/system/tables/rate_limits.table";
@@ -72,6 +73,7 @@ export const db = orchidORM(
 		sourceHealth: SourceHealthTable,
 		teamDigests: TeamDigestsTable,
 		instruments: InstrumentTable,
+		sectorIndices: SectorIndexTable,
 		marketState: MarketStateTable,
 		priceBars: PriceBarTable,
 		providerPayloads: ProviderPayloadTable,

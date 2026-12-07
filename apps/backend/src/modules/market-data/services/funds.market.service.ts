@@ -72,6 +72,18 @@ export async function searchFunds(
 		.map(({ code, name }) => ({ code, name }));
 }
 
+/** Every scheme in AMFI's list whose name has each of `words`; null when the list cannot be had. */
+export async function fundsNamed(
+	words: readonly string[],
+): Promise<{ code: string; name: string }[] | null> {
+	const list = await amfiList([]);
+	if (!list) return null;
+	const lower = words.map((w) => w.toLowerCase());
+	return amfiSchemes(list)
+		.filter((s) => lower.every((w) => s.name.toLowerCase().includes(w)))
+		.map(({ code, name }) => ({ code, name }));
+}
+
 /**
  * The instrument for an AMFI scheme, made if Kosh has none yet, and tracked
  * from `since` so the next market sync fetches its NAV history. Null when

@@ -21,6 +21,7 @@ import { AboutScriptCard, HeldInCard } from "@frontend/modules/money/holdings/Sc
 import { ScriptFigures } from "@frontend/modules/money/holdings/ScriptFigures";
 import { useScript } from "@frontend/modules/money/money.queries";
 import { EVERYTHING, useScope } from "@frontend/modules/money/scope";
+import { ScriptSector } from "@frontend/modules/money/sectors/ScriptSector";
 import { Link as RouterLink, useLocation, useParams } from "react-router";
 
 /**
@@ -93,7 +94,12 @@ export default function ScriptPage() {
 
 	const { holding, history, chart } = data;
 	const { buys, sells } = tradeCounts(history);
-	const figures = <ScriptFigures holding={holding} buys={buys} sells={sells} />;
+	const figures = (
+		<>
+			<ScriptFigures holding={holding} buys={buys} sells={sells} />
+			<ScriptSector instrumentId={holding.instrumentId} scope={scope} />
+		</>
+	);
 	const sameMoney = <SameMoneyCard holding={holding} />;
 	const price = <PriceCard name={holding.name} chart={chart} />;
 	const heldIn = <HeldInCard heldIn={holding.heldIn} />;

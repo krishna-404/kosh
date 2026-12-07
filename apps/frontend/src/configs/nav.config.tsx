@@ -66,6 +66,7 @@ const navSections: NavSection[] = [
 				reviewersOnly: true,
 			},
 			{ label: NAV.feeds, path: ROUTES.feeds, icon: <IconRefresh />, reviewersOnly: true },
+			{ label: NAV.sectorDesk, path: ROUTES.sectorDesk, icon: <IconSectors />, reviewersOnly: true },
 		],
 	},
 ];

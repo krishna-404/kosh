@@ -48,7 +48,12 @@ import { SoldView } from "@frontend/modules/money/holdings/SoldView";
 import { SortMenu } from "@frontend/modules/money/holdings/SortMenu";
 import { useListView } from "@frontend/modules/money/holdings/useListView";
 import { useHoldings, useSold } from "@frontend/modules/money/money.queries";
+import { staleSx } from "@frontend/modules/money/overview/overview.utils";
 import { EVERYTHING, useScope } from "@frontend/modules/money/scope";
+import { GroupSwitch } from "@frontend/modules/money/sectors/GroupSwitch";
+import { useBySector } from "@frontend/modules/money/sectors/use-by-sector";
+import { useSectorSections } from "@frontend/modules/money/sectors/useSectorSections";
+import { useSpan } from "@frontend/modules/money/view.queries";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useBaseline } from "../baseline.queries";
@@ -78,6 +83,8 @@ export default function HoldingsPage() {
 	const [sortAnchor, setSortAnchor] = useState<HTMLElement | null>(null);
 	const [scopeGone, setScopeGone] = useState(false);
 	const baseline = useBaseline();
+	const [bySector, setBySector] = useBySector();
+	const span = useSpan();
 
 	const holdings = useHoldings(scope);
 	const sold = useSold(scope);
@@ -110,7 +117,9 @@ export default function HoldingsPage() {
 	const kind = phone && parts.some((part) => part.assetClass === kindChoice) ? kindChoice : "all";
 	const sort = chosenSort ?? defaultSort(standing);
 	const filtered = sortHoldings(filterHoldings(all, standing, kind), sort);
-	const rows = filtered.slice(0, visibleCount(filtered.length, expanded));
+	// By sector, every row shows: a sector cut short would mislead.
+	const rows = bySector ? filtered : filtered.slice(0, visibleCount(filtered.length, expanded));
+	const grouped = useSectorSections(rows, scope, span, bySector && !showSold && !showPeriods);
 	const soldScripts = sold.data?.scripts;
 	/** Sold outright: no longer among the held scripts. */
 	const soldOut = soldScripts?.filter((script) => !script.stillHeld).length ?? 0;
@@ -285,10 +294,12 @@ export default function HoldingsPage() {
 						/>
 					)}
 
+					{!showSold && <GroupSwitch value={bySector} onChange={setBySector} phone={phone} />}
+
 					{showSold ? (
 						<SoldView scope={scope} search={search} />
 					) : showPeriods ? (
-						<PeriodsView scope={scope} search={search} phone={phone} />
+						<PeriodsView scope={scope} search={search} phone={phone} bySector={bySector} />
 					) : filtered.length === 0 ? (
 						<SectionCard>
 							<NothingMatches
@@ -302,13 +313,21 @@ export default function HoldingsPage() {
 							/>
 						</SectionCard>
 					) : (
-						<SectionCard padding="none" sx={{ overflow: "hidden" }}>
+						<SectionCard padding="none" sx={[{ overflow: "hidden" }, staleSx(grouped.isPlaceholderData)]}>
+							{grouped.caption && (
+								<Typography variant="caption" component="p" sx={{ px: 2.5, py: 1.25, m: 0 }}>
+									{grouped.caption}
+									<Explain {...INFO.sectorIndex} />
+								</Typography>
+							)}
 							{phone ? (
 								<HoldingsList
 									rows={rows}
 									shortNameOf={(account) => firstNames.get(account.accountId) ?? account.label}
 									search={search}
 									footer={footer}
+									sections={grouped.sections}
+									noteOf={grouped.noteOf}
 								/>
 							) : (
 								<HoldingsTable
@@ -318,6 +337,8 @@ export default function HoldingsPage() {
 									onSort={(key) => setChosenSort(nextSort(sort, key))}
 									search={search}
 									footer={footer}
+									sections={grouped.sections}
+									noteOf={grouped.noteOf}
 								/>
 							)}
 						</SectionCard>

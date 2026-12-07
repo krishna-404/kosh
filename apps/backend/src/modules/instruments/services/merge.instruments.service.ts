@@ -155,6 +155,8 @@ async function fold(survivorId: string, otherId: string): Promise<void> {
 		await db.priceBars.where({ instrumentId: otherId }).delete();
 
 		await db.instrumentAliases.where({ instrumentId: otherId }).update(moved);
+		// A sector compared with the other is compared with the survivor.
+		await db.sectorIndices.where({ instrumentId: otherId }).update(moved);
 		if (other.isin && other.isin !== survivor.isin) {
 			const oldIsin = {
 				instrumentId: survivorId,

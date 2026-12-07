@@ -12,6 +12,7 @@ import { INFO } from "@frontend/copy/info.copy";
 import { MONEY } from "@frontend/copy/money.copy";
 import { scriptPath } from "@frontend/copy/nav.copy";
 import { PERIODS_VIEW } from "@frontend/copy/periods.copy";
+import { SECTORS } from "@frontend/copy/sectors.copy";
 import { VIEW } from "@frontend/copy/view.copy";
 import { errorWords } from "@frontend/modules/access/people.utils";
 import { useMemo } from "react";
@@ -20,6 +21,7 @@ import { Explain } from "../components/Explain";
 import { Gap } from "../components/Gap";
 import { useMoves } from "../money.queries";
 import { staleSx } from "../overview/overview.utils";
+import { type PeriodGroup, periodGroups } from "../sectors/sector_groups.utils";
 import { useSpan } from "../view.queries";
 import { type Column, countTurning, type PeriodRow, periodRows } from "./periods.utils";
 import { linkedRow, RowLink } from "./RowLink";
@@ -46,6 +48,8 @@ interface PeriodsViewProps {
 	/** The scope and tab, as a query string, carried to each script's page. */
 	search: string;
 	phone: boolean;
+	/** The scripts under their sectors, each sector with its own gaps. */
+	bySector: boolean;
 }
 
 /**
@@ -54,11 +58,18 @@ interface PeriodsViewProps {
  * main baseline's over the same days. The ones turning weaker — ahead over
  * the long run, behind lately — come first and say so (`periods.utils.ts`).
  */
-export const PeriodsView = ({ scope, search, phone }: PeriodsViewProps) => {
+export const PeriodsView = ({ scope, search, phone, bySector }: PeriodsViewProps) => {
 	const baseline = useBaseline();
 	const span = useSpan();
 	const moves = useMoves(scope, span.range);
-	const laid = useMemo(() => (moves.data ? periodRows(moves.data) : null), [moves.data]);
+	const laid = useMemo(() => {
+		if (!moves.data) return null;
+		const { columns, rows } = periodRows(moves.data);
+		const groups: readonly PeriodGroup[] = bySector
+			? periodGroups(moves.data, columns, rows)
+			: [{ sector: null, gaps: {}, trend: "unknown", rows }];
+		return { columns, rows, groups };
+	}, [moves.data, bySector]);
 
 	if (moves.isPending) return <Skeleton variant="rounded" height={420} sx={{ borderRadius: 2.5 }} />;
 	if (moves.isError || !moves.data || !laid)
@@ -75,7 +86,7 @@ export const PeriodsView = ({ scope, search, phone }: PeriodsViewProps) => {
 			</Banner>
 		);
 
-	const { columns, rows } = laid;
+	const { columns, rows, groups } = laid;
 	const to = moves.data.periods[0]?.to;
 	const turning = countTurning(rows);
 	return (
@@ -108,7 +119,14 @@ export const PeriodsView = ({ scope, search, phone }: PeriodsViewProps) => {
 								{WORDS.scrollHint}
 							</Typography>
 						)}
-						<Table columns={columns} rows={rows} search={search} phone={phone} label={WORDS.tableLabel(baseline.name)} />
+						<Table
+							columns={columns}
+							groups={groups}
+							headed={bySector}
+							search={search}
+							phone={phone}
+							label={WORDS.tableLabel(baseline.name)}
+						/>
 					</>
 				)}
 			</SectionCard>
@@ -118,13 +136,15 @@ export const PeriodsView = ({ scope, search, phone }: PeriodsViewProps) => {
 
 interface TableProps {
 	columns: readonly Column[];
-	rows: readonly PeriodRow[];
+	groups: readonly PeriodGroup[];
+	/** Each group under a heading row of its own (by sector). */
+	headed: boolean;
 	search: string;
 	phone: boolean;
 	label: string;
 }
 
-const Table = ({ columns, rows, search, phone, label }: TableProps) => (
+const Table = ({ columns, groups, headed, search, phone, label }: TableProps) => (
 	<Box sx={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
 		<Box role="table" aria-label={label} sx={{ minWidth: "max-content", width: "100%" }}>
 			<Box role="rowgroup">
@@ -159,12 +179,52 @@ const Table = ({ columns, rows, search, phone, label }: TableProps) => (
 					))}
 				</Box>
 			</Box>
-			<Box role="rowgroup">
-				{rows.map((row) => (
-					<Row key={row.instrumentId} row={row} columns={columns} search={search} phone={phone} />
-				))}
+			{groups.map((group) => (
+				<Box role="rowgroup" key={group.sector ?? ""}>
+					{headed && <GroupRow group={group} columns={columns} phone={phone} />}
+					{group.rows.map((row) => (
+						<Row key={row.instrumentId} row={row} columns={columns} search={search} phone={phone} />
+					))}
+				</Box>
+			))}
+		</Box>
+	</Box>
+);
+
+/** A sector's heading row: its name, and its own gap over each period (none for the shares in no sector). */
+const GroupRow = ({ group, columns, phone }: { group: PeriodGroup; columns: readonly Column[]; phone: boolean }) => (
+	<Box
+		role="row"
+		sx={[
+			grid(columns.length, phone),
+			(theme) => ({
+				minHeight: 48,
+				py: 0.75,
+				bgcolor: theme.vars.palette.kosh.surface2,
+				borderTop: `1px solid ${theme.vars.palette.kosh.line}`,
+			}),
+		]}
+	>
+		<Box role="rowheader" sx={[{ minWidth: 0 }, pinned(phone)]}>
+			<Box sx={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 0.25 }}>
+				<Typography variant="subtitle2" component="span">
+					{group.sector ?? SECTORS.notKnown}
+				</Typography>
+				{group.trend === "turning" && (
+					<Tag tone="bad" icon={<IconAlert />}>
+						{WORDS.trend.turning}
+					</Tag>
+				)}
 			</Box>
 		</Box>
+		{columns.map((c) => {
+			const gap = group.sector === null ? null : (group.gaps[c.period] ?? null);
+			return (
+				<Box key={c.period} role="cell" sx={{ textAlign: "right", fontSize: "0.8125rem", fontWeight: 700 }}>
+					{gap !== null && <Gap value={gap} stacked />}
+				</Box>
+			);
+		})}
 	</Box>
 );
 

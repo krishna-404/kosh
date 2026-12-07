@@ -5,8 +5,7 @@ import { IconChevronDown } from "@connected-repo/ui-mui/kosh/icons";
 import { Money, Percent } from "@connected-repo/ui-mui/kosh/Money";
 import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
-import type { ScriptMove } from "@connected-repo/zod-schemas/kosh/moves.zod";
-import type { Sector, Sectors } from "@connected-repo/zod-schemas/kosh/sectors.zod";
+import type { Sector, SectorScript, Sectors } from "@connected-repo/zod-schemas/kosh/sectors.zod";
 import { INFO } from "@frontend/copy/info.copy";
 import { scriptPath } from "@frontend/copy/nav.copy";
 import { SECTORS } from "@frontend/copy/sectors.copy";
@@ -17,6 +16,7 @@ import { Explain } from "../components/Explain";
 import { Gap } from "../components/Gap";
 import { spanWords } from "../overview/moves.utils";
 import { largest } from "../overview/overview.utils";
+import { Against, SectorAgainst } from "./Against";
 
 /** Name, bar, price change, the gap in words, rupees — the header and every row share it. */
 const columns = (phone: boolean): string =>
@@ -132,6 +132,7 @@ export const SectorsCard = ({ sectors, search, phone }: SectorsCardProps) => {
 					</Box>
 					<Typography variant="caption" component="p" sx={{ px: 2.5, py: 1.5, m: 0 }}>
 						{SECTORS.notCounted} {SECTORS.fromStatements}
+						<Explain {...INFO.sectorIndex} />
 					</Typography>
 				</Box>
 			)}
@@ -186,6 +187,11 @@ const SectorRow = ({ sector, max, open, onToggle, search, phone }: SectorRowProp
 							<Percent value={sector.share} sx={{ fontSize: "inherit", color: "inherit" }} /> {SECTORS.shareOf} ·{" "}
 							{SECTORS.scripts(sector.scripts.length)}
 						</Typography>
+						{sector.index && (
+							<Typography variant="caption" component="div">
+								<SectorAgainst figures={sector} through />
+							</Typography>
+						)}
 					</Box>
 				</Box>
 				<Figures move={sector.move} versus={sector.versus} change={sector.change} max={max} phone={phone} />
@@ -203,7 +209,14 @@ const SectorRow = ({ sector, max, open, onToggle, search, phone }: SectorRowProp
 					})}
 				>
 					{sector.scripts.map((script) => (
-						<ScriptRow key={script.instrumentId} script={script} max={max} search={search} phone={phone} />
+						<ScriptRow
+							key={script.instrumentId}
+							script={script}
+							indexName={sector.index?.name ?? null}
+							max={max}
+							search={search}
+							phone={phone}
+						/>
 					))}
 				</Box>
 			)}
@@ -211,7 +224,16 @@ const SectorRow = ({ sector, max, open, onToggle, search, phone }: SectorRowProp
 	);
 };
 
-const ScriptRow = ({ script, max, search, phone }: { script: ScriptMove; max: number; search: string; phone: boolean }) => (
+interface ScriptRowProps {
+	script: SectorScript;
+	/** Its sector's index, when it has one. */
+	indexName: string | null;
+	max: number;
+	search: string;
+	phone: boolean;
+}
+
+const ScriptRow = ({ script, indexName, max, search, phone }: ScriptRowProps) => (
 	<li>
 		<ButtonBase
 			component={RouterLink}
@@ -230,6 +252,11 @@ const ScriptRow = ({ script, max, search, phone }: { script: ScriptMove; max: nu
 				<Typography variant="caption" component="div">
 					<Money value={script.value} sx={{ fontSize: "inherit", color: "inherit" }} />
 				</Typography>
+				{indexName && (
+					<Typography variant="caption" component="div">
+						<Against name={indexName} value={script.versusIndex} />
+					</Typography>
+				)}
 			</Box>
 			<Figures move={script.move} versus={script.versus} change={script.change} max={max} phone={phone} />
 		</ButtonBase>

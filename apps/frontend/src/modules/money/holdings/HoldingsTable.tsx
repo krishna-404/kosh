@@ -52,6 +52,17 @@ interface HoldingsTableProps {
 	search: string;
 	/** "Showing 9 of 41", the sold checkbox, "Show all". */
 	footer: ReactNode;
+	/** The rows under headings (by sector) instead of `rows` alone. */
+	sections?: readonly HoldingSection[];
+	/** A muted line under a script's name. */
+	noteOf?: (holding: Holding) => ReactNode;
+}
+
+/** Rows under a heading of their own, inside one table. */
+export interface HoldingSection {
+	key: string;
+	header: ReactNode;
+	rows: readonly Holding[];
 }
 
 /**
@@ -60,7 +71,7 @@ interface HoldingsTableProps {
  * grid with table roles, so the whole row can be one link and it still reads
  * row by row, column by column.
  */
-export const HoldingsTable = ({ rows, largestGap, sort, onSort, search, footer }: HoldingsTableProps) => {
+export const HoldingsTable = ({ rows, largestGap, sort, onSort, search, footer, sections, noteOf }: HoldingsTableProps) => {
 	const baseline = useBaseline();
 	return (
 	<Box>
@@ -109,11 +120,32 @@ export const HoldingsTable = ({ rows, largestGap, sort, onSort, search, footer }
 					/>
 				</Box>
 			</Box>
-			<Box role="rowgroup">
-				{rows.map((holding) => (
-					<HoldingRow key={holding.instrumentId} holding={holding} largestGap={largestGap} search={search} />
-				))}
-			</Box>
+			{(sections ?? [{ key: "", header: null, rows }]).map((section) => (
+				<Box role="rowgroup" key={section.key}>
+					{section.header && (
+						<Box
+							role="row"
+							sx={(theme) => ({
+								px: 2.5,
+								py: 1.25,
+								borderTop: `1px solid ${theme.vars.palette.kosh.line}`,
+								bgcolor: theme.vars.palette.kosh.surface2,
+							})}
+						>
+							<Box role="cell">{section.header}</Box>
+						</Box>
+					)}
+					{section.rows.map((holding) => (
+						<HoldingRow
+							key={holding.instrumentId}
+							holding={holding}
+							largestGap={largestGap}
+							search={search}
+							note={noteOf?.(holding)}
+						/>
+					))}
+				</Box>
+			))}
 		</Box>
 		{footer}
 	</Box>
@@ -173,9 +205,10 @@ interface HoldingRowProps {
 	holding: Holding;
 	largestGap: number;
 	search: string;
+	note?: ReactNode;
 }
 
-const HoldingRow = ({ holding, largestGap, search }: HoldingRowProps) => {
+const HoldingRow = ({ holding, largestGap, search, note }: HoldingRowProps) => {
 	const b = useBaseline().short;
 	const heldIn = heldInWords(holding.heldIn) ?? HOLDINGS.notHeldNow;
 	const points = pointsOf(holding);
@@ -209,6 +242,11 @@ const HoldingRow = ({ holding, largestGap, search }: HoldingRowProps) => {
 					{KIND_OF_ONE[holding.assetClass]}
 					<Box component="span" sx={{ display: { md: "inline", lg: "none" } }}>{` · ${heldIn}`}</Box>
 				</Typography>
+				{note && (
+					<Typography variant="caption" component="div" sx={{ color: "text.secondary" }}>
+						{note}
+					</Typography>
+				)}
 			</Box>
 			<Box role="cell" sx={[wideOnly, { minWidth: 0 }]}>
 				<Typography variant="body2" sx={{ color: "text.secondary", overflowWrap: "anywhere" }}>

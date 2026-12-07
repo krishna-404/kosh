@@ -1,3 +1,5 @@
+import { loadCloses } from "@backend/modules/market-data/services/prices.market.service";
+import { indicesFor } from "@backend/modules/sectors/services/indices.sectors.service";
 import type {
 	DateRange,
 	Period,
@@ -6,7 +8,7 @@ import type {
 import type { MovePeriod } from "@connected-repo/zod-schemas/kosh/moves.zod";
 import type { Sectors } from "@connected-repo/zod-schemas/kosh/sectors.zod";
 import { loadBenchmarks } from "./benchmarks.metrics.service";
-import { money } from "./dates.metrics";
+import { addDays, money } from "./dates.metrics";
 import { loadHeldScripts, movesOver } from "./held_moves.metrics.service";
 import {
 	latestMarketDay,
@@ -15,12 +17,37 @@ import {
 	rangeSpan,
 } from "./moves.metrics";
 import { loadSelection, resolveScope } from "./returns.metrics.service";
-import { bySector } from "./sectors.metrics";
+import { bySector, type IndexMove } from "./sectors.metrics";
 
 // The Sectors page (`money.sectors`): every script held now, added up by the
 // sector its holdings statement files it under, each sector's move over the
 // header's period (or the days picked) against the main baseline over the
-// same days. The weakest sector first.
+// same days, and with its own index where it has one. The weakest sector first.
+
+/** Each sector's index and its move over the days (none without days). */
+async function indexMoves(
+	sectors: readonly string[],
+	span: { from: string; to: string } | null,
+): Promise<Map<string, IndexMove>> {
+	const indices = await indicesFor(sectors);
+	const closes = span
+		? await loadCloses(
+				[...new Set([...indices.values()].map((i) => i.instrumentId))],
+				addDays(span.from, -14),
+			)
+		: new Map();
+	return new Map(
+		[...indices].map(([sector, index]) => [
+			sector,
+			{
+				index,
+				move: span
+					? priceMove(closes.get(index.instrumentId), span.from, span.to, [])
+					: null,
+			},
+		]),
+	);
+}
 
 export async function getSectors(
 	scopeInput: Scope,
@@ -51,8 +78,13 @@ export async function getSectors(
 			? []
 			: await loadHeldScripts(selection, span?.from ?? selection.today);
 	const base = span ? priceMove(market, span.from, span.to, []) : null;
+	const moves = movesOver(held, span, base);
+	const indices = await indexMoves(
+		[...new Set(moves.flatMap((m) => (m.sector ? [m.sector] : [])))],
+		span,
+	);
 	// No days to measure: the values and shares still stand, the moves do not.
-	const grouped = bySector(movesOver(held, span, base), base);
+	const grouped = bySector(moves, base, indices);
 
 	return {
 		scope: {

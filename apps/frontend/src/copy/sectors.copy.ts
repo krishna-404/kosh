@@ -23,8 +23,22 @@ export const SECTORS = {
 	/** "4 scripts", "1 script". */
 	scripts: (count: number): string => (count === 1 ? "1 script" : `${count} scripts`),
 	unknown: "No sector given",
+	/** "NIFTY IT (through Some Nifty IT ETF)", or the fund's own name when it stands for no index. */
+	indexName: (index: { name: string; through: string | null }): string =>
+		index.through ? `${index.name} (through ${index.through})` : index.name,
+	/** Before a gap: "Against NIFTY IT" → "Against NIFTY IT: 3.9 pts ahead". */
+	against: (name: string): string => `Against ${name}:`,
+	/** The Holdings switch between one row per share and shares under their sectors. */
+	groupLabel: "Show your scripts",
+	group: { each: "Each share", bySector: "By sector" },
+	/** In a sector's heading: "₹75,500 · price change +7.9%". */
+	moveWord: "price change",
+	/** Shares in no sector, last when grouped. */
+	notKnown: "Sector not known",
+	/** A script's page: "In IT." before how it did against IT's index. */
+	inSector: (sector: string): string => `In ${sector}.`,
 	notCounted: "Buying or selling during the period isn’t counted as made or lost.",
-	fromStatements: "Sectors are as your broker’s holdings statement names them.",
+	fromStatements: "Sectors are as your broker’s holdings statement names them, unless Kosh’s team corrected one.",
 	noMarket: (b: string): string => `${b}’s prices aren’t in yet, so there’s nothing to compare with.`,
 	noScripts: "None of your scripts has a price yet.",
 	empty: {

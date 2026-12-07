@@ -131,6 +131,7 @@ const routerObjectWithNavbar: ReactRouterWithNavbar[] = [
 						() => import("@frontend/modules/superadmin/pages/CorporateActionsReview.page"),
 					),
 					page(ROUTES.feeds, () => import("@frontend/modules/superadmin/pages/Feeds.page")),
+					page(ROUTES.sectorDesk, () => import("@frontend/modules/superadmin/pages/SectorsDesk.page")),
 					...devPages,
 				],
 			},

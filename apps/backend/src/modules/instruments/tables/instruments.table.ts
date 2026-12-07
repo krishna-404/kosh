@@ -37,8 +37,20 @@ export class InstrumentTable extends BaseTable {
 		 * The sector a broker's holdings statement files it under ("IT",
 		 * "FMCG"), as the broker writes it; the newest statement wins. Null
 		 * while no statement has named one (`imports/services/sectors.imports.service.ts`).
+		 * The sector that counts is `sectorChosen ?? sector`.
 		 */
 		sector: t.string(120).nullable(),
+		/**
+		 * A superadmin's choice of sector, which wins over the broker's
+		 * (`sectors/services/shares.sectors.service.ts`); cleared, the broker's
+		 * applies again. No statement ever writes it.
+		 */
+		sectorChosen: t.string(120).nullable(),
+		sectorChosenByUserId: t
+			.uuid()
+			.foreignKey("users", "id", { onUpdate: "RESTRICT", onDelete: "SET NULL" })
+			.nullable(),
+		sectorChosenAt: t.timestampNumber().nullable(),
 
 		...t.timestampsAsNumbers(),
 	}));

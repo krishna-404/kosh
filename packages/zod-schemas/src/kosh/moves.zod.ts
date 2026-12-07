@@ -39,6 +39,8 @@ export const scriptMoveZod = z.object({
 	versus: z.number().nullable(),
 	/** What the move did to the shares held now. */
 	change: z.string().nullable(),
+	/** The sector it is in (a superadmin's choice, else its holdings statement's); null when none is known. */
+	sector: z.string().nullable(),
 });
 export type ScriptMove = z.infer<typeof scriptMoveZod>;
 
@@ -57,6 +59,19 @@ const periodMovesZod = z.object({
 	baseline: z.number().nullable(),
 	/** Weakest against the baseline first; those with no move at the end. */
 	scripts: z.array(scriptMoveZod),
+	/**
+	 * The scripts added up by sector, as `money.sectors` adds them (each
+	 * script's move weighted by its value at the start); the shares with no
+	 * sector under `sector: null`. In no order.
+	 */
+	sectors: z.array(
+		z.object({
+			sector: z.string().nullable(),
+			value: z.string(),
+			move: z.number().nullable(),
+			versus: z.number().nullable(),
+		}),
+	),
 	ahead: z.number().int(),
 	behind: z.number().int(),
 });

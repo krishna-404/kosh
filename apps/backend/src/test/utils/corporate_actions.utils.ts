@@ -10,6 +10,7 @@ import { proposeSwaps } from "@backend/modules/corporate-actions/services/swaps.
 import { verifyActions } from "@backend/modules/corporate-actions/services/verify.corporate_actions.service";
 import { settleDividends } from "@backend/modules/dividends/services/dividends.service";
 import type { FetchedFile } from "@backend/modules/market-data/services/fetcher.market";
+import { sectorsRouter } from "@backend/modules/sectors/sectors.router";
 import { teamRouter } from "@backend/modules/team/team.router";
 import {
 	createUserAndLogin,
@@ -92,7 +93,8 @@ export async function syncCorporateActions(today = "2025-01-01") {
 type SuperadminAddress =
 	| "superadmin-actions@kosh.test"
 	| "superadmin-announcements@kosh.test"
-	| "superadmin-team@kosh.test";
+	| "superadmin-team@kosh.test"
+	| "superadmin-sectors@kosh.test";
 
 /**
  * A superadmin `.env.test` names, with the review desk. Each test file takes
@@ -112,5 +114,6 @@ export async function signUpSuperadmin(email: SuperadminAddress) {
 		id: session.user.id,
 		actions: createRouterClient(corporateActionsRouter, { context: session }),
 		team: createRouterClient(teamRouter, { context: session }),
+		sectors: createRouterClient(sectorsRouter, { context: session }),
 	};
 }
