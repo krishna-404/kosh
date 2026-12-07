@@ -7,7 +7,6 @@ import {
 	type DetectedStatement,
 	detectStatement,
 } from "@connected-repo/broker-parsers/detect";
-import type { LedgerLine } from "@connected-repo/broker-parsers/rows";
 import {
 	findHeaderRow,
 	isBlankRow,
@@ -29,13 +28,14 @@ import type {
 } from "@connected-repo/zod-schemas/kosh/statements.zod";
 import type { Analysis, Problem } from "../lib/analysis.imports";
 import { sha256HexOfBytes } from "../lib/hash.imports";
+import { sureOnly } from "../lib/ledger_rules.imports";
 import {
 	type ReadStatement,
 	readStatement,
 	UnreadableStatementError,
 } from "../lib/statement_reader.imports";
 import { analyzeHoldingRows } from "./holdings.imports.service";
-import { analyzeLedger, type Classify } from "./ledger.imports.service";
+import { analyzeLedger } from "./ledger.imports.service";
 import { analyzeTaxPnl } from "./tax_pnl.imports.service";
 import { analyzeTradebook } from "./tradebook.imports.service";
 
@@ -76,14 +76,7 @@ function sheetToCsv(sheet: Sheet, header: readonly string[]): string | null {
 		.join("\n");
 }
 
-const zerodhaRule: Classify<LedgerLine> = (line) => {
-	const guess = classifyZerodhaLedgerLine(line);
-	// Kosh classifies only what it is sure of; the rest becomes a question.
-	return {
-		classification: guess.confidence === "high" ? guess.classification : null,
-		rule: guess.rule,
-	};
-};
+const zerodhaRule = sureOnly(classifyZerodhaLedgerLine);
 
 const KIND_WORDS: Record<DetectedStatement["kind"], string> = {
 	tradebook: "tradebook",

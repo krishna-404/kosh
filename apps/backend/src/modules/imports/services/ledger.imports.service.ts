@@ -143,37 +143,70 @@ export async function analyzeLedger<TLine extends LedgerLine>(
 						})),
 					)
 					.select("id");
-				const sure = group
-					.map((e, i) => ({ e, rawId: raws[i]?.id as string }))
-					.filter(({ e }) => e.classification !== null);
-				if (sure.length === 0) continue;
-				const events = await db.events
-					.createMany(
-						sure.map(({ e, rawId }) => ({
-							accountId,
-							kind: "cash_flow_classified" as const,
-							payload: { batchId, rawLedgerLineId: rawId, rule: e.rule },
-							actor: "system" as const,
-							occurredAt: toEpoch(e.line.postingDate),
-						})),
-					)
-					.select("id");
-				await db.cashFlows.createMany(
-					sure.map(({ e, rawId }, i) => {
-						const amount = signedFlowAmount(e.line.debit, e.line.credit);
-						return {
-							accountId,
-							flowDate: e.line.postingDate,
-							amount,
-							currency: "INR",
-							classification: e.classification as CashFlowClassification,
-							sourceLedgerLineId: rawId,
-							classifiedEventId: events[i]?.id as string,
-							inrAmount: amount,
-						};
-					}),
+				await recordClassified(
+					accountId,
+					batchId,
+					group.flatMap((e, i) =>
+						e.classification === null
+							? []
+							: [
+									{
+										rawId: raws[i]?.id as string,
+										line: e.line,
+										classification: e.classification,
+										rule: e.rule,
+									},
+								],
+					),
 				);
 			}
 		},
 	};
+}
+
+/** A line a broker's rule is sure of, ready to count: the stored row it came from and what it was. */
+export interface ClassifiedLine {
+	rawId: string;
+	line: Pick<LedgerLine, "postingDate" | "debit" | "credit">;
+	classification: CashFlowClassification;
+	rule: string;
+}
+
+/**
+ * Lines of one upload counted as what a rule says they are: an event saying
+ * which rule, and the cash flow. The same whether the lines are new or were
+ * stored earlier and are only now recognised.
+ */
+export async function recordClassified(
+	accountId: string,
+	batchId: string,
+	lines: readonly ClassifiedLine[],
+): Promise<void> {
+	if (lines.length === 0) return;
+	const events = await db.events
+		.createMany(
+			lines.map((l) => ({
+				accountId,
+				kind: "cash_flow_classified" as const,
+				payload: { batchId, rawLedgerLineId: l.rawId, rule: l.rule },
+				actor: "system" as const,
+				occurredAt: toEpoch(l.line.postingDate),
+			})),
+		)
+		.select("id");
+	await db.cashFlows.createMany(
+		lines.map((l, i) => {
+			const amount = signedFlowAmount(l.line.debit, l.line.credit);
+			return {
+				accountId,
+				flowDate: l.line.postingDate,
+				amount,
+				currency: "INR",
+				classification: l.classification,
+				sourceLedgerLineId: l.rawId,
+				classifiedEventId: events[i]?.id as string,
+				inrAmount: amount,
+			};
+		}),
+	);
 }

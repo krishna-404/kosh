@@ -2,6 +2,7 @@ import { db } from "@backend/db/db";
 import { openBytes } from "@backend/lib/file_box";
 import { activityRouter } from "@backend/modules/activity/activity.router";
 import { importsRouter } from "@backend/modules/imports/imports.router";
+import { classifyAgain } from "@backend/modules/imports/services/classify_again.imports.service";
 import { ledgerRouter } from "@backend/modules/ledger/ledger.router";
 import { accessRouter } from "@backend/modules/portfolio/access.router";
 import { portfolioRouter } from "@backend/modules/portfolio/portfolio.router";
@@ -118,6 +119,35 @@ describe("Statements", () => {
 		trades: await db.trades.where({ isLive: true }).count(),
 		rawLines: await db.rawLedgerLines.where({ isLive: true }).count(),
 		flows: await db.cashFlows.where({ isLive: true }).count(),
+	});
+
+	it("counts a waiting line once a rule for it exists, and leaves the rest a question", async () => {
+		await anil.imports.apply(file(zerodha, "sept.csv", SEPTEMBER));
+		// As if the DP charge had come in before Kosh had a rule for it.
+		const dp = await db.rawLedgerLines
+			.where({ accountId: zerodha, narration: { startsWith: "DP Charges" } })
+			.take()
+			.select("id");
+		await db.cashFlows
+			.where({ sourceLedgerLineId: dp.id })
+			.update({ isLive: false });
+		expect(
+			(await anil.questions.list({ accountId: zerodha })).map((q) => q.kind),
+		).toEqual(["ledger_line", "ledger_line"]);
+
+		expect(await classifyAgain()).toBeGreaterThanOrEqual(1);
+		const left = await anil.questions.list({ accountId: zerodha });
+		expect(left).toEqual([
+			expect.objectContaining({
+				kind: "ledger_line",
+				narration: "Reversal of something unusual",
+			}),
+		]);
+		expect(
+			await db.cashFlows
+				.where({ sourceLedgerLineId: dp.id, isLive: true })
+				.pluck("classification"),
+		).toEqual(["charge"]);
 	});
 
 	describe("an account at any other broker", () => {

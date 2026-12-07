@@ -31,6 +31,15 @@ const addDays = (date: string, days: number): string =>
 		.slice(0, 10);
 const trim = (n: number): string => String(Math.round(n * 1e6) / 1e6);
 
+/**
+ * A rights entitlement: the right to buy shares in a rights issue, not shares
+ * (an ISIN of security type 20, INE002A20018; Zerodha's "SMLMAH-RE-R"). Kosh
+ * counts the shares once taken up, so a statement listing entitlements is no
+ * disagreement.
+ */
+const isEntitlement = (isin: string | null, symbol: string): boolean =>
+	isin?.slice(7, 9) === "20" || /-RE(?:-|$)/i.test(symbol);
+
 /** The splits, bonuses, mergers and demergers that touched what this account held, newest first. */
 export async function listAccountActions(
 	accountId: string,
@@ -262,6 +271,7 @@ export async function listHoldingMismatches(
 			});
 		};
 		for (const row of reported) {
+			if (isEntitlement(row.isin, row.brokerSymbol)) continue;
 			const instrumentId = row.isin ? byIsin.get(row.isin) : undefined;
 			const instrument = instruments.find((i) => i.id === instrumentId);
 			if (instrument) seen.add(instrument.id);

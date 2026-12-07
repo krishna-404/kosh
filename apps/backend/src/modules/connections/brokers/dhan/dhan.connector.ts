@@ -1,3 +1,4 @@
+import { sureOnly } from "@backend/modules/imports/lib/ledger_rules.imports";
 import type { DhanTradeJson } from "@connected-repo/broker-parsers/dhan/api";
 import {
 	dhanSymbols,
@@ -108,12 +109,5 @@ export const dhanConnector: BrokerConnector = {
 		};
 	},
 
-	classifyLedger(line) {
-		const guess = classifyDhanLedgerLine(line);
-		// Kosh classifies only what it is sure of; the rest becomes a question.
-		return {
-			classification: guess.confidence === "high" ? guess.classification : null,
-			rule: guess.rule,
-		};
-	},
+	classifyLedger: sureOnly(classifyDhanLedgerLine),
 };

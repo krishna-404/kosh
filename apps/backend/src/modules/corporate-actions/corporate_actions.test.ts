@@ -577,6 +577,8 @@ describe("Corporate actions", () => {
 				holdingsFile([
 					`ALPHAX,${ALPHAX},IT,250,300.00`,
 					"GHOSTX,INETH9Z01019,IT,10,50.00",
+					// A rights entitlement: not shares, so no disagreement.
+					"ALPHAX-RE-R,INETH1A20019,IT,8,0.00",
 				]),
 			),
 		);

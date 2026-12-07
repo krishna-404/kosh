@@ -17,7 +17,9 @@ import { startMarketDataCron } from "@backend/cron_jobs/market_data.cron";
 import { startPurgeDeletionsCron } from "@backend/cron_jobs/purge_deletions.cron";
 import { startReconcileFcmTokensCron } from "@backend/cron_jobs/reconcile_fcm_tokens.cron";
 import { startTeamDigestCron } from "@backend/cron_jobs/team_digest.cron";
+import { underLock } from "@backend/cron_jobs/under_lock.cron";
 import { startEventBus } from "@backend/events/events.utils";
+import { classifyAgain } from "@backend/modules/imports/services/classify_again.imports.service";
 import { sealOldStatements } from "@backend/modules/imports/services/seal_files.imports.service";
 import { syncNovuBridge } from "@backend/novu/bridge_sync";
 import { decideNovuSync, recordNovuSync } from "@backend/novu/sync_state";
@@ -29,6 +31,8 @@ import type {
 	NodeHttpResponse,
 } from "@orpc/standard-server-node";
 import { mainRequestDispatcher } from "./request_handlers/main.handler";
+
+const CLASSIFY_AGAIN_LOCK_KEY = 823_401_101_007n;
 
 logger.info({ isDev, isProd, isStaging, isTest }, "Environment:");
 logger.info(allowedOrigins, "Allowed Origins:");
@@ -161,6 +165,10 @@ try {
 	startBrokerSyncCron();
 	startPurgeDeletionsCron();
 	startTeamDigestCron();
+	// Lines asked about before a rule for them existed: counted now, by one server.
+	void underLock(CLASSIFY_AGAIN_LOCK_KEY, "Ledger lines read again", () =>
+		classifyAgain(),
+	);
 	void sealOldStatements().catch((error) =>
 		logger.error({ error }, "Could not seal old statements"),
 	);

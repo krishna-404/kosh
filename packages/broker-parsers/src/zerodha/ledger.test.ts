@@ -137,6 +137,29 @@ describe("classifyZerodhaLedgerLine", () => {
 		});
 	});
 
+	it("reads F&O brokerage, brokerage and SEBI's fee charged or given back on their own lines", () => {
+		expect(line("Brokerage for F&O trades on 2023-12-29", "NSE-F&O - Z", "Journal Entry")).toMatchObject({
+			classification: "fno",
+			rule: "fno_brokerage",
+		});
+		expect(line("Reversal of F&O Brokerage for 2023-12-29", "NSE-EQ - Z", "Journal Entry")).toMatchObject({
+			classification: "fno",
+		});
+		expect(line("Reversal of Brokerage for 2021-11-04", "NSE-F&O - Z", "Journal Entry")).toMatchObject({
+			classification: "fno",
+			rule: "fno_trading_fee",
+		});
+		expect(line("Reversal of Brokerage for 2021-11-04", "NSE-EQ - Z", "Journal Entry")).toMatchObject({
+			classification: "charge",
+			chargeType: "brokerage",
+		});
+		expect(line("SEBI turnover fees for 01/04/2021 to 04/05/2021", "NSE-EQ - Z", "Journal Entry")).toMatchObject({
+			classification: "charge",
+			chargeType: "sebi_fee",
+			rule: "trading_fee",
+		});
+	});
+
 	it("refuses to guess on unknown narrations", () => {
 		expect(line("Something Console never wrote before", "NSE-EQ - Z", "Journal Entry")).toEqual({
 			classification: null,

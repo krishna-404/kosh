@@ -118,6 +118,32 @@ const RULES: Rule[] = [
 		classify: () => ({ classification: "charge", confidence: "high", chargeType: "other" }),
 	},
 	{
+		// Brokerage on F&O trades charged after the day, and its reversal:
+		// "Brokerage for F&O trades on 2023-12-29", "Reversal of F&O Brokerage
+		// for 2023-12-29". Part of F&O's result, like the day's own charges.
+		name: "fno_brokerage",
+		pattern: /^(?:Reversal of\s+)?(?:F&O\s+Brokerage|Brokerage for F&O)/i,
+		classify: () => ({ classification: "fno", confidence: "high" }),
+	},
+	{
+		// Brokerage, or SEBI's turnover fee, charged or given back on its own line:
+		// "Reversal of Brokerage for 2021-11-04", "SEBI turnover fees for
+		// 01/04/2021 to 04/05/2021". On the F&O segment it is F&O's.
+		name: "fno_trading_fee",
+		costCenter: /F&O/i,
+		pattern: /^(?:Reversal of\s+)?(?:Brokerage for|SEBI turnover fees?)\b/i,
+		classify: () => ({ classification: "fno", confidence: "high" }),
+	},
+	{
+		name: "trading_fee",
+		pattern: /^(?:Reversal of\s+)?(Brokerage for|SEBI turnover fees?)\b/i,
+		classify: (m) => ({
+			classification: "charge",
+			confidence: "high",
+			chargeType: /^SEBI/i.test(m[1] ?? "") ? "sebi_fee" : "brokerage",
+		}),
+	},
+	{
 		name: "demat_amc",
 		voucherType: "Journal Entry",
 		pattern: /^AMC for Demat Account/i,

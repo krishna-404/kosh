@@ -1,6 +1,6 @@
 import { db } from "@backend/db/db";
 import { chargeOfLine } from "@connected-repo/broker-parsers/charges";
-import type { LedgerLine } from "@connected-repo/broker-parsers/rows";
+import { isLedgerLine } from "@connected-repo/broker-parsers/ledger-classifiers";
 import {
 	type ChargeParts,
 	intradayShares,
@@ -34,11 +34,6 @@ interface ChargeFlow {
 	sourceLedgerLineId: string | null;
 	classifiedEventId: string;
 }
-
-const isLedgerLine = (
-	row: Record<string, unknown>,
-): row is Record<string, unknown> & LedgerLine =>
-	typeof row.particulars === "string" && typeof row.voucherType === "string";
 
 /** Each ledger charge as a `ChargePoint`, with its kind and, for a DP charge, its share. */
 export async function ledgerCharges(
