@@ -41,6 +41,18 @@ export const MONEY = {
 	chartShowTable: "Show the numbers",
 	chartHideTable: "Hide the numbers",
 	chartDate: "Date",
+	// The pins under the chart: a day money went in or out.
+	chartPins: "Money you put in or took out",
+	/** "₹50,000 put in", "₹20,000 taken out", "₹30,000 put in: 3 amounts that day, added up". */
+	chartPin: (amount: string, putIn: boolean, count: number): string =>
+		`${amount} ${putIn ? "put in" : "taken out"}${count > 1 ? `: ${count} amounts that day, added up` : ""}`,
+	/** "and 12 more" — after the first few in a group of pins. */
+	chartPinsMore: (count: number): string => `and ${count} more`,
+	// Picking a period on the chart
+	chartSelectHint:
+		"To look at just some dates, drag across the chart, or press and hold first on a phone. With the keyboard, press Enter on the first day and again on the last.",
+	/** "3 Nov 2026 to 10 Dec 2026" */
+	chartRange: (from: string, to: string): string => `${from} to ${to}`,
 
 	// Honest caveats (from `flags` on the returns)
 	pricesAsOf: (date: string): string => `Prices as of ${date}`,

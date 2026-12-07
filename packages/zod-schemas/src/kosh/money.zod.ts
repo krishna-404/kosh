@@ -139,6 +139,14 @@ export const returnsZod = z.object({
 		dates: z.array(z.string()),
 		you: z.array(z.number()),
 		benchmarks: z.array(z.object({ slug: z.string(), values: z.array(z.number().nullable()) })),
+		/**
+		 * The days money was put into the selection or taken out of it, within
+		 * the window, oldest first: deposits and withdrawals only (not F&O, not
+		 * dividends, not a transfer between two of its own accounts). Net per
+		 * day, + put in and − taken out, with how many movements made it; a day
+		 * that nets to nothing is left out.
+		 */
+		flows: z.array(z.object({ date: z.string(), amount: z.number(), count: z.number().int() })),
 	}),
 	flags: z.object({
 		/** Nothing to show yet: no statements in any account of the selection. */

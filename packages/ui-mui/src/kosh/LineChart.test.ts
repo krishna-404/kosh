@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { niceTicks } from "./LineChart";
+import { niceTicks } from "./line-chart-geometry";
 
 describe("niceTicks", () => {
 	it("picks round steps that cover the range", () => {

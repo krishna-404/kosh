@@ -24,6 +24,7 @@ import type {
 } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { ORPCError } from "@orpc/server";
 import { loadBenchmarks } from "./benchmarks.metrics.service";
+import { chartDates, chartFlows } from "./chart.metrics";
 import {
 	addDays,
 	dayRange,
@@ -42,7 +43,6 @@ import { sleeveFor, sleeveOf } from "./sleeves.metrics";
 // everything, which is what keeps those views consistent with each other
 // (docs/kosh/03-metrics-spec.md).
 
-const CHART_POINTS = 140;
 
 // ─── Which accounts ─────────────────────────────────────────────────────
 
@@ -436,17 +436,6 @@ const sumIn = (items: { date: string; amount: number }[], w: Window): number =>
 		0,
 	);
 
-const sampleDates = (w: Window, start: string): string[] => {
-	const from = w.from < start ? addDays(start, -1) : w.from;
-	const days = dayRange(from, w.to);
-	if (days.length <= CHART_POINTS) return days;
-	const step = (days.length - 1) / (CHART_POINTS - 1);
-	return Array.from(
-		{ length: CHART_POINTS },
-		(_, i) => days[Math.round(i * step)] as string,
-	);
-};
-
 /**
  * Whether prices for something held are still on their way for the first
  * time: it has no price at all, and the price files have not been gone
@@ -482,7 +471,7 @@ export async function getReturns(
 		b,
 		shadow: shadowOf(core, w, closes.get(b.instrumentId)),
 	}));
-	const chartDates = selection.start ? sampleDates(w, selection.start) : [];
+	const chartDays = selection.start ? chartDates(w, selection.start) : [];
 
 	const fees = selection.series.reduce((sum, s) => sum + sumIn(s.fees, w), 0);
 	const interest = selection.series.reduce(
@@ -604,7 +593,7 @@ export async function getReturns(
 		},
 		risk: riskOf({
 			daily: core.twr?.dailyReturns ?? [],
-			chartDates,
+			chartDates: chartDays,
 			closing: core.closing,
 			xirr: core.xirr,
 			twr: core.twr ? core.twr.annualized : null,
@@ -616,14 +605,14 @@ export async function getReturns(
 			})),
 		}),
 		chart: {
-			dates: chartDates,
-			you: chartDates.map((d) => Math.round(valueOn(selection, d))),
+			dates: chartDays,
+			you: chartDays.map((d) => Math.round(valueOn(selection, d))),
 			benchmarks: shadows.map(({ b, shadow }) => {
 				const prices = closes.get(b.instrumentId);
 				let step = -1;
 				return {
 					slug: b.slug,
-					values: chartDates.map((d) => {
+					values: chartDays.map((d) => {
 						while (
 							step + 1 < shadow.steps.length &&
 							(shadow.steps[step + 1] as { date: string }).date <= d
@@ -638,6 +627,7 @@ export async function getReturns(
 					}),
 				};
 			}),
+			flows: chartFlows(gross.flows),
 		},
 		flags: {
 			empty: selection.start === null,
