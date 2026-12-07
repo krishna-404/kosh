@@ -9,11 +9,11 @@ import { Money, Percent } from "@connected-repo/ui-mui/kosh/Money";
 import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { Link } from "@connected-repo/ui-mui/navigation/Link";
-import type { DateRange, Holding, Holdings } from "@connected-repo/zod-schemas/kosh/money.zod";
+import type { Holding, Holdings } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { MONEY } from "@frontend/copy/money.copy";
 import { ROUTES } from "@frontend/copy/nav.copy";
 import { OVERVIEW } from "@frontend/copy/overview.copy";
-import { holdingPath, pointsOf, standingSearch, windowWords } from "@frontend/modules/money/holdings/holdings.utils";
+import { holdingPath, pointsOf, standingSearch, } from "@frontend/modules/money/holdings/holdings.utils";
 import type { ReactNode } from "react";
 import { Link as RouterLink } from "react-router";
 import { useBaseline } from "../baseline.queries";
@@ -27,8 +27,6 @@ interface ScriptListsProps {
 	onRetry: () => void;
 	/** These are still the scripts of the selection being left. */
 	stale: boolean;
-	/** The days picked on a chart, if any: the comparison says them. */
-	range: DateRange | null;
 	/** The scope and period, as a query string, carried to Holdings and to a script. */
 	search: string;
 	phone: boolean;
@@ -164,7 +162,6 @@ export const ScriptLists = ({
 	failed,
 	onRetry,
 	stale,
-	range,
 	search,
 	phone,
 	wide,
@@ -199,12 +196,6 @@ export const ScriptLists = ({
 
 	const movers = topMovers(holdings.holdings);
 	const max = largest([...movers.ahead, ...movers.behind].map(pointsOf));
-	const when = windowWords(holdings.window, range);
-	const caption = (
-		<Typography variant="caption" sx={{ flex: "none" }}>
-			{when ? WORDS.sameMoneySince(when) : WORDS.sameMoney}
-		</Typography>
-	);
 	/** "See all 5": Holdings, showing only this side, in the same scope. */
 	const seeAll = (side: "ahead" | "behind") => {
 		const count = side === "ahead" ? movers.aheadCount : movers.behindCount;
@@ -250,7 +241,6 @@ export const ScriptLists = ({
 						{WORDS.aheadTitle(b)}
 					</Title>
 				}
-				action={caption}
 			>
 				{list("ahead")}
 				{seeAll("ahead")}
@@ -270,7 +260,6 @@ export const ScriptLists = ({
 						{WORDS.behindTitle(b)}
 					</Title>
 				}
-				action={caption}
 			>
 				{list("behind")}
 				{seeAll("behind")}

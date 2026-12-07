@@ -63,6 +63,7 @@ export async function listAccountActions(
 			"actionType",
 			"exDate",
 			"rawText",
+			"source",
 			"state",
 			"quantityFactor",
 			"counterpartInstrumentId",
@@ -99,7 +100,9 @@ export async function listAccountActions(
 				actionId: a.id,
 				share,
 				actionType: a.actionType,
-				announcement: a.rawText,
+				// Kosh's own note on what it read names the counts of the account it
+				// read them in, which need not be this one.
+				announcement: a.source === "evidence" ? null : a.rawText,
 				exDate: a.exDate,
 				state:
 					a.state === "applies" ? ("applies" as const) : ("review" as const),

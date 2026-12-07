@@ -7,6 +7,7 @@ import {
 import { getDirectory } from "@backend/modules/portfolio/services/directory.portfolio.service";
 import { rpcPortfolioProcedure } from "@backend/procedures/protected.procedure";
 import {
+	accountCashForZod,
 	accountCreateZod,
 	accountUpdateZod,
 	directoryZod,
@@ -134,6 +135,18 @@ const updateAccount = rpcPortfolioProcedure
 		return { ok: true as const };
 	});
 
+// Whose the cash is when the account also trades F&O (ADR-040): the owner's call.
+const setCashFor = rpcPortfolioProcedure
+	.input(accountCashForZod)
+	.output(ok)
+	.handler(async ({ input }) => {
+		requireAccountLevel(input.accountId, "owner");
+		await db.brokerAccounts
+			.where({ id: input.accountId })
+			.update({ cashFor: input.cashFor === "activity" ? null : input.cashFor });
+		return { ok: true as const };
+	});
+
 // Every holder and account the caller can see, with their level on each.
 const directory = rpcPortfolioProcedure
 	.output(directoryZod)
@@ -245,6 +258,7 @@ export const portfolioRouter = {
 	updatePerson,
 	createAccount,
 	updateAccount,
+	setCashFor,
 	directory,
 	createGroup,
 	updateGroup,

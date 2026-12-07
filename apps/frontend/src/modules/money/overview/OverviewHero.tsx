@@ -54,7 +54,7 @@ export const OverviewHero = ({ returns, people, scopeLabel, phone, wide }: Overv
 			benchmarkPart = (
 				<>
 					{" · "}
-					{OVERVIEW.onSameMoney(shortName(primary))}{" "}
+					{shortName(primary)}{" "}
 					{short ? (
 						<Money value={primaryOk ? primary.value : null} />
 					) : (

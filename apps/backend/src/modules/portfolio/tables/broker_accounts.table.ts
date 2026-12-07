@@ -1,6 +1,7 @@
 import { BaseTable } from "@backend/db/base_table";
 import { getRequestContext } from "@backend/lib/request-context";
 import type { AssetKind } from "@connected-repo/zod-schemas/kosh/assets.zod";
+import type { CashFor } from "@connected-repo/zod-schemas/kosh/people.zod";
 
 /**
  * One row per (person, broker) trading/demat account. The unit every import
@@ -42,6 +43,11 @@ export class BrokerAccountTable extends BaseTable {
 			connectionMethod: t.string(20).default("file_drop"),
 			openedAt: t.date().nullable(),
 			closedAt: t.date().nullable(),
+			/** Whose its cash is when it also trades F&O; null is Kosh's rule, "activity" (ADR-040). */
+			cashFor: t
+				.string(10)
+				.narrowType((t) => t<CashFor>())
+				.nullable(),
 			/** Goes up with every upload, undo and answer: what is derived from the ledger is stale below it. */
 			ledgerVersion: t.integer().default(0),
 

@@ -21,6 +21,7 @@ import { Link } from "react-router";
 import type { AccountInfo } from "../../account.types";
 import { lastStatementWords } from "../../account.utils";
 import { useTabLink } from "../../components/useTabLink";
+import { CashForFact } from "./CashForFact";
 
 /**
  * Questions still open on this account. Someone who can answer gets the way
@@ -154,7 +155,16 @@ const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
  * to see it. `feeOnPage`: the fund manager's fee is further down this page, so
  * the fee line can take the reader to it.
  */
-export const AboutAccount = ({ info, feeOnPage }: { info: AccountInfo; feeOnPage: boolean }) => {
+export const AboutAccount = ({
+	info,
+	feeOnPage,
+	hasFno,
+}: {
+	info: AccountInfo;
+	feeOnPage: boolean;
+	/** It trades F&O: say whose its cash is. */
+	hasFno: boolean;
+}) => {
 	const { account, holder } = info;
 	return (
 		<SectionCard title={ACCOUNT.about}>
@@ -173,6 +183,7 @@ export const AboutAccount = ({ info, feeOnPage }: { info: AccountInfo; feeOnPage
 						)}
 					</Fact>
 				)}
+				{hasFno && <CashForFact account={account} />}
 				{account.sharedBy && <Fact label={ACCOUNT.sharedWithYouBy}>{firstNameOf(account.sharedBy.name)}</Fact>}
 				{/* Said only when one is set, or when the reader is the one who could set it. */}
 				{feeOnPage && (account.fee || account.myLevel === "owner") && (

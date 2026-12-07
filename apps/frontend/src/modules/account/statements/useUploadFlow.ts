@@ -1,3 +1,4 @@
+import { formatDate } from "@connected-repo/ui-mui/format/date";
 import { useSnack } from "@connected-repo/ui-mui/kosh/SnackProvider";
 import type { StatementPreview } from "@connected-repo/zod-schemas/kosh/statements.zod";
 import { UPLOAD } from "@frontend/copy/statements.copy";
@@ -234,7 +235,14 @@ export const useUploadFlow = (
 				});
 				await refresh();
 				snack({
-					message: UPLOAD.added(checked.fileName, applied.added, applied.questions),
+					message:
+						applied.added === 0 && checked.preview.covers
+							? UPLOAD.addedDates(
+									checked.fileName,
+									formatDate(checked.preview.covers.from),
+									formatDate(checked.preview.covers.to),
+								)
+							: UPLOAD.added(checked.fileName, applied.added, applied.questions),
 					actionLabel: UPLOAD.undo,
 					onAction: () =>
 						void actions.undoUpload({ batchId: applied.batchId, fileName: checked.fileName, added: applied.added }),

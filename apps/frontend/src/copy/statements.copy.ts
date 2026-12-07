@@ -323,6 +323,9 @@ export const UPLOAD = {
 		questions > 0
 			? `${file} added — ${lines(n)}, ${questions} ${plural(questions, "question", "questions")} to answer`
 			: `${file} added — ${lines(n)}`,
+	/** A file with no new lines that covers days no file did: "… from 13 Oct 2026 to 7 Dec 2026". */
+	addedDates: (file: string, from: string, to: string): string =>
+		`${file} added — no new lines, and it shows nothing else happened from ${from} to ${to}`,
 	undo: "Undo",
 } as const;
 
@@ -332,6 +335,9 @@ export const UPLOADS = {
 	/** A file that came in without a name. */
 	unnamed: "Statement",
 	line: (when: string, who: string, n: number): string => `${when} · ${who} · ${lines(n)}`,
+	/** One that added no lines, only its dates: "Today 22:43 · you · no new lines, covers 13 Oct 2026 to 7 Dec 2026". */
+	datesLine: (when: string, who: string, from: string, to: string): string =>
+		`${when} · ${who} · no new lines, covers ${from} to ${to}`,
 	undo: "Undo",
 	undoLabel: (file: string): string => `Undo ${file}`,
 	undone: "Undone",

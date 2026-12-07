@@ -53,14 +53,9 @@ export const HOLDINGS = {
 	/** "41 scripts in 6 accounts." — and, when some have been sold outright, "…, and 3 more you’ve sold." */
 	count: (held: number, accountCount: number, sold = 0): string =>
 		`${scripts(held)} in ${accounts(accountCount)}${sold > 0 ? `, and ${sold} more you’ve sold` : ""}.`,
-	/**
-	 * Since when, from `windowWords`: null over the whole history.
-	 * "Each is compared with the same money in NIFTY 50 since 7 Dec 2025, or from its first buy if later."
-	 */
-	judged: (b: string, when: string | null): string =>
-		when === null
-			? `Each is compared with the same money in ${b}, on the same dates, since it was first bought.`
-			: `Each is compared with the same money in ${b} ${when}, or from its first buy if later.`,
+	/** The header says the period; this says where a script's comparison starts. */
+	judged: (b: string, windowed: boolean): string =>
+		windowed ? `Each against ${b}, from its first buy if that came during the period.` : `Each against ${b}, from its first buy.`,
 	/** Mid-sentence: "since 7 Dec 2025". */
 	since: (date: string): string => `since ${date}`,
 	/** Under the list when the window is too short for yearly rates. */
@@ -83,7 +78,7 @@ export const HOLDINGS = {
 	allKinds: "All types",
 
 	// The table
-	tableLabel: (b: string): string => `Scripts, each against the same money in ${b}`,
+	tableLabel: (b: string): string => `Scripts, each against ${b}`,
 	columns: {
 		script: "Script",
 		heldIn: "Held in",
@@ -91,7 +86,7 @@ export const HOLDINGS = {
 		returns: "Return",
 		/** In place of Return over a window too short for a yearly rate. */
 		change: "Change",
-		vs: (b: string): string => `Against ${b}, same money`,
+		vs: (b: string): string => `Against ${b}`,
 		effect: "Effect",
 	},
 	sortBy: (column: string): string => `Sort by ${column}`,

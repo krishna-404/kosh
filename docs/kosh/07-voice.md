@@ -25,7 +25,12 @@ without opening the ⓘ. The ⓘ is for *why* and *how*, never for *what*.
    sign: "−₹410", "−0.9%".)
 4. **Every comparison says with what and since when.** "This month, compared
    with the close on 30 Nov 2026". The baseline's name comes from
-   `useBaseline()`, never typed in.
+   `useBaseline()`, never typed in. On a page that shows the header, the
+   header says since when and stays in sight (pinned on a computer, one line
+   on a phone), so a label or caption there names only the baseline
+   ("Against NIFTY 50"): no "on the same money", no period repeated. Say a
+   date only when it differs from the header's, such as a script first bought
+   inside the period.
 5. **Short.** A label is one to three words. A caption is one sentence of
    about fifteen words. One idea per line; no chains of brackets.
 6. **Honest and calm.** Say what is not known ("No price yet") rather than

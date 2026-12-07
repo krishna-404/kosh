@@ -157,8 +157,8 @@ export default function HoldingsPage() {
 	);
 
 	const count = data && listed ? HOLDINGS.count(all.length, data.scope.accounts, soldOut) : null;
-	// Every comparison says since when: the header's window, or each script's first buy.
-	const judged = HOLDINGS.judged(baseline.short, data ? windowWords(data.window, span.range) : null);
+	// The header says the period; this says where each script's comparison starts.
+	const judged = HOLDINGS.judged(baseline.short, data ? windowWords(data.window, span.range) !== null : false);
 	const yearly = data?.window.yearly ?? true;
 
 	return (

@@ -1,7 +1,7 @@
 import { Typography } from "@connected-repo/ui-mui/data-display/Typography";
 import { formatDate } from "@connected-repo/ui-mui/format/date";
 import { formatMoney, } from "@connected-repo/ui-mui/format/money";
-import { DivergingBar } from "@connected-repo/ui-mui/kosh/Bars";
+import { type BarColor, ProgressTrack } from "@connected-repo/ui-mui/kosh/Bars";
 import { type ChartPins, LineChart, type LineSeries } from "@connected-repo/ui-mui/kosh/LineChart";
 import { Money, Percent } from "@connected-repo/ui-mui/kosh/Money";
 import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
@@ -19,6 +19,9 @@ import type { ReactNode } from "react";
 import { aheadParts, aheadSentence, benchmarkTone, countFlows, sameMoneyLine } from "../../account.utils";
 
 type Tone = LineSeries["tone"];
+
+/** Each line's bar in the colour the chart draws it in. */
+const BAR: Record<Tone, BarColor> = { you: "accent", nifty: "nifty", gold: "gold", alt: "alt" };
 
 type Standing = ReturnType<typeof standingOf>;
 
@@ -67,9 +70,10 @@ interface SameMoneyCardProps {
 /**
  * "If the same money had gone elsewhere": this account against each
  * baseline on the very same deposits and withdrawals — the chart, with a
- * pin on each day money went in or out, then one row per line: what it is
- * (or would be) worth and its rate, and for each baseline how far ahead of or
- * behind it the person's money is, drawn from a centre line and said in words.
+ * pin on each day money went in or out, then one row per line, biggest
+ * first: what it is (or would be) worth as a bar and in rupees, its rate,
+ * and for each baseline how far ahead of or behind it the person's money is,
+ * in words.
  * The baselines are the header's; this card has no picker of its own.
  */
 export const SameMoneyCard = ({
@@ -106,12 +110,11 @@ export const SameMoneyCard = ({
 			main: benchmark.slug === baseline.slug,
 		})),
 	];
-	const widest = Math.max(
-		0,
-		...rows.map(({ standing }) =>
-			standing && (standing.state === "ahead" || standing.state === "behind") ? standing.amount : 0,
-		),
-	);
+	// Biggest first, as the money would stand today: the person's own line among them.
+	const byValue = rows
+		.map((row) => ({ ...row, amount: row.value === null ? null : Number(row.value) }))
+		.sort((a, b) => (b.amount ?? Number.NEGATIVE_INFINITY) - (a.amount ?? Number.NEGATIVE_INFINITY));
+	const top = Math.max(0, ...byValue.map((row) => row.amount ?? 0));
 
 	const series: LineSeries[] = [
 		{ key: "you", name: you.name, tone: "you", emphasis: true, values: returns.chart.you },
@@ -182,7 +185,7 @@ export const SameMoneyCard = ({
 					component="ul"
 					sx={{ listStyle: "none", m: 0, p: 0, display: "flex", flexDirection: "column", gap: 1.5 }}
 				>
-					{rows.map((row) => (
+					{byValue.map((row) => (
 						<Box
 							component="li"
 							key={row.key}
@@ -190,7 +193,7 @@ export const SameMoneyCard = ({
 								display: "grid",
 								gridTemplateColumns: {
 									xs: "minmax(96px, 132px) minmax(40px, 1fr) max-content",
-									md: "minmax(180px, 260px) minmax(80px, 1fr) max-content",
+									md: "minmax(180px, 260px) minmax(80px, 1fr) minmax(150px, max-content)",
 								},
 								alignItems: "center",
 								columnGap: { xs: 1.5, md: 2.5 },
@@ -205,51 +208,47 @@ export const SameMoneyCard = ({
 										alignItems: "center",
 										gap: 1,
 										color: "text.primary",
-										fontWeight: row.main ? 700 : 500,
+										fontWeight: row.key === "you" || row.main ? 700 : 500,
 									}}
 								>
 									{!phone && <LineKey tone={row.tone} />}
 									{phone ? row.short : row.name}
 								</Typography>
-								<Typography variant="caption" component="div" noWrap>
-									{row.standing && row.standing.state !== "none" && `${MONEY.wouldBe} `}
+								{withRate && row.rate !== null && (
+									<Typography variant="caption" component="div" noWrap>
+										<Percent value={row.rate} tone={row.standing ? "plain" : "auto"} /> {MONEY.aYear}
+									</Typography>
+								)}
+							</Box>
+							<ProgressTrack
+								value={row.amount === null || top <= 0 ? 0 : Math.max(0, row.amount) / top}
+								color={BAR[row.tone]}
+								ariaLabel={row.name}
+							/>
+							<Box sx={{ textAlign: "right", whiteSpace: "nowrap" }}>
+								<Typography variant="body2" component="div" sx={{ color: "text.primary", fontWeight: 700 }}>
 									<Money value={row.value} notation={phone ? "compact" : "full"} />
-									{withRate && row.rate !== null && (
+								</Typography>
+								<Typography variant="caption" component="div">
+									{row.standing === null ? (
+										ACCOUNT.whatHappened
+									) : row.standing.state === "none" ? (
+										whyNoFigure(row.standing)
+									) : row.standing.state === "level" ? (
+										OVERVIEW.standing.level
+									) : (
 										<>
-											{" · "}
-											<Percent value={row.rate} tone={row.standing ? "plain" : "auto"} /> {MONEY.aYear}
+											<Money
+												value={row.standing.amount}
+												notation="compact"
+												tone={row.standing.state === "ahead" ? "pos" : "neg"}
+												sx={{ fontWeight: 700, fontSize: "inherit" }}
+											/>{" "}
+											{row.standing.state === "ahead" ? MONEY.ahead : MONEY.behind}
 										</>
 									)}
 								</Typography>
 							</Box>
-							{row.standing === null ? null : row.standing.state === "none" ? (
-								<Typography variant="caption" sx={{ gridColumn: "2 / -1" }}>
-									{whyNoFigure(row.standing)}
-								</Typography>
-							) : (
-								<>
-									<DivergingBar
-										value={row.standing.state === "behind" ? -row.standing.amount : row.standing.amount}
-										max={widest}
-										sx={{ width: "100%" }}
-									/>
-									<Typography variant="body2" component="span" sx={{ textAlign: "right", whiteSpace: "nowrap" }}>
-										{row.standing.state === "level" ? (
-											OVERVIEW.standing.level
-										) : (
-											<>
-												<Money
-													value={row.standing.amount}
-													notation="compact"
-													tone={row.standing.state === "ahead" ? "pos" : "neg"}
-													sx={{ fontWeight: 700 }}
-												/>{" "}
-												{row.standing.state === "ahead" ? MONEY.ahead : MONEY.behind}
-											</>
-										)}
-									</Typography>
-								</>
-							)}
 						</Box>
 					))}
 				</Box>

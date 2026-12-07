@@ -204,15 +204,16 @@ describe("F&O", () => {
 		const scope = { kind: "account" as const, id: account };
 
 		const returns = await anil.money.returns({ scope, period: "all" });
-		// Only the deposit was put in; F&O's −₹1,559 is money moved, not a loss of the shares.
+		// Only the deposit was put in. While F&O trades the cash is its margin
+		// (ADR-040): its −₹1,559 and the ₹1.93 interest charged meanwhile left
+		// the shares' money for F&O — taken out, not a loss of the shares.
 		expect(returns.moved).toMatchObject({
 			putIn: "100000.00",
-			takenOut: "0.00",
-			fno: "-1559.00",
+			takenOut: "1560.93",
 			deposits: 1,
 		});
 		expect(returns.moved.priceGains).toBe("0.00");
-		expect(returns.moved.interest).toBe("-1.93");
+		expect(returns.moved.interest).toBe("0.00");
 
 		const fno = await anil.money.fno({ scope, period: "all" });
 		expect(fno).toMatchObject({

@@ -39,8 +39,6 @@ export const OVERVIEW = {
 	today: "today",
 	/** Under a figure the API could not give. */
 	notWorkedOut: "not known yet",
-	/** The phone's one line: "NIFTY on same money 12.8%". */
-	onSameMoney: (name: string): string => `${name} on same money`,
 
 	// Ahead of or behind each benchmark, drawn: one row each, the baseline first.
 	standing: {
@@ -82,9 +80,6 @@ export const OVERVIEW = {
 		/** The second bar: what came of it. */
 		backRow: "You took out, plus what it’s worth today",
 		takenOut: "Taken out",
-		/** F&O is kept apart: its losses left the shares' money, its gains came into it. */
-		toFno: "Went to F&O",
-		fromFno: "Came from F&O",
 		today: "Worth today",
 		/** The difference between the two bars, under them. */
 		gained: (amount: string): string => `${amount} made`,
@@ -163,9 +158,6 @@ export const OVERVIEW = {
 	scripts: {
 		aheadTitle: (b: string): string => `Ahead of ${b}`,
 		behindTitle: (b: string): string => `Behind ${b}`,
-		sameMoney: "same money, same dates",
-		/** Over the header's window: "same money, since 7 Dec 2025". */
-		sameMoneySince: (when: string): string => `same money, ${when}`,
 		/** At the foot of the ahead or behind card: opens Holdings showing only those. */
 		seeAll: (count: number): string => (count === 1 ? "See it in Holdings" : `See all ${count}`),
 		accounts: (count: number): string => plural(count, "1 account", `${count} accounts`),
@@ -184,8 +176,13 @@ export const OVERVIEW = {
 	},
 
 	// ─── Recent moves ─────────────────────────────────────────────────────
-	/** The value chart's own line, for a selection wider than one account. */
-	chartYou: { name: "Your money", short: "You" },
+	/**
+	 * The value chart's own line, for a selection wider than one account: the
+	 * group's or person's name, and for everything someone can see — their own,
+	 * family's or clients' — all of it together.
+	 */
+	chartAll: { name: "All accounts together", short: "All" },
+	chartOf: (name: string): { name: string; short: string } => ({ name, short: name }),
 
 	recentMoves: {
 		title: "How it moved",
@@ -218,7 +215,7 @@ export const OVERVIEW = {
 		colGroup: "Group",
 		colMoney: "Money",
 		colReturn: "Return",
-		colVs: (b: string): string => `Against ${b}, same money`,
+		colVs: (b: string): string => `Against ${b}`,
 		colKind: "Kind",
 		notEnoughHistory: "Not enough history yet",
 		loadFailed: "Couldn’t load your groups.",

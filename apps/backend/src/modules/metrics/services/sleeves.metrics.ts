@@ -1,12 +1,16 @@
+import type { CashFor } from "@connected-repo/zod-schemas/kosh/people.zod";
 import {
 	fnoInReturn,
 	type ViewKind,
 } from "@connected-repo/zod-schemas/users/view.zod";
+import { sharesPart } from "./cash_pots.metrics";
 import type { AccountSeries, ExternalFlow } from "./series.types.metrics";
 
 // The header's kinds (`users.view.kinds`) applied to one account's series.
-// Equity and commodity together are the account as its statements show it,
-// cash and all. One of them alone is a sleeve: only those holdings, their
+// Equity and commodity together are the account's holdings and the cash
+// that is theirs: an account that also trades F&O keeps F&O's cash apart
+// (`sharesPart`, ADR-040), and with F&O on as well it is the account as its
+// statements show it, cash and all. One of them alone is a sleeve: only those holdings, their
 // buys as money put in and their sales and dividends as money taken out,
 // with no cash. F&O beside both is part of the account as stated: its result
 // is a gain or a loss, not money moved. Beside one sleeve, or alone, it has
@@ -39,9 +43,11 @@ const withFno = (s: AccountSeries): AccountSeries => ({
 export function sleeveOf(
 	s: AccountSeries,
 	kinds: readonly ViewKind[],
+	cashFor: CashFor = "activity",
 ): AccountSeries {
 	const part = sleeveFor(kinds);
-	if (part === "whole") return fnoInReturn(kinds) ? withFno(s) : s;
+	if (part === "whole")
+		return fnoInReturn(kinds) ? withFno(s) : sharesPart(s, cashFor);
 	const keep = (id: string) =>
 		part === "commodity"
 			? s.commodityIds.has(id)

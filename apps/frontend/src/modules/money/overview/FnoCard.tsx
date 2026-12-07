@@ -55,6 +55,8 @@ export const FnoCard = ({ fno, isPending, failed, onRetry, stale, sharesMade }: 
 	const counted = fnoInReturn(kinds);
 	const together = kinds.includes("fno") && !counted;
 	const [allUnderlyings, setAllUnderlyings] = useState(false);
+	// F&O not chosen in the header: nothing about it shows.
+	if (!kinds.includes("fno")) return null;
 	if (failed)
 		return (
 			<Banner

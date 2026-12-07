@@ -74,8 +74,11 @@ export const accountActionZod = z.object({
 	actionId: z.string(),
 	share: shareRefZod,
 	actionType: z.string(),
-	/** The exchange's words, or the reviewer's summary. */
-	announcement: z.string(),
+	/**
+	 * The exchange's words, or the reviewer's summary. Null when Kosh read it
+	 * from brokers' statements: its note names another account's counts.
+	 */
+	announcement: z.string().nullable(),
 	exDate: z.string(),
 	/** `applies`: counted · `review`: being checked by Kosh's team, not counted yet. */
 	state: z.enum(["applies", "review"]),

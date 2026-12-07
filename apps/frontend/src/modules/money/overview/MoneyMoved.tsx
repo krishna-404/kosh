@@ -170,18 +170,6 @@ export const MoneyMoved = ({ moved, baseline, from, cashFlowsPath, inside = fals
 			figure: <Money value={story.putIn} notation="compact" />,
 			tone: "in",
 		},
-		...(roundsToZero(story.fromFno)
-			? []
-			: [
-					{
-						key: "fromFno",
-						label: W.fromFno,
-						value: story.fromFno,
-						figure: <Money value={story.fromFno} notation="compact" />,
-						tone: "in" as const,
-						info: <Explain {...INFO.fnoApart} />,
-					},
-				]),
 	];
 	const outParts: BalancePart[] = [
 		...(roundsToZero(story.takenOut)
@@ -203,18 +191,6 @@ export const MoneyMoved = ({ moved, baseline, from, cashFlowsPath, inside = fals
 								}
 							/>
 						),
-					},
-				]),
-		...(roundsToZero(story.toFno)
-			? []
-			: [
-					{
-						key: "toFno",
-						label: W.toFno,
-						value: story.toFno,
-						figure: <Money value={story.toFno} notation="compact" />,
-						tone: "back" as const,
-						info: <Explain {...INFO.fnoApart} />,
 					},
 				]),
 		{
@@ -249,8 +225,8 @@ export const MoneyMoved = ({ moved, baseline, from, cashFlowsPath, inside = fals
 							{...INFO.made}
 							here={W.sum(
 								exact(story.today),
-								exact(story.takenOut + story.toFno),
-								exact(story.putIn + story.fromFno),
+								exact(story.takenOut),
+								exact(story.putIn),
 								hasStart ? exact(story.start) : null,
 								formatMoney(story.made),
 							)}
@@ -267,12 +243,12 @@ export const MoneyMoved = ({ moved, baseline, from, cashFlowsPath, inside = fals
 					rows={[
 						{
 							label: hasStart ? W.startRow(formatDate(from)) : W.putInRow,
-							total: <Money value={story.start + story.putIn + story.fromFno} notation="compact" />,
+							total: <Money value={story.start + story.putIn} notation="compact" />,
 							parts: inParts,
 						},
 						{
 							label: W.backRow,
-							total: <Money value={story.takenOut + story.toFno + story.today} notation="compact" />,
+							total: <Money value={story.takenOut + story.today} notation="compact" />,
 							parts: outParts,
 						},
 					]}

@@ -16,7 +16,7 @@ For each changed source file, fix (don't just note) anything that fails:
 - **No dead ends.** Moved/renamed code leaves no old file, alias or stale import; build outputs (`dist/`) rebuilt if other workspaces import them.
 
 ## 2. Words
-For every word a person will read that the change added or altered (`copy/*`, emails, push, errors), run the checklist in `docs/kosh/07-voice.md` and fix what fails: plain words, direction in words, each comparison says with what and since when, no system words, short.
+For every word a person will read that the change added or altered (`copy/*`, emails, push, errors), run the checklist in `docs/kosh/07-voice.md` and fix what fails: plain words, direction in words, each comparison says with what and since when (the header says since when on its pages), no system words, short.
 
 ## 3. Context files (AGENTS.md)
 - Find the nearest `AGENTS.md` for each changed folder (walk up). Update it if the change altered: where things live, a contract, a rule an agent must follow, or a recipe ("to add a broker…"). Fix anything now false.

@@ -130,9 +130,11 @@ Rules, enforced by `yarn lint:design` (blocking in CI):
   The address carries only the scope (`?in=`).
   Holdings, Sold and a script's page follow it: a script's return is
   `returnOf` (its yearly rate, or over a short window its plain change, said
-  "in total"), the baseline's `baselineReturnOf`, and each comparison says
-  since when with `windowWords` (`holdings/holdings.utils.ts`; null over the
-  whole history).
+  "in total"), the baseline's `baselineReturnOf`. The header says since when
+  and stays in sight (`ViewBar` pinned on a computer; `ViewLine`, one line,
+  once it scrolls away on a phone), so captions name only the baseline;
+  `windowWords` (`holdings/holdings.utils.ts`; null over the whole history)
+  is for sentences that stand away from it.
 - Holdings' tabs (`?show=`): all, ahead, behind, sold, and periods — every
   script's gap to the main baseline over 1D–5Y side by side, the ones turning
   weaker first (`holdings/periods.utils.ts`, ADR-038). `/sectors` adds up what
@@ -155,7 +157,11 @@ Rules, enforced by `yarn lint:design` (blocking in CI):
   With the header's F&O kind on beside equity and commodity (`fnoInReturn`)
   the return already counts it (`moved.fnoGain`, a source of what was made)
   and the card says so; beside one kind only, the card adds shares and F&O in
-  rupees. The card has no switch of its own; the header's note says which. Which files to download from a broker, and where, is
+  rupees. The card has no switch of its own; the header's note says which.
+  With the F&O kind off nothing names F&O on a money page: the card is not
+  shown, and cash moved to or from F&O is in put in / taken out (ADR-040).
+  Whose an account's cash is, is the About card's "Cash in it"
+  (`account/tabs/returns/CashForFact.tsx`, owners change it). Which files to download from a broker, and where, is
   `copy/download-guide.copy.ts` (a broker Kosh reads gets an entry, its
   files tagged with the plan's `kind` and what its site does with dates);
   "What Kosh still needs" (`HistoryCard`, words in `copy/history.copy.ts`)

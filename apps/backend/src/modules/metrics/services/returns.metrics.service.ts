@@ -138,10 +138,12 @@ export async function getReturns(
 		0,
 	);
 	const dividends = dividendsToBank - capitalBack;
-	// F&O's net moves in and out of the same cash. Kept apart, it is neither
-	// money the holder put in nor took out, and not something the shares
-	// earned. Counted in the return (the header's F&O kind with equity and
-	// commodity), it is no flow at all but part of the gain: `fnoGain`.
+	// Money moved between the shares and F&O (ADR-040), F&O kept apart: from
+	// the shares' side it is money in or out like any other, so only its net
+	// is added to put in or taken out — margin going back and forth is not
+	// counted again each time. Counted in the return (the header's F&O kind
+	// with equity and commodity), F&O is no flow at all but part of the gain:
+	// `fnoGain`.
 	const fnoNet = gross.flows.reduce(
 		(sum, f) => (f.what === "fno" ? sum + f.amount : sum),
 		0,
@@ -149,20 +151,22 @@ export async function getReturns(
 	const fnoGain = selection.fnoCounted
 		? selection.series.reduce((sum, s) => sum + sumIn(s.fno, w), 0)
 		: 0;
-	const putIn = gross.flows.reduce(
-		(sum, f) => (f.amount > 0 && f.what !== "fno" ? sum + f.amount : sum),
-		0,
-	);
-	const takenOut = gross.flows.reduce(
-		(sum, f) => (f.amount < 0 && f.what !== "fno" ? sum - f.amount : sum),
-		0,
-	);
+	const putIn =
+		gross.flows.reduce(
+			(sum, f) => (f.amount > 0 && f.what !== "fno" ? sum + f.amount : sum),
+			0,
+		) + Math.max(fnoNet, 0);
+	const takenOut =
+		gross.flows.reduce(
+			(sum, f) => (f.amount < 0 && f.what !== "fno" ? sum - f.amount : sum),
+			0,
+		) + Math.max(-fnoNet, 0);
 	const baselineBefore = shadowOf(
 		gross,
 		w,
 		closes.get(baseline?.instrumentId ?? ""),
 	);
-	const gains = core.closing - core.opening - putIn + takenOut - fnoNet;
+	const gains = core.closing - core.opening - putIn + takenOut;
 
 	const labels = new Map(
 		(scope.accountIds.length > 0
@@ -196,7 +200,7 @@ export async function getReturns(
 		tendered: "Sold in a buyback or offer, paid to the holder’s bank",
 		dividend: "Dividend, paid to the holder’s bank",
 		manager_fee: "Fund manager’s fee, paid from outside the account",
-		fno: "F&O’s net that day — kept apart from shares, so counted as money moved",
+		fno: "Cash moved between the shares and F&O, which is kept apart",
 		income: "Interest, coupon or rent paid out to the holder",
 	};
 
@@ -228,7 +232,6 @@ export async function getReturns(
 			priceGains: money(gains + fees - interest - dividends - fnoGain),
 			dividends: money(dividends),
 			dividendsToBank: money(dividendsToBank),
-			...(Math.abs(fnoNet) >= 0.005 ? { fno: money(fnoNet) } : {}),
 			...(Math.abs(fnoGain) >= 0.005 ? { fnoGain: money(fnoGain) } : {}),
 			deposits: gross.flows.filter(
 				(f) => f.amount > 0 && f.what !== "manager_fee" && f.what !== "fno",

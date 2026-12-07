@@ -64,7 +64,7 @@ export const ReturnsTab = ({ info }: { info: AccountInfo }) => {
 				</Box>
 			)}
 			{data && !data.flags.empty && !asset && <BiggestHoldings accountId={info.account.id} />}
-			<AboutAccount info={info} feeOnPage={!!data && !data.flags.empty && !asset} />
+			<AboutAccount info={info} feeOnPage={!!data && !data.flags.empty && !asset} hasFno={fno.data?.any ?? false} />
 		</Box>
 	);
 

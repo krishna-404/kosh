@@ -45,6 +45,17 @@ export const accountCreateZod = z.object({
 	assetKind: assetKindZod.optional(),
 });
 
+/**
+ * Whose the cash is in an account that trades shares and F&O (ADR-040):
+ * F&O's while it is being traded and the shares' otherwise, always the
+ * shares', or always F&O's.
+ */
+export const CASH_FOR = ["activity", "shares", "fno"] as const;
+export const cashForZod = z.enum(CASH_FOR);
+export type CashFor = z.infer<typeof cashForZod>;
+
+export const accountCashForZod = z.object({ accountId: z.string(), cashFor: cashForZod });
+
 export const accountUpdateZod = z.object({
 	accountId: z.string(),
 	label: name,
@@ -150,6 +161,8 @@ export const directoryAccountZod = z.object({
 	questionsWaiting: z.number().int(),
 	/** Kept up to date from the broker's API: how that stands. Null when its broker can't be connected. */
 	connection: connectionStateZod.nullable().optional(),
+	/** Whose its cash is when it also trades F&O. */
+	cashFor: cashForZod,
 });
 export type DirectoryAccount = z.infer<typeof directoryAccountZod>;
 

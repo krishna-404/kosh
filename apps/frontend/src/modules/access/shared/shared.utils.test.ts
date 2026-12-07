@@ -17,6 +17,7 @@ const sunita = { userId: "u-sunita", name: "Sunita Mehta", email: "sunita@exampl
 const account = (over: Partial<DirectoryAccount> & Pick<DirectoryAccount, "id" | "personId">): DirectoryAccount => ({
 	label: over.id,
 	broker: "zerodha",
+	cashFor: "activity",
 	brokerName: null,
 	assetKind: null,
 	baseCurrency: "INR",

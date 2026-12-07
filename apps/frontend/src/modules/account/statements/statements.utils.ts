@@ -110,6 +110,17 @@ export const formatQuantity = (quantity: string | number): string => {
 export const ratioMark = (announcement: string): string | null =>
 	announcement.match(/\b(\d{1,3}\s*:\s*\d{1,3})\b/)?.[1]?.replace(/\s+/g, "") ?? null;
 
+const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+
+/** What came in for what went out, from whole counts: 34 → 391 is "23:2". Null past small numbers. */
+export const countsRatio = (before: string, after: string | null): string | null => {
+	const b = Number(before);
+	const a = Number(after);
+	if (after === null || !Number.isInteger(a) || !Number.isInteger(b) || a <= 0 || b <= 0) return null;
+	const d = gcd(a, b);
+	return a / d <= 999 && b / d <= 999 ? `${a / d}:${b / d}` : null;
+};
+
 /** How a multiple reads: 2 → "twice", 0.5 → "half", 5 → "5 times". */
 export const timesWords = (factor: number): string => {
 	if (factor === 2) return "twice";
@@ -279,13 +290,14 @@ export const problemWords = (preview: StatementPreview, accountBroker: string | 
 
 // ─── Uploads ────────────────────────────────────────────────────────────
 
-/** "Today 10:42 · you · 214 lines" */
-export const uploadLine = (upload: Upload, now: number = Date.now()): string =>
-	(upload.status === "retracted" ? UPLOADS.undoneLine : UPLOADS.line)(
-		formatWhen(upload.at, now),
-		upload.byMe ? UPLOADS.you : upload.byName,
-		upload.added,
-	);
+/** "Today 10:42 · you · 214 lines"; a file that added only its dates says which. */
+export const uploadLine = (upload: Upload, now: number = Date.now()): string => {
+	const when = formatWhen(upload.at, now);
+	const who = upload.byMe ? UPLOADS.you : upload.byName;
+	if (upload.status !== "retracted" && upload.added === 0 && upload.covers)
+		return UPLOADS.datesLine(when, who, formatDate(upload.covers.from), formatDate(upload.covers.to));
+	return (upload.status === "retracted" ? UPLOADS.undoneLine : UPLOADS.line)(when, who, upload.added);
+};
 
 // ─── How complete the history is ────────────────────────────────────────
 

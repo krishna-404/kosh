@@ -153,6 +153,14 @@ describe("classifyZerodhaLedgerLine", () => {
 			classification: "charge",
 			chargeType: "brokerage",
 		});
+		// Zerodha's own spacing: two spaces before "for".
+		expect(line("Reversal of Brokerage  for 2021-11-04", "NSE-EQ - Z", "Journal Entry")).toMatchObject({
+			classification: "charge",
+			chargeType: "brokerage",
+		});
+		expect(line("Reversal of Brokerage  for 2021-11-04", "", "Journal Entry")).toMatchObject({
+			classification: "charge",
+		});
 		expect(line("SEBI turnover fees for 01/04/2021 to 04/05/2021", "NSE-EQ - Z", "Journal Entry")).toMatchObject({
 			classification: "charge",
 			chargeType: "sebi_fee",

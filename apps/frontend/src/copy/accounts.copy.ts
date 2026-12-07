@@ -67,7 +67,7 @@ export const ACCOUNTS = {
 	invited: (n: number): string => `${n} invited`,
 	sharedBy: (firstName: string): string => `Shared by ${firstName}`,
 	newTag: "New",
-	onSameMoney: (b: string): string => `${capFirst(b)} on same money`,
+	onSameMoney: (b: string): string => capFirst(b),
 
 	markedAsMe: (name: string): string => `${name} is now shown as you`,
 	unmarkedAsMe: (name: string): string => `${name} is no longer shown as you`,

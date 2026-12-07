@@ -93,6 +93,17 @@ export const ACCOUNT_ACTIONS = {
 		`${before} ${symbol} + ${after} ${counterpart}`,
 	/** Said to a screen reader where the arrow is: "100 shares became 200 shares". */
 	became: "became",
+	/** In place of the exchange's words, for one Kosh read from brokers' statements. */
+	readFromStatements: (actionType: string, counterpart: string | null): string =>
+		actionType === "merger" && counterpart
+			? `Merged into ${counterpart}`
+			: actionType === "demerger" && counterpart
+				? `${counterpart} demerged from it`
+				: actionType === "split"
+					? "Split"
+					: actionType === "bonus"
+						? "Bonus shares"
+						: "Shares changed",
 	/** When the ratio is not known yet. */
 	heldGoingIn: (before: string): string => `${before} shares held going in`,
 	beingChecked: "Being checked",

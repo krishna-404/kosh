@@ -152,7 +152,13 @@ export default function OverviewPage() {
 				<SameMoneyCard
 					returns={data}
 					onSelectRange={pickRange}
-					you={scope.kind === "account" ? undefined : OVERVIEW.chartYou}
+					you={
+						scope.kind === "account"
+							? undefined
+							: scope.kind === "everything"
+								? OVERVIEW.chartAll
+								: OVERVIEW.chartOf(data.scope.label)
+					}
 				>
 					<MoneyMoved
 							inside
@@ -168,7 +174,6 @@ export default function OverviewPage() {
 					failed={holdings.isError ? errorWords(holdings.error, OVERVIEW.scripts.loadFailed) : null}
 					onRetry={() => void holdings.refetch()}
 					stale={holdings.isPlaceholderData && !stale}
-					range={span.range}
 					search={scopeSearch(scope)}
 					phone={phone}
 					wide={wide}

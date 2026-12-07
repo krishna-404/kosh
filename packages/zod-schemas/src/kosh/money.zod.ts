@@ -74,6 +74,11 @@ const benchmarkResultZod = z.object({
 export const movedZod = z.object({
 	/** Value when the window starts ("0.00" from the very start). */
 	opening: z.string(),
+	/**
+	 * Money in and out over the window. With F&O kept apart, what the shares'
+	 * cash handed to F&O, net, is taken out, and what came back, net, put in
+	 * (ADR-040): from the shares' side F&O is somewhere else money went.
+	 */
 	putIn: z.string(),
 	takenOut: z.string(),
 	/** What prices did, before fees. Includes a REIT's or InvIT's capital paid back. */
@@ -89,12 +94,6 @@ export const movedZod = z.object({
 	 * and that left it the same day.
 	 */
 	dividendsToBank: z.string().optional(),
-	/**
-	 * What F&O added to (+) or took from (−) the account's cash, while F&O is
-	 * kept apart from shares: neither put in, taken out nor earned here. Its
-	 * own result is `money.fno`. Absent when F&O counts in the return.
-	 */
-	fno: z.string().optional(),
 	/**
 	 * F&O's result over the window, when the header counts it in the return
 	 * (`fnoInReturn`): part of what the money made, beside price gains and
@@ -326,7 +325,7 @@ export const shareEventZod = z.discriminatedUnion("kind", [
 		/** `applies`: counted · `review`: being checked by Kosh's team, not counted yet. */
 		state: z.enum(["applies", "review"]),
 		/** The exchange's words, or the reviewer's summary. */
-		announcement: z.string(),
+		announcement: z.string().nullable(),
 		/** Of the share the action is on, going in; after it (of the other company's, for a merger or demerger). */
 		quantityBefore: z.string(),
 		quantityAfter: z.string().nullable(),

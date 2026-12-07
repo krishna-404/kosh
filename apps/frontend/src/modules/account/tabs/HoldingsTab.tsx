@@ -22,7 +22,7 @@ import { scriptPath } from "@frontend/copy/nav.copy";
 import { useBaseline } from "@frontend/modules/money/baseline.queries";
 import { Caveats } from "@frontend/modules/money/components/Caveats";
 import { Explain } from "@frontend/modules/money/components/Explain";
-import { baselineReturnOf, isChange, returnOf, windowWords } from "@frontend/modules/money/holdings/holdings.utils";
+import { baselineReturnOf, isChange, returnOf, } from "@frontend/modules/money/holdings/holdings.utils";
 import { useHoldings } from "@frontend/modules/money/money.queries";
 import { scopeSearch } from "@frontend/modules/money/scope";
 import { useSpan } from "@frontend/modules/money/view.queries";
@@ -109,8 +109,6 @@ export const HoldingsTab = ({ info }: { info: AccountInfo }) => {
 	if (data.flags.empty) return <NothingYet info={info} />;
 
 	const rows = data.holdings;
-	// Every comparison says since when: null over all the account's history.
-	const when = windowWords(data.window, span.range);
 	const unit = data.window.yearly ? H.aYear : H.inTotal;
 	const held = rows.filter((holding) => !holding.sold);
 	const widest = Math.max(0, ...rows.map((holding) => Math.abs(toNumber(holding.effect ?? 0))));
@@ -136,7 +134,7 @@ export const HoldingsTab = ({ info }: { info: AccountInfo }) => {
 						{H.summary(held.length)}
 					</Box>{" "}
 					{H.worth} <Money value={data.total} sx={{ fontWeight: 700, color: "text.primary" }} />
-					{data.ahead + data.behind > 0 && <> · {H.aheadBehind(data.ahead, data.behind, b, when)}</>}
+					{data.ahead + data.behind > 0 && <> · {H.aheadBehind(data.ahead, data.behind, b)}</>}
 				</Typography>
 				{soldToggle}
 			</Box>

@@ -89,7 +89,8 @@ export default function GroupsPage() {
 
 	const groupsQuery = useQuery(orpc.portfolio.listGroups.queryOptions());
 	const directoryQuery = useDirectory();
-	const comparedQuery = useGroupsCompared(useSpan());
+	const span = useSpan();
+	const comparedQuery = useGroupsCompared(span);
 	const market = useMarketStatus();
 	const remove = useMutation(orpc.portfolio.deleteGroup.mutationOptions());
 
@@ -287,7 +288,7 @@ export default function GroupsPage() {
 					</Typography>
 				)}
 				<Typography variant="caption">
-					{GROUPS.sinceStart}
+					{GROUPS.sinceStart(compared.period === "all" && !span.range)}
 					<Explain {...INFO.xirr} />
 					{pricesAsOf && ` ${MONEY.pricesAsOf(formatDate(pricesAsOf))}.`}
 				</Typography>

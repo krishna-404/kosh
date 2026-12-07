@@ -52,6 +52,7 @@ export async function getDirectory(me: {
 			"assetKind",
 			"baseCurrency",
 			"createdAt",
+			"cashFor",
 		);
 
 	// The grant that gives the caller their level on each account says who
@@ -215,6 +216,7 @@ export async function getDirectory(me: {
 					})(),
 					questionsWaiting: waiting.get(a.id) ?? 0,
 					connection: connections.get(a.id) ?? null,
+					cashFor: a.cashFor ?? "activity",
 				},
 			];
 		}),

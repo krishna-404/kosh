@@ -103,9 +103,18 @@ export async function loadSelection(
 	// Each account cut to the kinds the caller's header asks for.
 	const { kinds } = await loadView(getRequestContext()?.userId);
 	const fnoCounted = fnoInReturn(kinds);
-	const series = (await getAccountSeries(accountIds))
+	const [all, cashRules] = await Promise.all([
+		getAccountSeries(accountIds),
+		accountIds.length > 0
+			? db.brokerAccounts
+					.where({ id: { in: [...accountIds] } })
+					.select("id", "cashFor")
+			: [],
+	]);
+	const cashFor = new Map(cashRules.map((a) => [a.id, a.cashFor]));
+	const series = all
 		.filter((s) => s.start !== null)
-		.map((s) => sleeveOf(s, kinds));
+		.map((s) => sleeveOf(s, kinds, cashFor.get(s.accountId) ?? "activity"));
 	if (series.length === 0)
 		return {
 			series: [],

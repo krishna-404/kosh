@@ -96,6 +96,7 @@ const account = (id: string, personId: string, myLevel: DirectoryAccount["myLeve
 	personId,
 	label: id,
 	broker: "zerodha",
+	cashFor: "activity",
 	brokerName: null,
 	assetKind: null,
 	baseCurrency: "INR",
@@ -186,32 +187,11 @@ describe("how the money moved", () => {
 		expect(story.sources).toEqual([{ key: "priceGains", amount: -20 }]);
 	});
 
-	it("F&O is kept apart: money it lost went out of the shares, not lost by them", () => {
-		// ₹1,00,000 in; F&O lost ₹1,559 of it; the shares were worth what was left.
-		const story = moneyStory(
-			moved({ putIn: "100000.00", takenOut: "0", dividends: "0", interest: "0", fees: "0", fno: "-1559.00", closing: "98441.00" }),
-		);
-		expect(story.toFno).toBe(1559);
-		expect(story.fromFno).toBe(0);
-		expect(story.made).toBeCloseTo(0, 9);
-	});
-
-	it("F&O's profit came into the shares' money, not made by them", () => {
-		const story = moneyStory(
-			moved({ putIn: "100000.00", takenOut: "0", dividends: "0", interest: "0", fees: "0", fno: "500.00", closing: "100700.00" }),
-		);
-		expect(story.fromFno).toBe(500);
-		expect(story.toFno).toBe(0);
-		expect(story.made).toBeCloseTo(200, 9);
-	});
-
 	it("F&O counted in the return: its loss is part of what was made, beside price gains", () => {
 		// ₹1,00,000 in; prices made ₹10,000 and F&O lost ₹2,000 of the cash.
 		const story = moneyStory(
 			moved({ putIn: "100000.00", takenOut: "0", dividends: "0", interest: "0", fees: "0", fnoGain: "-2000.00", closing: "108000.00" }),
 		);
-		expect(story.toFno).toBe(0);
-		expect(story.fromFno).toBe(0);
 		expect(story.made).toBeCloseTo(8000, 9);
 		expect(story.sources).toEqual([
 			{ key: "priceGains", amount: 10000 },

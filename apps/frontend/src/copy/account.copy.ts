@@ -1,5 +1,6 @@
 import type { AccessLevel, CashFlowClassification } from "@connected-repo/zod-schemas/enums.zod";
 import type { Holding } from "@connected-repo/zod-schemas/kosh/money.zod";
+import type { CashFor } from "@connected-repo/zod-schemas/kosh/people.zod";
 import { capFirst } from "./baseline.copy";
 
 /**
@@ -128,6 +129,8 @@ export const ACCOUNT = {
 	noHoldingsNow: "Nothing is held in this account right now.",
 	holdingsFailed: "Couldn’t load the holdings.",
 	about: "About this account",
+	/** Beside the person's own line among the same-money rows. */
+	whatHappened: "what happened",
 	heldBy: "Held by",
 	broker: "Broker",
 	lastStatement: "Last statement",
@@ -139,6 +142,23 @@ export const ACCOUNT = {
 	managerFeeNone: "None set",
 	managerFeeSee: "See what it comes to",
 	managerFeeSet: "Set what the manager is paid",
+	/** An account that trades shares and F&O from one cash: whose that cash is (ADR-040). */
+	cashFor: {
+		label: "Cash in it",
+		option: {
+			activity: "Kept for F&O while it trades",
+			shares: "Always the shares’",
+			fno: "Always kept for F&O",
+		} satisfies Record<CashFor, string>,
+		hint: {
+			activity: "For 30 days after an F&O trade the cash is F&O’s; otherwise it waits to buy shares.",
+			shares: "Cash counts with the shares, so cash sitting idle lowers their return.",
+			fno: "Cash never counts with the shares: only the shares themselves do.",
+		} satisfies Record<CashFor, string>,
+		change: "Change whose the cash is",
+		done: "Changed. Every figure for this account now follows it.",
+		failed: "Couldn’t change it. Try again.",
+	},
 	feeTitle: "Fund manager’s fee",
 	holderWide: {
 		view: (possessiveName: string): string => `You can view all of ${possessiveName} accounts`,
@@ -148,12 +168,11 @@ export const ACCOUNT = {
 
 	// ─── Holdings ────────────────────────────────────────────────────────
 	holdings: {
-		caption: (b: string): string => `What this account holds, each against ${b} on the same money`,
+		caption: (b: string): string => `What this account holds, each against ${b}`,
 		summary: (n: number): string => count(n, "holding", "holdings"),
 		worth: "worth",
-		/** "2 ahead of NIFTY on the same money since 7 Dec 2025, 1 behind"; `when` is null over the whole history. */
-		aheadBehind: (ahead: number, behind: number, b: string, when: string | null = null): string =>
-			`${ahead} ahead of ${b} on the same money${when ? ` ${when}` : ""}, ${behind} behind`,
+		/** "2 ahead of NIFTY 50, 1 behind": over the header's period. */
+		aheadBehind: (ahead: number, behind: number, b: string): string => `${ahead} ahead of ${b}, ${behind} behind`,
 		includeSold: "Include scripts you’ve sold",
 		filterLabel: "Which scripts to list",
 		columns: {
@@ -164,7 +183,7 @@ export const ACCOUNT = {
 			share: "Share of holdings",
 			returns: "Return (XIRR)",
 			change: "Change",
-			vsBaseline: (b: string): string => `Against ${b} on the same money`,
+			vsBaseline: (b: string): string => `Against ${b}`,
 		},
 		ofHoldings: "of holdings",
 		noPriceShort: "no market price yet",

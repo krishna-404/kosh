@@ -36,6 +36,9 @@ export const VIEW = {
 	/** Mid-sentence, for days picked: "from 12 Mar 2026 to 4 Jun 2026". */
 	overRange: (from: string, to: string): string => `from ${from} to ${to}`,
 	clearRange: "Back to the period",
+	/** The phone's one line once the header has scrolled away: "1Y · against NIFTY 50 +2 · Equity, Commodity". */
+	line: (when: string, compared: string, kinds: string): string => `${when} · against ${compared} · ${kinds}`,
+	lineAction: "Change what the page shows",
 	rangeHint: "Drag across a chart to pick days",
 
 	baselines: {

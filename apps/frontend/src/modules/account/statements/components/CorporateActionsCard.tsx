@@ -13,7 +13,7 @@ import { errorWords } from "@frontend/modules/access/people.utils";
 import { Explain } from "@frontend/modules/money/components/Explain";
 import { actionChange, actionHeading, sourcesWords } from "../corporate_actions.utils";
 import { useAccountActions } from "../statements.queries";
-import { ratioMark } from "../statements.utils";
+import { countsRatio, ratioMark } from "../statements.utils";
 import { PlainList } from "./PlainList";
 import { QuestionMark } from "./QuestionCard";
 
@@ -58,6 +58,12 @@ export const CorporateActionsCard = ({ accountId }: CorporateActionsCardProps) =
 			<PlainList>
 				{actions.data.map((action) => {
 					const confirmed = sourcesWords(action.sources);
+					const words =
+						action.announcement ??
+						ACCOUNT_ACTIONS.readFromStatements(action.actionType, action.counterpart?.symbol ?? null);
+					const mark = action.announcement
+						? ratioMark(action.announcement)
+						: countsRatio(action.quantityBefore, action.quantityAfter);
 					const change = actionChange(action);
 					return (
 						<Box component="li" key={action.actionId}>
@@ -65,10 +71,10 @@ export const CorporateActionsCard = ({ accountId }: CorporateActionsCardProps) =
 								sx={{ pl: 2.25, pr: 2, gap: 1.5 }}
 								leading={
 									<QuestionMark>
-										{ratioMark(action.announcement) ?? action.share.symbol.charAt(0)}
+										{mark ?? action.share.symbol.charAt(0)}
 									</QuestionMark>
 								}
-								primary={`${action.share.symbol} · ${action.announcement}`}
+								primary={`${action.share.symbol} · ${words}`}
 								secondary={
 									<>
 										{actionHeading(action)}

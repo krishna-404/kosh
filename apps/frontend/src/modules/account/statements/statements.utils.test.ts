@@ -21,6 +21,7 @@ import {
 	bytesToBase64,
 	canUploadTo,
 	cleanIsin,
+	countsRatio,
 	fileProblem,
 	fileToBase64,
 	formatQuantity,
@@ -183,6 +184,13 @@ describe("amounts, quantities and dates", () => {
 		expect(ratioMark("Bonus 1:1")).toBe("1:1");
 		expect(ratioMark("Bonus issue 3 : 2")).toBe("3:2");
 		expect(ratioMark("Face value split from Rs 10 to Rs 2")).toBeNull();
+	});
+
+	it("reads a ratio from whole counts when there are no exchange words", () => {
+		expect(countsRatio("34", "391")).toBe("23:2");
+		expect(countsRatio("4", "20")).toBe("5:1");
+		expect(countsRatio("34", null)).toBeNull();
+		expect(countsRatio("3.5", "7")).toBeNull();
 	});
 
 	it("puts a multiple in words", () => {
@@ -475,6 +483,13 @@ describe("uploads", () => {
 	it("says when, by whom and how many lines", () => {
 		expect(uploadLine(upload, now)).toBe("Today 10:42 · you · 214 lines");
 		expect(uploadLine({ ...upload, byMe: false, added: 1 }, now)).toBe("Today 10:42 · Ramesh Iyer · 1 line");
+	});
+
+	it("says which days a file with no new lines covers", () => {
+		const covers = { from: "2026-10-13", to: "2026-12-07" };
+		expect(uploadLine({ ...upload, added: 0, covers }, now)).toBe(
+			"Today 10:42 · you · no new lines, covers 13 Oct 2026 to 7 Dec 2026",
+		);
 	});
 
 	it("keeps an undone upload, and says its lines came out", () => {

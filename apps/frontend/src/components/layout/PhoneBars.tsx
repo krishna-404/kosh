@@ -11,7 +11,7 @@ import { NavLink } from "react-router";
 import { TOP_INSET } from "./top-inset";
 import { UserMenu } from "./UserMenu";
 
-const TOP_BAR_HEIGHT = 60;
+export const TOP_BAR_HEIGHT = 60;
 export const BOTTOM_NAV_HEIGHT = 70;
 
 interface TopBarProps {

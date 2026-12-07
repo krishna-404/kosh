@@ -56,12 +56,12 @@ export const GROUPS = {
 
 	// The comparison
 	table: {
-		label: (b: string): string => `Your groups, compared with ${b} on the same money`,
+		label: (b: string): string => `Your groups, compared with ${b}`,
 		group: "Group",
 		moneyNow: "Money now",
 		return: "Return",
 		baseline: (b: string): string => capFirst(b),
-		aheadOrBehind: "Ahead or behind, same money",
+		aheadOrBehind: "Ahead or behind",
 		yearsAhead: "Years ahead",
 		more: "More",
 	},
@@ -86,7 +86,10 @@ export const GROUPS = {
 	nothingUploaded: "Nothing uploaded in its accounts yet, so there is nothing to compare.",
 	noReturn: "A return can’t be worked out from this group’s money yet.",
 	/** Under the table. */
-	sinceStart: "Return is the yearly rate (XIRR) since each group’s first money went in.",
+	sinceStart: (wholeHistory: boolean): string =>
+		wholeHistory
+			? "Return is the yearly rate (XIRR) since each group’s first money went in."
+			: "Return is the yearly rate (XIRR) over the period at the top, or since a group’s first money went in if that was later.",
 	overlapNote: (example: { account: string; groups: readonly string[] } | null) =>
 		`${
 			example
