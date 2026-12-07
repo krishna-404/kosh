@@ -180,6 +180,12 @@ describe("Money", () => {
 			["2024-09-02", "20000.00"],
 			["2025-01-01", "139950.00"],
 		]);
+		// The chart marks each day money went in or out.
+		expect(r.chart.flows).toEqual([
+			{ date: "2024-01-01", amount: 100000, count: 1 },
+			{ date: "2024-07-01", amount: 50000, count: 1 },
+			{ date: "2024-09-02", amount: -20000, count: 1 },
+		]);
 		expect(r.flags).toMatchObject({
 			empty: false,
 			accountsWithoutLedger: 0,
@@ -349,9 +355,20 @@ describe("Money", () => {
 			same: true,
 		});
 
+		expect(before.chart.flows.map((f) => [f.date, f.amount])).toEqual([
+			["2024-01-01", 100000],
+			["2024-07-01", 50000],
+			["2024-09-02", -20000],
+			["2024-09-03", 20000],
+		]);
+
 		// For the family as a whole, that ₹20,000 never left.
 		const after = await anil.money.returns(everything);
 		expect(after.moved).toMatchObject({ putIn: "150000.00", takenOut: "0.00" });
+		expect(after.chart.flows.map((f) => f.date)).toEqual([
+			"2024-01-01",
+			"2024-07-01",
+		]);
 		expect(after.value).toBe(before.value);
 		// Each account on its own still saw money go out, and come in.
 		expect(
@@ -374,6 +391,8 @@ describe("Money", () => {
 		expect(r.moved.opening).toBe("154950.00");
 		expect(r.moved.putIn).toBe("0.00");
 		expect(r.window.from).toBe("2024-07-02");
+		// Money put in before the window is in its opening value, not a mark on the chart.
+		expect(r.chart.flows.map((f) => f.date)).toEqual(["2024-09-02"]);
 		expect(r.trail.flows[0]).toMatchObject({
 			date: "2024-07-01",
 			amount: "-154950.00",
