@@ -2,7 +2,7 @@ import { Skeleton } from "@connected-repo/ui-mui/feedback/Skeleton";
 import { Button } from "@connected-repo/ui-mui/form/Button";
 import { Banner } from "@connected-repo/ui-mui/kosh/Banner";
 import { BrokerMark } from "@connected-repo/ui-mui/kosh/BrokerMark";
-import { IconAddPerson, IconUpload } from "@connected-repo/ui-mui/kosh/icons";
+import { IconAdd, IconAddPerson, IconUpload } from "@connected-repo/ui-mui/kosh/icons";
 import { LevelBadge } from "@connected-repo/ui-mui/kosh/LevelBadge";
 import { Tag } from "@connected-repo/ui-mui/kosh/Tag";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
@@ -11,10 +11,12 @@ import { useMediaQuery, useTheme } from "@connected-repo/ui-mui/theme/useTheme";
 import type { DirectoryAccount, DirectoryHolder } from "@connected-repo/zod-schemas/kosh/people.zod";
 import { Page } from "@frontend/components/layout/Page";
 import { ACCOUNT } from "@frontend/copy/account.copy";
+import { ASSETS } from "@frontend/copy/assets.copy";
 import { ROUTES } from "@frontend/copy/nav.copy";
 import { ShareDialog } from "@frontend/modules/access/components/ShareDialog";
 import { useDirectory } from "@frontend/modules/access/people.queries";
 import { brokerNameOf } from "@frontend/modules/access/people.utils";
+import { EntriesTab } from "@frontend/modules/account/assets/EntriesTab";
 import { ConnectButton } from "@frontend/modules/account/connections/components/ConnectButton";
 import { canConnect } from "@frontend/modules/account/connections/connections.utils";
 import { StatementsTab } from "@frontend/modules/account/statements/StatementsTab";
@@ -115,10 +117,11 @@ const AccountView = ({ account, holder }: { account: DirectoryAccount; holder: D
 		[account, holder, level],
 	);
 	const from = cameFrom(account, holder);
-	const tab = tabFromParam(raw, level);
+	const asset = account.assetKind !== null;
+	const tab = tabFromParam(raw, level, asset);
 	const waiting = account.questionsWaiting;
 
-	const tabs = tabsFor(level).map((value) => ({
+	const tabs = tabsFor(level, asset).map((value) => ({
 		value,
 		label: ACCOUNT.tabs[value],
 		...(value === "statements" && waiting > 0
@@ -134,6 +137,7 @@ const AccountView = ({ account, holder }: { account: DirectoryAccount; holder: D
 		holdings: () => <HoldingsTab info={info} />,
 		cash: () => <CashFlowsTab info={info} />,
 		statements: () => <StatementsTab accountId={account.id} canEdit={info.canEdit} />,
+		entries: () => <EntriesTab info={info} />,
 	};
 
 	return (
@@ -171,11 +175,11 @@ const AccountView = ({ account, holder }: { account: DirectoryAccount; holder: D
 					<Box component="span" sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1.25 }}>
 						<LevelBadge level={level} size="md" />
 						<Box component="span" sx={{ flex: "1 1 200px", minWidth: 0 }}>
-							{levelSentence(level, info.ask, phone)}
+							{levelSentence(level, info.ask, phone, asset)}
 						</Box>
 					</Box>
 				) : (
-					levelSentence(level, info.ask, phone)
+					levelSentence(level, info.ask, phone, asset)
 				)
 			}
 			actions={
@@ -189,7 +193,12 @@ const AccountView = ({ account, holder }: { account: DirectoryAccount; holder: D
 					)}
 					{/* Connecting beats uploading, so it leads while the account isn't connected. */}
 					<ConnectButton account={account} autoOpen={connecting} onAutoOpened={dropConnect} />
-					{info.canEdit && (
+					{info.canEdit && asset && (
+						<Button variant="contained" startIcon={<IconAdd />} component={Link} to={linkTo("entries", { add: "1" })}>
+							{ASSETS.add}
+						</Button>
+					)}
+					{info.canEdit && !asset && (
 						<Button
 							variant={offerConnect ? "outlined" : "contained"}
 							startIcon={<IconUpload />}

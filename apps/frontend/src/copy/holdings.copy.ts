@@ -21,6 +21,8 @@ export const KIND_LABEL: Record<AssetClass, string> = {
 	funds: "Funds",
 	gold: "Gold",
 	bonds: "Bonds",
+	deposits: "Deposits",
+	property: "Property",
 	other: "Other",
 };
 
@@ -30,6 +32,8 @@ export const KIND_OF_ONE: Record<AssetClass, string> = {
 	funds: "Fund",
 	gold: "Gold",
 	bonds: "Bond",
+	deposits: "Deposit",
+	property: "Property",
 	other: "Other",
 };
 
@@ -39,6 +43,8 @@ const KIND_IN_SENTENCE: Record<AssetClass, string> = {
 	funds: "fund",
 	gold: "gold",
 	bonds: "bond",
+	deposits: "deposit",
+	property: "property",
 	other: "other holding",
 };
 

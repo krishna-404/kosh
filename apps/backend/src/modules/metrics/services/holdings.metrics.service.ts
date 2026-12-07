@@ -7,7 +7,6 @@ import {
 } from "@backend/modules/market-data/services/prices.market.service";
 import { costShares } from "@connected-repo/corporate-actions/holdings";
 import type { Flow } from "@connected-repo/finance-math/flows";
-import { xirr } from "@connected-repo/finance-math/xirr";
 import type {
 	Holding,
 	Holdings,
@@ -15,9 +14,11 @@ import type {
 	Script,
 } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { ORPCError } from "@orpc/server";
+import { assetHoldings } from "./asset_holdings.metrics";
 import { loadBenchmarks } from "./benchmarks.metrics.service";
 import { addDays, money } from "./dates.metrics";
 import { shareHistory } from "./history.metrics.service";
+import { rate } from "./rate.metrics";
 import {
 	loadSelection,
 	pricesLoading,
@@ -31,17 +32,6 @@ import type { TradePoint } from "./series.types.metrics";
 // unless they chose another) — so it is plain which
 // holdings carried the selection and which held it back.
 
-const rate = (flows: Flow[]): number | null => {
-	if (flows.length < 2) return null;
-	try {
-		const result = xirr(flows);
-		return result.status === "converged" || result.status === "multiple_roots"
-			? result.rate
-			: null;
-	} catch {
-		return null;
-	}
-};
 
 type AssetClass = Holding["assetClass"];
 const assetClassOf = (
@@ -116,12 +106,15 @@ async function build(selection: Selection): Promise<Built> {
 			...selection.series.flatMap((s) => [...s.quantities.keys()]),
 		]),
 	];
-	if (ids.length === 0 || selection.start === null)
+	if (selection.start === null)
 		return { holdings: [], closes: new Map(), labels: new Map() };
 
-	const instruments = await db.instruments
-		.where({ id: { in: ids } })
-		.select("id", "symbolCanonical", "name", "isin", "kind");
+	const instruments =
+		ids.length === 0
+			? []
+			: await db.instruments
+					.where({ id: { in: ids } })
+					.select("id", "symbolCanonical", "name", "isin", "kind");
 	const closes = await loadCloses(ids, addDays(selection.start, -14));
 	const { closes: benchmarkCloses, baseline } = await loadBenchmarks();
 	const baselineCloses = benchmarkCloses.get(baseline?.instrumentId ?? "");
@@ -226,6 +219,8 @@ async function build(selection: Selection): Promise<Built> {
 		});
 	}
 
+	holdings.push(...assetHoldings(selection, labels, baselineCloses));
+
 	const total = holdings.reduce((sum, h) => sum + Number(h.value), 0);
 	for (const h of holdings) h.weight = total > 0 ? Number(h.value) / total : 0;
 	holdings.sort(
@@ -278,7 +273,7 @@ export async function getHoldings(
 		behind: judged.filter((h) => Number(h.effect) < 0).length,
 		flags: {
 			empty: selection.start === null,
-			unpricedHoldings: held.filter((h) => h.price === null).length,
+			unpricedHoldings: held.filter((h) => h.price === null && !h.asset).length,
 			pricesLoading: await pricesLoading(
 				selection.series.flatMap((x) => x.unpriced),
 			),

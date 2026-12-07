@@ -53,6 +53,11 @@ describe("which tabs a level sees", () => {
 	it("shows every tab to someone who can edit, and to an owner", () => {
 		expect(tabsFor("edit")).toEqual(["returns", "holdings", "cash", "statements"]);
 		expect(tabsFor("owner")).toEqual(tabsFor("edit"));
+		// Something entered by hand: its return and its entries, for every level.
+		expect(tabsFor("view", true)).toEqual(["returns", "entries"]);
+		expect(tabFromParam("entries", "view", true)).toBe("entries");
+		expect(tabFromParam("entries", "owner")).toBe("returns");
+		expect(tabFromParam("holdings", "owner", true)).toBe("returns");
 	});
 
 	it("reads the tab from the address, falling back to Returns", () => {

@@ -1,8 +1,11 @@
+import { formatDate } from "@connected-repo/ui-mui/format/date";
 import { formatMoney } from "@connected-repo/ui-mui/format/money";
 import { formatPercent } from "@connected-repo/ui-mui/format/percent";
 import { ASSET_CLASSES, type Holding, type Holdings, type Script } from "@connected-repo/zod-schemas/kosh/money.zod";
+import { ASSETS } from "@frontend/copy/assets.copy";
 import { HOLDINGS } from "@frontend/copy/holdings.copy";
 import { MONEY } from "@frontend/copy/money.copy";
+import { accountPath, scriptPath } from "@frontend/copy/nav.copy";
 
 /**
  * The small decisions behind Holdings and the page of one script: what counts
@@ -224,3 +227,15 @@ export const isNotFound = (error: unknown): boolean => {
 	const e = error as { code?: string; status?: number } | null | undefined;
 	return e?.code === "NOT_FOUND" || e?.status === 404;
 };
+
+/**
+ * Where a holding's name leads: its own page, or — for something entered by
+ * hand — its account's, which has its entries. `search` carries the period
+ * and scope to a script's page only.
+ */
+export const holdingPath = (holding: Pick<Holding, "instrumentId" | "asset">, search: string): string =>
+	holding.asset ? accountPath(holding.asset.accountId) : `${scriptPath(holding.instrumentId)}${search}`;
+
+/** "Value entered 31 Dec 2024", or that none has been yet, for a holding entered by hand. */
+export const handValueWords = (valuedOn: string | null): string =>
+	valuedOn === null ? ASSETS.notValued : ASSETS.valuedOn(formatDate(valuedOn));

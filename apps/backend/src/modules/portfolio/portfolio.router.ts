@@ -110,8 +110,11 @@ const createAccount = rpcPortfolioProcedure
 			throw tooMany("accounts", MAX_ACCOUNTS);
 		const account = await db.brokerAccounts.create({
 			personId: input.personId,
-			broker: input.broker,
-			brokerName: input.broker === "manual" ? (input.brokerName ?? null) : null,
+			// A hand-entered asset has no broker: it is kept as "manual", told apart by its kind.
+			broker: input.assetKind ? "manual" : input.broker,
+			brokerName:
+				!input.assetKind && input.broker === "manual" ? (input.brokerName ?? null) : null,
+			assetKind: input.assetKind ?? null,
 			label: input.label,
 			createdByUserId: user.id,
 		});

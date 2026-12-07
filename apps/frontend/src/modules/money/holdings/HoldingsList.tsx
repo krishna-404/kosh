@@ -7,10 +7,9 @@ import { Tag } from "@connected-repo/ui-mui/kosh/Tag";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import type { Holding } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { HOLDINGS } from "@frontend/copy/holdings.copy";
-import { scriptPath } from "@frontend/copy/nav.copy";
 import { useBaseline } from "@frontend/modules/money/baseline.queries";
 import type { ReactNode } from "react";
-import { heldInWords, pointsOf } from "./holdings.utils";
+import { handValueWords, heldInWords, holdingPath, pointsOf } from "./holdings.utils";
 import { linkedRow, RowLink } from "./RowLink";
 
 interface HoldingsListProps {
@@ -61,9 +60,14 @@ export const HoldingsList = ({ rows, shortNameOf, search, footer }: HoldingsList
 					>
 						<Box sx={{ flex: 1, minWidth: 0 }}>
 							<Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 0.75, rowGap: 0.25 }}>
-								<RowLink to={`${scriptPath(holding.instrumentId)}${search}`}>{holding.name}</RowLink>
+								<RowLink to={holdingPath(holding, search)}>{holding.name}</RowLink>
 								{holding.sold && <Tag>{HOLDINGS.sold}</Tag>}
-								{!holding.sold && holding.price === null && <Tag tone="pending">{HOLDINGS.noMarketPrice}</Tag>}
+								{!holding.sold && holding.asset && (
+									<Tag>{handValueWords(holding.asset.valuedOn)}</Tag>
+								)}
+								{!holding.sold && !holding.asset && holding.price === null && (
+									<Tag tone="pending">{HOLDINGS.noMarketPrice}</Tag>
+								)}
 							</Box>
 							<Typography
 								variant="caption"

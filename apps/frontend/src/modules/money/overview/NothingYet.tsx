@@ -14,6 +14,7 @@ import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import type { Directory, DirectoryAccount } from "@connected-repo/zod-schemas/kosh/people.zod";
 import { WELCOME } from "@frontend/copy/accounts.copy";
+import { ASSETS } from "@frontend/copy/assets.copy";
 import { accountTabPath, ROUTES } from "@frontend/copy/nav.copy";
 import { OVERVIEW } from "@frontend/copy/overview.copy";
 import { brokerNameOf, firstNameOf } from "@frontend/modules/access/people.utils";
@@ -108,7 +109,18 @@ export const NoStatements = ({ accounts }: NoStatementsProps) => {
 				icon={<IconFile />}
 				title={WORDS.title}
 				actions={
-					target ? (
+					target?.assetKind ? (
+						<Button
+							component={Link}
+							to={`${accountTabPath(target.id, "entries")}&add=1`}
+							variant="contained"
+							size="large"
+							startIcon={<IconAdd />}
+							sx={fullWidthOnPhone}
+						>
+							{ASSETS.add}
+						</Button>
+					) : target ? (
 						<Button
 							component={Link}
 							to={accountTabPath(target.id, "statements")}
@@ -126,7 +138,13 @@ export const NoStatements = ({ accounts }: NoStatementsProps) => {
 					)
 				}
 			>
-				{target ? (single ? WORDS.one(brokerNameOf(target)) : WORDS.many(target.label)) : WORDS.viewOnly}
+				{target?.assetKind
+					? ASSETS.empty.body
+					: target
+						? single
+							? WORDS.one(brokerNameOf(target))
+							: WORDS.many(target.label)
+						: WORDS.viewOnly}
 			</EmptyState>
 		</SectionCard>
 	);

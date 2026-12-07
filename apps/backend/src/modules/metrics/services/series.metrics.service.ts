@@ -9,6 +9,7 @@ import {
 	type HoldingEvent,
 } from "@connected-repo/corporate-actions/holdings";
 import { matchSettlements } from "@connected-repo/finance-math/settlement";
+import { buildAssetSeries } from "./assets.metrics";
 import {
 	type ChargePoint,
 	ledgerCharges,
@@ -385,7 +386,7 @@ export async function getAccountSeries(
 	if (accountIds.length === 0) return [];
 	const accounts = await db.brokerAccounts
 		.where({ id: { in: [...accountIds] } })
-		.select("id", "ledgerVersion");
+		.select("id", "ledgerVersion", "assetKind");
 	const { pricesVersion } = await getMarketState();
 	const today = todayInIndia();
 
@@ -397,7 +398,9 @@ export async function getAccountSeries(
 			out.push(hit.series);
 			continue;
 		}
-		const series = await buildSeries(account.id, today);
+		const series = account.assetKind
+			? await buildAssetSeries(account.id, account.assetKind, today)
+			: await buildSeries(account.id, today);
 		cache.delete(account.id);
 		cache.set(account.id, { key, series });
 		if (cache.size > MAX_CACHED)

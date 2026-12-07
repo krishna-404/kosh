@@ -49,6 +49,7 @@ export async function getDirectory(me: {
 			"label",
 			"broker",
 			"brokerName",
+			"assetKind",
 			"baseCurrency",
 			"createdAt",
 		);

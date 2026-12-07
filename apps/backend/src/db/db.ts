@@ -1,4 +1,5 @@
 import { dbConfig } from "@backend/db/config.db";
+import { AssetEntryTable } from "@backend/modules/assets/tables/asset_entries.table";
 import { AccountTable } from "@backend/modules/auth/tables/account.auth.table";
 import { SessionTable } from "@backend/modules/auth/tables/session.auth.table";
 import { VerificationTable } from "@backend/modules/auth/tables/verification.auth.table";
@@ -83,6 +84,7 @@ export const db = orchidORM(
 		feeArrangements: FeeArrangementTable,
 		feePayments: FeePaymentTable,
 		transferLinks: TransferLinkTable,
+		assetEntries: AssetEntryTable,
 
 		// API only
 		teamsApi: TeamApiTable,

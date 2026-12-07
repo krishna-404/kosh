@@ -1,3 +1,4 @@
+import { Typography } from "@connected-repo/ui-mui/data-display/Typography";
 import { Button } from "@connected-repo/ui-mui/form/Button";
 import { FormControl, FormLabel } from "@connected-repo/ui-mui/form/FormControl";
 import { MenuItem } from "@connected-repo/ui-mui/form/MenuItem";
@@ -10,8 +11,10 @@ import { ResponsiveDialog } from "@connected-repo/ui-mui/kosh/ResponsiveDialog";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { Link } from "@connected-repo/ui-mui/navigation/Link";
 import type { Broker } from "@connected-repo/zod-schemas/enums.zod";
+import { ASSET_KINDS, type AssetKind } from "@connected-repo/zod-schemas/kosh/assets.zod";
 import type { DirectoryHolder } from "@connected-repo/zod-schemas/kosh/people.zod";
 import { ADD_ACCOUNT } from "@frontend/copy/accounts.copy";
+import { ASSET_KIND_LABEL, ASSETS } from "@frontend/copy/assets.copy";
 import { BROKER_LABEL } from "@frontend/copy/levels.copy";
 import { useRefreshPeople } from "@frontend/modules/access/people.queries";
 import {
@@ -36,7 +39,9 @@ interface AddAccountDialogProps {
 	onChangeAccess: (personId: string) => void;
 }
 
-const BROKERS: readonly Broker[] = ["zerodha", "groww", "dhan", "manual"];
+/** A broker, or "asset": something else the person owns, entered by hand. */
+type Source = Broker | "asset";
+const SOURCES: readonly Source[] = ["zerodha", "groww", "dhan", "manual", "asset"];
 
 const HolderOption = ({ holder }: { holder: DirectoryHolder }) => (
 	<Box sx={{ display: "flex", alignItems: "center", gap: 1.25, minWidth: 0 }}>
@@ -65,7 +70,8 @@ export const AddAccountDialog = ({
 	const create = useMutation(orpc.portfolio.createAccount.mutationOptions());
 
 	const [personId, setPersonId] = useState("");
-	const [broker, setBroker] = useState<Broker>("zerodha");
+	const [broker, setBroker] = useState<Source>("zerodha");
+	const [assetKind, setAssetKind] = useState<AssetKind>("fixed_deposit");
 	const [brokerName, setBrokerName] = useState("");
 	/** Null until the person types a name of their own; until then it follows holder and broker. */
 	const [ownLabel, setOwnLabel] = useState<string | null>(null);
@@ -79,6 +85,7 @@ export const AddAccountDialog = ({
 		const start = holders.find((h) => h.id === initialHolderId) ?? holders[0];
 		setPersonId(start?.id ?? "");
 		setBroker("zerodha");
+		setAssetKind("fixed_deposit");
 		setBrokerName("");
 		setOwnLabel(null);
 		setMissing(null);
@@ -87,7 +94,11 @@ export const AddAccountDialog = ({
 
 	const holder = holders.find((h) => h.id === personId);
 	const brokerWords =
-		broker === "manual" ? brokerName.trim() || BROKER_LABEL.manual : BROKER_LABEL[broker];
+		broker === "asset"
+			? ASSET_KIND_LABEL[assetKind]
+			: broker === "manual"
+				? brokerName.trim() || BROKER_LABEL.manual
+				: BROKER_LABEL[broker];
 	const label = ownLabel ?? (holder ? defaultAccountLabel(holder.displayName, brokerWords) : "");
 
 	// Who has all of this holder's accounts — they get the new one as well.
@@ -109,12 +120,13 @@ export const AddAccountDialog = ({
 		try {
 			const { id } = await create.mutateAsync({
 				personId: holder.id,
-				broker,
+				broker: broker === "asset" ? "manual" : broker,
 				brokerName: broker === "manual" ? brokerName.trim() : undefined,
+				assetKind: broker === "asset" ? assetKind : undefined,
 				label: label.trim(),
 			});
 			await refresh();
-			onAdded({ id, label: label.trim(), broker });
+			onAdded({ id, label: label.trim(), broker: broker === "asset" ? "manual" : broker });
 			onClose();
 		} catch (error) {
 			setFailure(errorWords(error, ADD_ACCOUNT.failed));
@@ -175,7 +187,7 @@ export const AddAccountDialog = ({
 					<FormLabel component="legend" sx={{ mb: 0.75, p: 0 }}>
 						{ADD_ACCOUNT.broker}
 					</FormLabel>
-					<FilterChips<Broker>
+					<FilterChips<Source>
 						ariaLabel={ADD_ACCOUNT.broker}
 						showCheck
 						value={broker}
@@ -183,9 +195,30 @@ export const AddAccountDialog = ({
 							setBroker(next);
 							setMissing(null);
 						}}
-						options={BROKERS.map((value) => ({ value, label: BROKER_LABEL[value] }))}
+						options={SOURCES.map((value) => ({
+							value,
+							label: value === "asset" ? ASSETS.choice : BROKER_LABEL[value],
+						}))}
 					/>
 				</FormControl>
+
+				{broker === "asset" && (
+					<FormControl component="fieldset" sx={{ minWidth: 0 }}>
+						<FormLabel component="legend" sx={{ mb: 0.75, p: 0 }}>
+							{ASSETS.kind}
+						</FormLabel>
+						<FilterChips<AssetKind>
+							ariaLabel={ASSETS.kind}
+							showCheck
+							value={assetKind}
+							onChange={setAssetKind}
+							options={ASSET_KINDS.map((value) => ({ value, label: ASSET_KIND_LABEL[value] }))}
+						/>
+						<Typography variant="body2" sx={{ mt: 1 }}>
+							{ASSETS.kindHint}
+						</Typography>
+					</FormControl>
+				)}
 
 				{broker === "manual" && (
 					<TextField

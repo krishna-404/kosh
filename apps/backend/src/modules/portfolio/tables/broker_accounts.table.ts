@@ -1,5 +1,6 @@
 import { BaseTable } from "@backend/db/base_table";
 import { getRequestContext } from "@backend/lib/request-context";
+import type { AssetKind } from "@connected-repo/zod-schemas/kosh/assets.zod";
 
 /**
  * One row per (person, broker) trading/demat account. The unit every import
@@ -23,6 +24,8 @@ export class BrokerAccountTable extends BaseTable {
 			/** The broker's own name when it is not one Kosh knows. */
 			brokerName: t.string(60).nullable(),
 			label: t.string(),
+			/** Set for something no broker reports (a bond, a property): its value comes from `asset_entries`. */
+			assetKind: t.string(20).narrowType((t) => t<AssetKind>()).nullable(),
 			createdByUserId: t
 				.uuid()
 				.foreignKey("users", "id", {

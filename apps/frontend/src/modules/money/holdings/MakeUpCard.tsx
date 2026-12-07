@@ -10,7 +10,16 @@ import { type AssetClass, type MakeUpPart, shareWords } from "./holdings.utils";
 /** A kind keeps its colour whatever else is held; the catch-all is neutral. */
 const kindColor = (theme: KoshTheme, kind: AssetClass): string => {
 	const k = theme.vars.palette.kosh;
-	return { stocks: k.seriesYou, funds: k.seriesNifty, gold: k.seriesGold, bonds: k.seriesAlt, other: k.ink3 }[kind];
+	return ({
+		stocks: k.seriesYou,
+		funds: k.seriesNifty,
+		gold: k.seriesGold,
+		bonds: k.seriesAlt,
+		// Entered by hand only; the names beside the bar carry the meaning.
+		deposits: k.sky,
+		property: k.coral,
+		other: k.ink3,
+	})[kind];
 };
 
 interface MakeUpCardProps {

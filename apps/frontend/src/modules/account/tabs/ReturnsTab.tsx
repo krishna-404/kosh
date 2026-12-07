@@ -40,6 +40,8 @@ export const ReturnsTab = ({ info }: { info: AccountInfo }) => {
 	const fno = useFno(scope, period);
 	const data = returns.data;
 	const { linkTo } = useTabLink();
+	// Something entered by hand: no holdings to list, no F&O, no manager, and no market ride to measure.
+	const asset = info.account.assetKind !== null;
 
 	// The aside is true of the account whatever the figures are doing, so it
 	// stays put while they load, fail, or have nothing to show yet.
@@ -60,8 +62,8 @@ export const ReturnsTab = ({ info }: { info: AccountInfo }) => {
 					<QuestionsCard info={info} count={data.flags.questionsWaiting} />
 				</Box>
 			)}
-			{data && !data.flags.empty && <BiggestHoldings accountId={info.account.id} />}
-			<AboutAccount info={info} feeOnPage={!!data && !data.flags.empty} />
+			{data && !data.flags.empty && !asset && <BiggestHoldings accountId={info.account.id} />}
+			<AboutAccount info={info} feeOnPage={!!data && !data.flags.empty && !asset} />
 		</Box>
 	);
 
@@ -108,6 +110,7 @@ export const ReturnsTab = ({ info }: { info: AccountInfo }) => {
 							<Caveats flags={data.flags} hideQuestions />
 							<SameMoneyCard returns={data} />
 							<MoneyMoved moved={data.moved} baseline={data.benchmarks[0]} from={data.window.from} cashFlowsPath={linkTo("cash").search} />
+							{!asset && (
 							<FnoCard
 								fno={fno.data}
 								isPending={fno.isPending}
@@ -116,10 +119,13 @@ export const ReturnsTab = ({ info }: { info: AccountInfo }) => {
 								stale={fno.isPlaceholderData && !returns.isPlaceholderData}
 								sharesMade={moneyStory(data.moved).made}
 							/>
-							<MoreAboutReturn returns={data} />
-							<Box id="manager-fee" sx={{ scrollMarginTop: 96 }}>
-								<FeePanel accountId={info.account.id} />
-							</Box>
+							)}
+							{!asset && <MoreAboutReturn returns={data} />}
+							{!asset && (
+								<Box id="manager-fee" sx={{ scrollMarginTop: 96 }}>
+									<FeePanel accountId={info.account.id} />
+								</Box>
+							)}
 						</Refreshing>
 					)}
 				</Box>

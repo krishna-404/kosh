@@ -4,6 +4,7 @@ import type { AccessLevel } from "@connected-repo/zod-schemas/enums.zod";
 import type { Returns } from "@connected-repo/zod-schemas/kosh/money.zod";
 import type { DirectoryAccount, DirectoryHolder } from "@connected-repo/zod-schemas/kosh/people.zod";
 import { ACCOUNT } from "@frontend/copy/account.copy";
+import { ASSETS } from "@frontend/copy/assets.copy";
 import { NAV, ROUTES } from "@frontend/copy/nav.copy";
 import { listOf } from "@frontend/copy/shared.copy";
 import { firstNameOf } from "@frontend/modules/access/people.utils";
@@ -17,27 +18,33 @@ import { firstNameOf } from "@frontend/modules/access/people.utils";
 // ─── Tabs ────────────────────────────────────────────────────────────────
 
 /** Every tab, in the order the page shows them. The value is what `?tab=` carries. */
-export const ACCOUNT_TABS = ["returns", "holdings", "cash", "statements"] as const;
+export const ACCOUNT_TABS = ["returns", "holdings", "cash", "statements", "entries"] as const;
 export type AccountTab = (typeof ACCOUNT_TABS)[number];
 
 /** Uploading, undoing and answering need Can edit or Owner. */
 export const canEditAccount = (level: AccessLevel): boolean => level !== "view";
 
-/** The tabs a level sees. "Statements and questions" is hidden — not disabled — for Can view. */
-export const tabsFor = (level: AccessLevel): AccountTab[] =>
-	ACCOUNT_TABS.filter((tab) => tab !== "statements" || canEditAccount(level));
+/**
+ * The tabs a level sees. "Statements and questions" is hidden — not disabled —
+ * for Can view. Something entered by hand (`asset`) has its return and its
+ * entries, which everyone who can see it reads.
+ */
+export const tabsFor = (level: AccessLevel, asset = false): AccountTab[] =>
+	asset
+		? ["returns", "entries"]
+		: ACCOUNT_TABS.filter((tab) => tab !== "entries" && (tab !== "statements" || canEditAccount(level)));
 
 /**
  * The tab an address asks for; Returns when it names none, one this level does
  * not see, or one that is gone (the old "worked-out" tab's figures are on Returns).
  */
-export const tabFromParam = (raw: string | null, level: AccessLevel): AccountTab =>
-	tabsFor(level).find((tab) => tab === raw) ?? "returns";
+export const tabFromParam = (raw: string | null, level: AccessLevel, asset = false): AccountTab =>
+	tabsFor(level, asset).find((tab) => tab === raw) ?? "returns";
 
 /** In the address, which tab is open. */
 export const TAB_PARAM = "tab";
 /** Belong to one tab only, so they do not travel to another. */
-const TAB_ONLY_PARAMS = ["upload", "view"] as const;
+const TAB_ONLY_PARAMS = ["upload", "view", "add"] as const;
 
 /**
  * The query string for a tab of this account. Whatever else the address
@@ -64,8 +71,8 @@ export const askName = (account: Pick<DirectoryAccount, "sharedBy">): string | n
 	account.sharedBy ? firstNameOf(account.sharedBy.name) : null;
 
 /** The one sentence under the account's name; `short` is the phone's line beside the badge. */
-export const levelSentence = (level: AccessLevel, ask: string | null, short = false): string =>
-	(short ? ACCOUNT.levelShort : ACCOUNT.levelSentence)[level](ask);
+export const levelSentence = (level: AccessLevel, ask: string | null, short = false, asset = false): string =>
+	(short ? ACCOUNT.levelShort : asset ? ASSETS.levelSentence : ACCOUNT.levelSentence)[level](ask);
 
 /** Where the page was reached from: Shared with me when someone shared it, else Accounts and people. */
 export const cameFrom = (

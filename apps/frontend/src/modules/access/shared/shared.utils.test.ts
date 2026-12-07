@@ -18,6 +18,7 @@ const account = (over: Partial<DirectoryAccount> & Pick<DirectoryAccount, "id" |
 	label: over.id,
 	broker: "zerodha",
 	brokerName: null,
+	assetKind: null,
 	baseCurrency: "INR",
 	createdAt: 0,
 	myLevel: "view",

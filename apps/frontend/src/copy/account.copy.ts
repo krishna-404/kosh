@@ -64,6 +64,7 @@ export const ACCOUNT = {
 		holdings: "Holdings",
 		cash: "Cash flows",
 		statements: "Statements and questions",
+		entries: "Entries",
 	},
 	questionsTag: (n: number): string => count(n, "question waiting", "questions waiting"),
 
@@ -277,5 +278,7 @@ export const ASSET_CLASS_LABEL: Record<Holding["assetClass"], string> = {
 	funds: "Fund",
 	gold: "Gold",
 	bonds: "Bond",
+	deposits: "Deposit",
+	property: "Property",
 	other: "Other",
 };

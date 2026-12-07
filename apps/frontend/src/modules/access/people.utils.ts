@@ -1,9 +1,15 @@
+import type { AssetKind } from "@connected-repo/zod-schemas/kosh/assets.zod";
 import type { DirectoryAccount } from "@connected-repo/zod-schemas/kosh/people.zod";
+import { ASSET_KIND_LABEL } from "@frontend/copy/assets.copy";
 import { BROKER_LABEL } from "@frontend/copy/levels.copy";
 
-/** "Zerodha", or the name typed in for a broker Kosh does not know. */
-export const brokerNameOf = (account: Pick<DirectoryAccount, "broker" | "brokerName">): string =>
-	account.broker === "manual" ? (account.brokerName ?? BROKER_LABEL.manual) : BROKER_LABEL[account.broker];
+/** "Zerodha", the name typed in for a broker Kosh does not know, or what a hand-entered asset is ("Fixed deposit"). */
+export const brokerNameOf = (
+	account: Pick<DirectoryAccount, "broker" | "brokerName"> & { assetKind?: AssetKind | null },
+): string => {
+	if (account.assetKind) return ASSET_KIND_LABEL[account.assetKind];
+	return account.broker === "manual" ? (account.brokerName ?? BROKER_LABEL.manual) : BROKER_LABEL[account.broker];
+};
 
 /** "Anil Mehta" → "Anil". An HUF or a single word is used whole. */
 export const firstNameOf = (name: string): string => {

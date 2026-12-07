@@ -95,6 +95,7 @@ const account = (id: string, personId: string, myLevel: DirectoryAccount["myLeve
 	label: id,
 	broker: "zerodha",
 	brokerName: null,
+	assetKind: null,
 	baseCurrency: "INR",
 	createdAt: 0,
 	myLevel,

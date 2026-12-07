@@ -8,11 +8,19 @@ import { Box } from "@connected-repo/ui-mui/layout/Box";
 import type { Holding } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { HOLDINGS, KIND_OF_ONE } from "@frontend/copy/holdings.copy";
 import { INFO } from "@frontend/copy/info.copy";
-import { scriptPath } from "@frontend/copy/nav.copy";
 import { useBaseline } from "@frontend/modules/money/baseline.queries";
 import type { ReactNode } from "react";
 import { Explain } from "../components/Explain";
-import { heldInWords, pointsOf, pointsWords, type Sort, type SortKey, standingOf } from "./holdings.utils";
+import {
+	handValueWords,
+	heldInWords,
+	holdingPath,
+	pointsOf,
+	pointsWords,
+	type Sort,
+	type SortKey,
+	standingOf,
+} from "./holdings.utils";
 import { linkedRow, RowLink } from "./RowLink";
 
 /**
@@ -22,8 +30,8 @@ import { linkedRow, RowLink } from "./RowLink";
 const rowGrid = {
 	display: "grid",
 	gridTemplateColumns: {
-		md: "minmax(0,1fr) 104px 64px 96px 100px",
-		lg: "minmax(0,1fr) 150px 110px 64px 200px 100px",
+		md: "minmax(0,1fr) 104px 84px 96px 100px",
+		lg: "minmax(0,1fr) 150px 110px 84px 200px 100px",
 	},
 	columnGap: 1.5,
 	alignItems: "center",
@@ -188,9 +196,14 @@ const HoldingRow = ({ holding, largestGap, search }: HoldingRowProps) => {
 		>
 			<Box role="cell" sx={{ minWidth: 0 }}>
 				<Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 0.75, rowGap: 0.25 }}>
-					<RowLink to={`${scriptPath(holding.instrumentId)}${search}`}>{holding.name}</RowLink>
+					<RowLink to={holdingPath(holding, search)}>{holding.name}</RowLink>
 					{holding.sold && <Tag>{HOLDINGS.sold}</Tag>}
-					{!holding.sold && holding.price === null && <Tag tone="pending">{HOLDINGS.noMarketPrice}</Tag>}
+					{!holding.sold && holding.asset && (
+									<Tag>{handValueWords(holding.asset.valuedOn)}</Tag>
+								)}
+								{!holding.sold && !holding.asset && holding.price === null && (
+									<Tag tone="pending">{HOLDINGS.noMarketPrice}</Tag>
+								)}
 				</Box>
 				<Typography variant="caption" component="div" sx={{ color: "text.secondary" }}>
 					{KIND_OF_ONE[holding.assetClass]}

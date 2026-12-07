@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { brokerZod, groupKindZod } from "../enums.zod.js";
+import { assetKindZod } from "./assets.zod.js";
 import { shareRefZod } from "./corporate_actions.zod.js";
 import { feeEffectZod } from "./income.zod.js";
 import { riskDetailZod } from "./risk.zod.js";
@@ -150,7 +151,8 @@ export type Returns = z.infer<typeof returnsZod>;
 
 // ─── Holdings ───────────────────────────────────────────────────────────
 
-export const ASSET_CLASSES = ["stocks", "funds", "gold", "bonds", "other"] as const;
+/** `deposits` and `property` hold only what people enter by hand (fixed deposits, a flat). */
+export const ASSET_CLASSES = ["stocks", "funds", "gold", "bonds", "deposits", "property", "other"] as const;
 export const assetClassZod = z.enum(ASSET_CLASSES);
 
 const heldInZod = z.object({
@@ -188,6 +190,14 @@ export const holdingZod = z.object({
 	heldIn: z.array(heldInZod),
 	/** Fully sold: kept so the list can include what was held before. */
 	sold: z.boolean(),
+	/**
+	 * Something entered by hand (a bond, a fixed deposit, a flat): one account,
+	 * valued from what was entered on `valuedOn`. Its page is the account's.
+	 */
+	asset: z
+		.object({ accountId: z.string(), kind: assetKindZod, valuedOn: z.string().nullable() })
+		.nullable()
+		.optional(),
 });
 export type Holding = z.infer<typeof holdingZod>;
 

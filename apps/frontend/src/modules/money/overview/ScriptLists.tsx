@@ -11,8 +11,9 @@ import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { Link } from "@connected-repo/ui-mui/navigation/Link";
 import type { Holding, Holdings } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { MONEY } from "@frontend/copy/money.copy";
-import { ROUTES, scriptPath } from "@frontend/copy/nav.copy";
+import { ROUTES } from "@frontend/copy/nav.copy";
 import { OVERVIEW } from "@frontend/copy/overview.copy";
+import { holdingPath } from "@frontend/modules/money/holdings/holdings.utils";
 import type { ReactNode } from "react";
 import { Link as RouterLink } from "react-router";
 import { useBaseline } from "../baseline.queries";
@@ -88,7 +89,7 @@ const ScriptRow = ({ holding, max, search, phone }: ScriptRowProps) => {
 		<li>
 			<ButtonBase
 				component={RouterLink}
-				to={`${scriptPath(holding.instrumentId)}${search}`}
+				to={holdingPath(holding, search)}
 				sx={(theme) => ({
 					display: phone ? "flex" : "grid",
 					gridTemplateColumns: "minmax(0, 1fr) 110px 86px 96px",

@@ -10,6 +10,7 @@ import { Link as TextLink } from "@connected-repo/ui-mui/navigation/Link";
 import { useMediaQuery, useTheme } from "@connected-repo/ui-mui/theme/useTheme";
 import { isConnectableBroker } from "@connected-repo/zod-schemas/kosh/connections.zod";
 import { ACCOUNT } from "@frontend/copy/account.copy";
+import { ASSETS } from "@frontend/copy/assets.copy";
 import { connectionWords } from "@frontend/copy/connections.copy";
 import { MONEY } from "@frontend/copy/money.copy";
 import { errorWords, firstNameOf, possessive } from "@frontend/modules/access/people.utils";
@@ -158,8 +159,8 @@ export const AboutAccount = ({ info, feeOnPage }: { info: AccountInfo; feeOnPage
 		<SectionCard title={ACCOUNT.about}>
 			<Box component="dl" sx={{ m: 0, display: "flex", flexDirection: "column", gap: 1.25 }}>
 				<Fact label={ACCOUNT.heldBy}>{holder.displayName}</Fact>
-				<Fact label={ACCOUNT.broker}>{info.broker}</Fact>
-				<Fact label={ACCOUNT.lastStatement}>{lastStatementWords(account.updated)}</Fact>
+				<Fact label={account.assetKind ? ASSETS.whatItIs : ACCOUNT.broker}>{info.broker}</Fact>
+				{!account.assetKind && <Fact label={ACCOUNT.lastStatement}>{lastStatementWords(account.updated)}</Fact>}
 				{account.connection && isConnectableBroker(account.broker) && (
 					<Fact label={connectionWords(account.broker).aboutLabel}>
 						{account.myLevel === "owner" && account.connection !== "connected" ? (

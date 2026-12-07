@@ -1,11 +1,12 @@
 import { Button } from "@connected-repo/ui-mui/form/Button";
 import { Banner } from "@connected-repo/ui-mui/kosh/Banner";
 import { EmptyState } from "@connected-repo/ui-mui/kosh/EmptyState";
-import { IconFile, IconUpload } from "@connected-repo/ui-mui/kosh/icons";
+import { IconAdd, IconFile, IconUpload } from "@connected-repo/ui-mui/kosh/icons";
 import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { isConnectableBroker } from "@connected-repo/zod-schemas/kosh/connections.zod";
 import { ACCOUNT } from "@frontend/copy/account.copy";
+import { ASSETS } from "@frontend/copy/assets.copy";
 import { connectionWords } from "@frontend/copy/connections.copy";
 import { errorWords } from "@frontend/modules/access/people.utils";
 import type { ReactNode } from "react";
@@ -58,6 +59,30 @@ export const NothingYet = ({
 }: NothingYetProps) => {
 	const { linkTo } = useTabLink();
 	const { account } = info;
+	// Something entered by hand has no statements: its figures start with its first entry.
+	if (account.assetKind)
+		return (
+			<SectionCard>
+				<EmptyState
+					icon={<IconFile />}
+					title={ASSETS.empty.title}
+					actions={
+						info.canEdit ? (
+							<Button
+								variant="contained"
+								startIcon={<IconAdd />}
+								component={Link}
+								to={linkTo("entries", { add: "1" })}
+							>
+								{ASSETS.add}
+							</Button>
+						) : undefined
+					}
+				>
+					{info.canEdit ? ASSETS.empty.body : ASSETS.readOnly}
+				</EmptyState>
+			</SectionCard>
+		);
 	const connect = canConnect(account);
 	const words = isConnectableBroker(account.broker) ? connectionWords(account.broker) : null;
 	const body = !info.canEdit

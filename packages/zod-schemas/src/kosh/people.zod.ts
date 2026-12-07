@@ -5,6 +5,7 @@ import {
 	groupKindZod,
 	holderKindZod,
 } from "../enums.zod.js";
+import { assetKindZod } from "./assets.zod.js";
 import { connectionStateZod } from "./connections.zod.js";
 import { feeArrangementZod } from "./income.zod.js";
 
@@ -40,6 +41,8 @@ export const accountCreateZod = z.object({
 	/** The broker's name when it is not one Kosh knows ("Other"). */
 	brokerName: z.string().trim().min(1).max(60).optional(),
 	label: name,
+	/** Something no broker reports (a bond, a property): entered by hand, `broker` is ignored. */
+	assetKind: assetKindZod.optional(),
 });
 
 export const accountUpdateZod = z.object({
@@ -109,6 +112,8 @@ export const directoryAccountZod = z.object({
 	label: z.string(),
 	broker: brokerZod,
 	brokerName: z.string().nullable(),
+	/** Set for something entered by hand rather than reported by a broker. */
+	assetKind: assetKindZod.nullable(),
 	baseCurrency: z.string(),
 	createdAt: z.number(),
 	myLevel: accessLevelZod,

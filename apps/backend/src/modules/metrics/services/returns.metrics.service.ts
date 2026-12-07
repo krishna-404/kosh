@@ -525,6 +525,7 @@ export async function getReturns(
 		dividend: "Dividend, paid to the holder’s bank",
 		manager_fee: "Fund manager’s fee, paid from outside the account",
 		fno: "F&O’s net that day — kept apart from shares, so counted as money moved",
+		income: "Interest, coupon or rent paid out to the holder",
 	};
 
 	return {

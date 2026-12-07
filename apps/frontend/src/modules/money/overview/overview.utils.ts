@@ -61,8 +61,11 @@ export const peopleIn = (accounts: readonly DirectoryAccount[] | null): number |
 	accounts ? new Set(accounts.map((a) => a.personId)).size : null;
 
 /** The first account the person may upload a statement to (view-only accounts cannot take one). */
-export const firstToUpload = (accounts: readonly DirectoryAccount[] | null): DirectoryAccount | null =>
-	accounts?.find((a) => a.myLevel !== "view") ?? null;
+export const firstToUpload = (accounts: readonly DirectoryAccount[] | null): DirectoryAccount | null => {
+	const editable = accounts?.filter((a) => a.myLevel !== "view") ?? [];
+	// A broker's statement first; something entered by hand only when that is all there is.
+	return editable.find((a) => !a.assetKind) ?? editable[0] ?? null;
+};
 
 // ─── How the money moved ────────────────────────────────────────────────
 

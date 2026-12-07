@@ -1,4 +1,5 @@
 import type { HoldingEvent } from "@connected-repo/corporate-actions/holdings";
+import type { AssetKind } from "@connected-repo/zod-schemas/kosh/assets.zod";
 import type { ChargePoint } from "./charge_parts.metrics";
 
 // The shape of one account's day-by-day series (built in
@@ -21,7 +22,9 @@ export interface ExternalFlow {
 		| "manager_fee"
 		// An F&O day's net: + F&O added to the cash, − it took from it. F&O is
 		// kept apart from shares, so for their figures it is money moved.
-		| "fno";
+		| "fno"
+		// Interest, a coupon or rent a hand-entered asset paid out to the person.
+		| "income";
 }
 
 /** A dividend counted for an account: positive, on the day it is counted. */
@@ -94,6 +97,8 @@ export interface AccountSeries {
 	unpriced: string[];
 	/** The newest price date used. */
 	pricesAsOf: string | null;
+	/** Set for a hand-entered asset: valued from what the person entered, not from prices. */
+	asset?: { kind: AssetKind; valuedOn: string | null };
 }
 
 export interface ManagerFee {
