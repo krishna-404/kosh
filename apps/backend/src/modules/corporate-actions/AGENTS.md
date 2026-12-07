@@ -57,6 +57,6 @@ account that held the share or its merger partners and tells `onHoldingsChanged`
 
 - Adding a confirming source: a pure check in `packages/corporate-actions/verify.ts`, a
   `CONFIRMATION_SOURCES` entry in `zod-schemas/kosh/corporate_actions.zod.ts`, a `from…` reader in
-  `verify`. Say whether it is a market source.
+  `sources.corporate_actions.service.ts`, weighed in `verify`. Say whether it is a market source.
 - `account.*` is the read-only view for one account; `review.*` is the superadmin desk.
 - `corporate_action_applications` is no longer read or written (kept one release for rollback).
