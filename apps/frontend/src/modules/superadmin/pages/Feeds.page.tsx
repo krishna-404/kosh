@@ -49,7 +49,7 @@ const SourceRow = ({ source }: { source: Source }) => {
 					<Typography
 						component="div"
 						variant="body2"
-						sx={{ mt: 0.5, overflowWrap: "anywhere", fontFamily: "monospace", fontSize: 12 }}
+						sx={{ mt: 0.5, overflowWrap: "anywhere" }}
 					>
 						{source.lastError}
 					</Typography>
