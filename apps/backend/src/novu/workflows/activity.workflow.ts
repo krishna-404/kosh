@@ -8,6 +8,7 @@ const CTA: Record<string, string> = {
 	statement_added: "See the statement",
 	questions_waiting: "Answer the questions",
 	upload_undone: "See the account",
+	broker_login_ended: "Log in again",
 	team_alert: "See what failed",
 	team_digest: "Open the reviewers’ desk",
 };

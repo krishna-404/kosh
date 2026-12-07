@@ -77,6 +77,7 @@ export async function finishLogin(input: {
 		tokenExpiresAt: token.expiresAt,
 		loggedInAs: token.name,
 		loggedInByUserId: userId,
+		loginEndToldAt: null,
 	});
 	return { loggedInAs: token.name, tokenExpiresAt: token.expiresAt };
 }

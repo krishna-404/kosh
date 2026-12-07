@@ -60,6 +60,8 @@ export class BrokerConnectionTable extends BaseTable {
 		syncProgress: t.json<SyncProgress>().nullable(),
 		/** Everything up to this day has been read. */
 		syncedThrough: t.date().nullable(),
+		/** When the owners were told this login ran out; a new login clears it, so once per login. */
+		loginEndToldAt: t.timestampNumber().nullable(),
 		disconnectedAt: t.timestampNumber().nullable(),
 
 		...t.timestampsAsNumbers(),

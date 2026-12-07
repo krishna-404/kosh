@@ -109,9 +109,19 @@ export function notifyShared(input: {
  * whose access to it — directly or through its holder — is Can edit or Owner.
  * (An Owner invite not yet confirmed counts as Can view, so it is left out.)
  */
-export async function answerersOf(
+export const answerersOf = (
 	accountId: string,
 	exceptUserId: string,
+): Promise<string[]> => atLevels(accountId, ["edit", "owner"], exceptUserId);
+
+/** The account's owners (confirmed), directly or through its holder. */
+export const ownersOf = (accountId: string): Promise<string[]> =>
+	atLevels(accountId, ["owner"], null);
+
+async function atLevels(
+	accountId: string,
+	levels: AccessLevel[],
+	exceptUserId: string | null,
 ): Promise<string[]> {
 	const account = await db.brokerAccounts
 		.unscope("default")
@@ -124,7 +134,7 @@ export async function answerersOf(
 			revokedAt: null,
 			userId: { not: null },
 			needsConfirmation: false,
-			level: { in: ["edit", "owner"] },
+			level: { in: levels },
 			OR: [{ accountId }, { personId: account.personId, accountId: null }],
 		})
 		.select("userId");

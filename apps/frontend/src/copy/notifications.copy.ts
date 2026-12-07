@@ -13,6 +13,10 @@ export const NOTIFICATIONS_COPY = {
 		},
 		statement_added: { title: "A statement was added", body: "Someone else added one to an account you see." },
 		upload_undone: { title: "An upload was undone", body: "Someone else took one back out of an account you see." },
+		broker_login_ended: {
+			title: "A broker login ran out",
+			body: "Kosh can’t read an account you own until you log in to its broker again. Always in the bell.",
+		},
 		team_alert: {
 			title: "A data source stopped working",
 			body: "Prices, corporate actions, fund prices or a broker’s API, as soon as one fails twice running.",

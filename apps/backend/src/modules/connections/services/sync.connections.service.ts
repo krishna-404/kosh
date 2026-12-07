@@ -262,10 +262,11 @@ export async function syncAccount(
 			holdings: null,
 			skipped: {},
 		};
+		// The login ended now: its owners are told (`tellEndedLogins`).
 		if (error.login)
 			await db.brokerConnections
 				.find(row.id)
-				.update({ accessTokenSealed: null, tokenExpiresAt: null });
+				.update({ accessTokenSealed: null, tokenExpiresAt: Date.now() });
 	}
 
 	const complete =

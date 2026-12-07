@@ -19,6 +19,8 @@ export const NOTIFICATION_KINDS = [
 	"questions_waiting",
 	// Another person took an upload back out of an account you can see.
 	"upload_undone",
+	// A broker login you own ran out: log in again so Kosh keeps reading the account.
+	"broker_login_ended",
 	// Kosh's team only: a data source Kosh depends on stopped working.
 	"team_alert",
 	// Kosh's team only: once a day, everything waiting on the team.
@@ -61,8 +63,9 @@ export type NotificationPreferences = Partial<Record<NotificationKind, Partial<C
 
 /**
  * The defaults, quiet on purpose: a push only for what needs you soon
- * (something shared with you, your access changed, questions to answer);
- * email only where the app may not be installed yet (a share). Everything
+ * (something shared with you, your access changed, questions to answer, a
+ * broker login to renew); email only where the app may not be installed yet
+ * (a share) or where nothing else would show a login ran out. Everything
  * else is in the app only. Every channel of every kind can be switched.
  */
 export const DEFAULT_CHANNELS: Record<NotificationKind, Channels> = {
@@ -71,6 +74,7 @@ export const DEFAULT_CHANNELS: Record<NotificationKind, Channels> = {
 	statement_added: { inApp: true, push: false, email: false },
 	questions_waiting: { inApp: true, push: true, email: false },
 	upload_undone: { inApp: true, push: false, email: false },
+	broker_login_ended: { inApp: true, push: true, email: true },
 	team_alert: { inApp: true, push: true, email: true },
 	team_digest: { inApp: true, push: false, email: true },
 };
@@ -78,8 +82,12 @@ export const DEFAULT_CHANNELS: Record<NotificationKind, Channels> = {
 /** Sent only to Kosh's superadmins, about Kosh itself — never about anyone's money. */
 export const TEAM_KINDS: ReadonlySet<NotificationKind> = new Set(["team_alert", "team_digest"]);
 
-/** In the app whatever the person chooses: a change to their own access, and questions that wait on them. */
-export const ALWAYS_IN_APP: ReadonlySet<NotificationKind> = new Set(["access_changed", "questions_waiting"]);
+/** In the app whatever the person chooses: a change to their own access, and what waits on them (questions, a login to renew). */
+export const ALWAYS_IN_APP: ReadonlySet<NotificationKind> = new Set([
+	"access_changed",
+	"questions_waiting",
+	"broker_login_ended",
+]);
 
 /**
  * The channels one message goes out on: the person's choice for that kind,

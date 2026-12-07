@@ -1,4 +1,5 @@
 import { isTest } from "@backend/configs/env.config";
+import { tellEndedLogins } from "@backend/modules/connections/services/ended.connections.service";
 import {
 	renewLogins,
 	syncAllConnections,
@@ -16,7 +17,8 @@ let tasks: ScheduledTask[] = [];
  * - 14:15 UTC (19:45 IST), market days: read the day's trades and ledger.
  *   Brokers' contract notes and ledger postings for the day are out by then.
  * - Every hour at :25: ask each broker for more time on logins running out
- *   soon, where it allows that. If it refuses, an owner logs in again.
+ *   soon, where it allows that. If it refuses, the login runs out and the
+ *   account's owners are asked to log in again (`tellEndedLogins`).
  *
  * Each sync claims its account (`syncingSince`), so several server instances
  * never run the same one twice.
@@ -32,9 +34,13 @@ export function startBrokerSyncCron(): void {
 				);
 		}),
 		cron.schedule("25 * * * *", () => {
-			void watchJob("Broker login renewal", renewLogins).catch((error) =>
-				logger.warn({ error }, "Broker login renewal failed"),
-			);
+			void watchJob("Broker login renewal", renewLogins)
+				.catch((error) => logger.warn({ error }, "Broker login renewal failed"))
+				// Whatever renewal managed, tell the owners of logins that ran out.
+				.then(() => watchJob("Ended broker logins", tellEndedLogins))
+				.catch((error) =>
+					logger.warn({ error }, "Telling ended broker logins failed"),
+				);
 		}),
 	];
 }

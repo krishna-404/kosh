@@ -1,7 +1,9 @@
 import { db } from "@backend/db/db";
+import { tbus } from "@backend/events/tbus";
 import { setDhanFetchForTests } from "@backend/modules/connections/brokers/dhan/dhan.client";
 import { connectionsRouter } from "@backend/modules/connections/connections.router";
 import { windows } from "@backend/modules/connections/lib/windows.connections";
+import { tellEndedLogins } from "@backend/modules/connections/services/ended.connections.service";
 import { importsRouter } from "@backend/modules/imports/imports.router";
 import { useFixedToday } from "@backend/modules/metrics/services/dates.metrics";
 import { accessRouter } from "@backend/modules/portfolio/access.router";
@@ -9,7 +11,7 @@ import { portfolioRouter } from "@backend/modules/portfolio/portfolio.router";
 import { defaultContext } from "@backend/test/setup";
 import { createUserAndLogin } from "@backend/test/utils/user-auth.utils";
 import { createRouterClient } from "@orpc/server";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // A Dhan account kept up to date from Dhan's API. Dhan itself is faked here:
 // it answers the endpoints in the shapes a real Dhan account answered with
@@ -788,6 +790,80 @@ describe("Dhan connection", () => {
 		).rejects.toMatchObject({
 			data: { code: "broker_login" },
 		});
+	});
+
+	it("asks the owners to log in again once a login runs out, once per login", async () => {
+		const ramesh = await signUp();
+		const sunita = await signUp();
+		await anil.access.grant({
+			target: { accountId: dhan },
+			email: ramesh.email,
+			level: "edit",
+		});
+		await anil.access.grant({
+			target: { personId: holderId },
+			email: sunita.email,
+			level: "owner",
+		});
+		await db.accessGrants
+			.where({ userId: sunita.id })
+			.update({ needsConfirmation: false });
+		await connect();
+		const told = () =>
+			vi
+				.mocked(tbus.publish)
+				.mock.calls.map(([event]) =>
+					typeof event === "object" && event !== null && "data" in event
+						? event.data
+						: null,
+				)
+				.filter(
+					(
+						m,
+					): m is {
+						userId: string;
+						kind: string;
+						title: string;
+						path: string;
+					} =>
+						typeof m === "object" &&
+						m !== null &&
+						"kind" in m &&
+						m.kind === "broker_login_ended",
+				);
+
+		// Still good: nobody is told.
+		expect(await tellEndedLogins()).toBe(0);
+
+		// Dhan's day-long login ran out and was not renewed.
+		const row = await db.brokerConnections.findBy({ accountId: dhan });
+		const later = (row.tokenExpiresAt as number) + 60_000;
+		expect(await tellEndedLogins(later)).toBe(1);
+		expect(
+			told()
+				.map((m) => m.userId)
+				.sort(),
+		).toEqual([anil.id, sunita.id].sort());
+		expect(told()[0]).toMatchObject({
+			title: "Log in to Dhan again for Anil Dhan",
+			path: `/accounts/${dhan}?tab=statements`,
+		});
+		// Told once.
+		expect(await tellEndedLogins(later + 3_600_000)).toBe(0);
+
+		// A new login, refused by Dhan before its time: told again.
+		await connect();
+		state.tokenGood = false;
+		await anil.connections.sync({ accountId: dhan });
+		expect(await tellEndedLogins(Date.now() + 60_000)).toBe(1);
+		expect(told()).toHaveLength(4);
+
+		// Disconnected: never told.
+		await anil.connections.disconnect({ accountId: dhan });
+		await db.brokerConnections
+			.where({ accountId: dhan })
+			.update({ loginEndToldAt: null });
+		expect(await tellEndedLogins(Date.now() + 60_000)).toBe(0);
 	});
 
 	it("forgets the key and login on disconnect, keeping what was brought in", async () => {
