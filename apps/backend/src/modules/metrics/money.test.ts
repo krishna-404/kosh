@@ -546,6 +546,43 @@ describe("Money", () => {
 		);
 	});
 
+	it("measures Sharpe and Sortino against each person's own safe rate", async () => {
+		expect(await anil.me.safeRate()).toEqual({ rate: 0.065, chosen: false });
+		await expect(anil.me.setSafeRate({ rate: 0.25 })).rejects.toThrow();
+		await expect(anil.me.setSafeRate({ rate: -0.01 })).rejects.toThrow();
+		await expect(anil.me.setSafeRate({ rate: 0.06555 })).rejects.toThrow();
+
+		expect(await anil.me.setSafeRate({ rate: 0.0725 })).toEqual({
+			rate: 0.0725,
+			chosen: true,
+		});
+		const r = await anil.money.returns(account(anilAccount));
+		const d = r.risk.detail;
+		expect(d?.safeRate).toBe(0.0725);
+		if (!d) return;
+		expect(r.risk.sharpe).toBeCloseTo(
+			(d.yearly - 0.0725) / (r.risk.volatility as number),
+			9,
+		);
+
+		// Someone else looking at the same account keeps their own rate.
+		const viewer = await signUp();
+		await anil.access.grant({
+			target: { accountId: anilAccount },
+			email: viewer.email,
+			level: "view",
+		});
+		const theirs = await viewer.money.returns(account(anilAccount));
+		expect(theirs.risk.detail?.safeRate).toBe(0.065);
+		expect(theirs.risk.sharpe).not.toBeCloseTo(r.risk.sharpe as number, 9);
+
+		// Null goes back to the default.
+		expect(await anil.me.setSafeRate({ rate: null })).toEqual({
+			rate: 0.065,
+			chosen: false,
+		});
+	});
+
 	it("answers only for accounts the caller can see", async () => {
 		const stranger = await signUp();
 		await expect(

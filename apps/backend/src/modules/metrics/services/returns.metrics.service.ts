@@ -11,6 +11,7 @@ import {
 	requireAccountLevel,
 } from "@backend/modules/portfolio/services/access.portfolio.service";
 import { countQuestions } from "@backend/modules/questions/questions.service";
+import { callersSafeRate } from "@backend/modules/users/services/safe_rate.users.service";
 import type { Flow } from "@connected-repo/finance-math/flows";
 import { type TwrResult, twr } from "@connected-repo/finance-math/twr";
 import { xirr } from "@connected-repo/finance-math/xirr";
@@ -570,6 +571,7 @@ export async function getReturns(
 			closing: core.closing,
 			xirr: core.xirr,
 			twr: core.twr ? core.twr.annualized : null,
+			safeRate: await callersSafeRate(),
 			benchmarks: list.map((b) => ({
 				slug: b.slug,
 				name: b.name,

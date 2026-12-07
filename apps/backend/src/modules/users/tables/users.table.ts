@@ -28,6 +28,8 @@ export class UserTable extends BaseTable {
 		notificationPrefs: t.json<NotificationPreferences>().nullable(),
 		// The benchmark every "ahead of / behind" is against (a benchmark's slug); absent is NIFTY 50.
 		baseline: t.string(40).nullable(),
+		// The no-risk yearly rate Sharpe and Sortino measure against (0.0650 = 6.5%); absent is 6.5%.
+		safeRate: t.decimal(6, 4).nullable(),
 		// Asked to be deleted at; signing in again clears it (modules/users/services/deletion).
 		deletionRequestedAt: t.timestampNumber().nullable(),
 		// Carried out at: the login is erased, the row stays for the ledger's history.

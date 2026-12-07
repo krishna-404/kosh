@@ -9,6 +9,10 @@ import {
 	deletionRequestInputZod,
 	deletionStateZod,
 } from "@connected-repo/zod-schemas/users/deletion.zod";
+import {
+	safeRateStateZod,
+	setSafeRateInputZod,
+} from "@connected-repo/zod-schemas/users/safe_rate.zod";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import { baselineState, setBaseline } from "./services/baseline.users.service";
@@ -16,6 +20,7 @@ import {
 	deletionState,
 	requestDeletion,
 } from "./services/deletion.users.service";
+import { safeRateState, setSafeRate } from "./services/safe_rate.users.service";
 
 const profile = rpcProtectedProcedure
 	.route({ method: "GET", tags: ["Me"] })
@@ -61,10 +66,22 @@ const setBaselineProcedure = rpcProtectedProcedure
 	.output(baselineStateZod)
 	.handler(({ input, context: { user } }) => setBaseline(user.id, input.slug));
 
+// The no-risk rate Sharpe and Sortino measure against.
+const safeRate = rpcProtectedProcedure
+	.output(safeRateStateZod)
+	.handler(({ context: { user } }) => safeRateState(user.id));
+
+const setSafeRateProcedure = rpcProtectedProcedure
+	.input(setSafeRateInputZod)
+	.output(safeRateStateZod)
+	.handler(({ input, context: { user } }) => setSafeRate(user.id, input.rate));
+
 export const meRouter = {
 	profile,
 	deletion,
 	deleteAccount,
 	baseline,
 	setBaseline: setBaselineProcedure,
+	safeRate,
+	setSafeRate: setSafeRateProcedure,
 };

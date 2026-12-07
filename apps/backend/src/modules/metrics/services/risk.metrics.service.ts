@@ -27,8 +27,6 @@ import { addDays, isWeekday, money } from "./dates.metrics";
 // notes, the same days said in the person's own money, drawn, and set beside
 // each benchmark over the very same days.
 
-/** Used for Sharpe and Sortino until a T-bill series is chosen. */
-const RISK_FREE = 0.065;
 /** Fewer market days than this and a ride figure is noise, so none is shown. */
 const MIN_RISK_SAMPLES = 60;
 
@@ -38,15 +36,15 @@ const okOrNull = (r: { status: string; value?: number }): number | null =>
 		: null;
 
 /** The four ride figures for one series of market-day returns. */
-function rideOf(days: readonly DailyReturn[]) {
+function rideOf(days: readonly DailyReturn[], safeRate: number) {
 	const values = days.map((d) => d.value);
 	const drawdown = maxDrawdown(days, MIN_RISK_SAMPLES);
 	return {
 		values,
 		yearly: okOrNull(annualizedReturn(values, MIN_RISK_SAMPLES)),
 		volatility: okOrNull(annualizedVolatility(values, MIN_RISK_SAMPLES)),
-		sharpe: okOrNull(sharpeRatio(values, RISK_FREE, MIN_RISK_SAMPLES)),
-		sortino: okOrNull(sortinoRatio(values, RISK_FREE, MIN_RISK_SAMPLES)),
+		sharpe: okOrNull(sharpeRatio(values, safeRate, MIN_RISK_SAMPLES)),
+		sortino: okOrNull(sortinoRatio(values, safeRate, MIN_RISK_SAMPLES)),
 		drawdown: drawdown.status === "ok" ? drawdown : null,
 	};
 }
@@ -82,6 +80,8 @@ interface RiskInput {
 	closing: number;
 	xirr: number | null;
 	twr: number | null;
+	/** The no-risk yearly rate Sharpe and Sortino measure against: the person's own, else 6.5%. */
+	safeRate: number;
 	/** The baseline first. */
 	benchmarks: readonly {
 		slug: string;
@@ -93,7 +93,7 @@ interface RiskInput {
 export function riskOf(input: RiskInput): Returns["risk"] {
 	// A weekend is not a day of no movement: risk is measured on market days.
 	const market = input.daily.filter((r) => isWeekday(r.date));
-	const you = rideOf(market);
+	const you = rideOf(market, input.safeRate);
 	const fall = you.drawdown;
 	return {
 		volatility: you.volatility,
@@ -126,9 +126,9 @@ function detailOf(
 		(w, d) => (w === null || d.value < w.value ? d : w),
 		null,
 	);
-	const downside = downsideDeviation(values, RISK_FREE);
+	const downside = downsideDeviation(values, input.safeRate);
 	return {
-		safeRate: RISK_FREE,
+		safeRate: input.safeRate,
 		days: market.length,
 		yearly,
 		downside: downside > 0 ? downside : null,
@@ -146,7 +146,7 @@ function detailOf(
 			volatility === null
 				? null
 				: { low: yearly - volatility, high: yearly + volatility },
-		excess: yearly - RISK_FREE,
+		excess: yearly - input.safeRate,
 		upDays: values.filter((v) => v > 0).length,
 		downDays: values.filter((v) => v < 0).length,
 		bestDay: best && { date: best.date, value: best.value },
@@ -167,7 +167,7 @@ function detailOf(
 				: null,
 		benchmarks: input.benchmarks.map((b) => {
 			const days = benchmarkDays(b.closes, market);
-			const ride = days ? rideOf(days) : null;
+			const ride = days ? rideOf(days, input.safeRate) : null;
 			return {
 				slug: b.slug,
 				name: b.name,

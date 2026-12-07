@@ -77,7 +77,7 @@ shadow_V(d) = units(d) × β_price(d)      -- a full daily series, not just endp
 
 From the daily **flow-adjusted return series** `r_t` of §3 (never raw value changes — deposits are not gains):
 - **Volatility**: stdev(r_t) × √252.
-- **Sharpe**: `(annualized TWR − rf) / volatility`. Risk-free `rf` ⚠ default proposal: 91-day T-bill yield series (configurable constant fallback), pending grilling #5.
+- **Sharpe**: `(annualized TWR − rf) / volatility`. Risk-free `rf` is each person's own (`users.safe_rate`, set in Profile, 0–20% a year), 6.5% until they set it; Sortino counts only the days below it.
 - **Sortino**: downside deviation denominator.
 - **Max drawdown**: on the TWR-indexed series (flow-adjusted), with peak/trough dates in the trail.
 - Windows shorter than 90 days display risk metrics greyed with "insufficient sample" badge.

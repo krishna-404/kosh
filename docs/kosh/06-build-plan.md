@@ -171,7 +171,7 @@ All work goes to branch `claude/charming-bell-2jt0fa`. While PR #21 is open, eac
 | 3 | Where uploaded statements are kept | Postgres, next to the batch |
 | 4 | Design's suggested rules | adopt: editors undo only their own uploads, second confirm for owner invites, tell the person who lost access · hold: "Not this one", "Hand over" |
 | 5 | Fee shapes (grilling #5) | percent of assets a year, fixed, profit share above a hurdle per financial year, invoiced |
-| 6 | Risk-free rate for Sharpe | a constant 6.5% until a T-bill series is chosen |
+| 6 | Risk-free rate for Sharpe | each person sets their own in Profile (`users.safe_rate`, 0–20%); 6.5% until they do |
 
 ## 7. Needed from the owner (none of it blocks Phases 1–5)
 

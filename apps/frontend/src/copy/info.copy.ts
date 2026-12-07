@@ -40,7 +40,7 @@ export const NOTE_PARTS = {
 /** "What is XIRR?" — the button's name for a screen reader. */
 export const whatIs = (name: string): string => `What is ${name}?`;
 
-/** A safe yearly rate the risk figures measure against: about a bank fixed deposit's. Matches the server. */
+/** The default safe rate (the server's `DEFAULT_SAFE_RATE`); each person may set their own in Profile. */
 const SAFE_RATE = "6.5%";
 
 export const INFO = {
@@ -245,7 +245,7 @@ export const INFO = {
 			`A return of 14% a year, volatility of 15%, and a safe rate of ${SAFE_RATE}.`,
 			`Sharpe ratio: (14 − 6.5) ÷ 15 = 0.5.`,
 		],
-		how: `The return is the time-weighted one, and the safe rate is ${SAFE_RATE} a year, about what a bank fixed deposit pays.`,
+		how: `The return is the time-weighted one. The safe rate is yours to set in Profile; until you do it is ${SAFE_RATE} a year, about what a bank fixed deposit pays.`,
 	},
 	sortino: {
 		title: "Sortino ratio",
@@ -254,7 +254,7 @@ export const INFO = {
 			`A return of 14% a year, a safe rate of ${SAFE_RATE}, and downward swings of 10%.`,
 			"Sortino ratio: (14 − 6.5) ÷ 10 = 0.75.",
 		],
-		how: `Only the days that did worse than the safe rate of ${SAFE_RATE} a year count towards the swings.`,
+		how: "Only the days that did worse than your safe rate (set in Profile) count towards the swings.",
 	},
 	maxDrawdown: {
 		title: "Biggest fall",

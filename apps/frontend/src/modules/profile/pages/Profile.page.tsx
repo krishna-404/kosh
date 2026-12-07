@@ -11,6 +11,7 @@ import { PROFILE } from "@frontend/copy/profile.copy";
 import { BaselineCard } from "@frontend/modules/profile/components/BaselineCard";
 import { DeleteLoginCard } from "@frontend/modules/profile/components/DeleteLoginCard";
 import { FeedsCard } from "@frontend/modules/profile/components/FeedsCard";
+import { SafeRateCard } from "@frontend/modules/profile/components/SafeRateCard";
 
 export default function ProfilePage() {
 	const { user } = useSessionInfo();
@@ -37,6 +38,8 @@ export default function ProfilePage() {
 			</SectionCard>
 
 			<BaselineCard />
+
+			<SafeRateCard />
 
 			<NotificationSettings />
 
