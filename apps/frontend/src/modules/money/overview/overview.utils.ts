@@ -76,6 +76,9 @@ interface MoneyStory {
 	takenOut: number;
 	/** Of `takenOut`: dividends, paid straight to the holder's bank. */
 	dividendsToBank: number;
+	/** Cash F&O took from the account's money (its losses and charges), and cash it added: kept apart from shares. */
+	toFno: number;
+	fromFno: number;
 	today: number;
 	/** What the money made: what came back and what it is worth, less what it started as and what went in. */
 	made: number;
@@ -96,7 +99,12 @@ export const moneyStory = (moved: Returns["moved"]): MoneyStory => {
 	const putIn = num(moved.putIn);
 	const takenOut = num(moved.takenOut);
 	const today = num(moved.closing);
-	const made = today + takenOut - start - putIn;
+	// F&O is kept apart from shares: what it took from the cash went out of
+	// the shares' money, what it added came in — neither is the shares' gain.
+	const fno = num(moved.fno ?? null);
+	const toFno = fno < 0 ? -fno : 0;
+	const fromFno = fno > 0 ? fno : 0;
+	const made = today + takenOut + toFno - start - putIn - fromFno;
 	const dividends = num(moved.dividends);
 	const interest = num(moved.interest);
 	const fees = num(moved.fees);
@@ -110,11 +118,13 @@ export const moneyStory = (moved: Returns["moved"]): MoneyStory => {
 		start,
 		putIn,
 		takenOut,
+		toFno,
+		fromFno,
 		dividendsToBank: num(moved.dividendsToBank ?? null),
 		today,
 		made,
 		sources: sources.filter((s) => s.key === "priceGains" || !roundsToZero(s.amount)),
-		nothing: [start, putIn, takenOut, today].every(roundsToZero),
+		nothing: [start, putIn, takenOut, today, fno].every(roundsToZero),
 	};
 };
 

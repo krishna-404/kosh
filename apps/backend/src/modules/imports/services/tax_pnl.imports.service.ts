@@ -1,5 +1,8 @@
 import { db } from "@backend/db/db";
-import type { FnoResultRow, FnoYearMeta } from "@connected-repo/broker-parsers/rows";
+import type {
+	FnoResultRow,
+	FnoYearMeta,
+} from "@connected-repo/broker-parsers/rows";
 import type { ParseResult } from "@connected-repo/broker-parsers/types";
 import { type Analysis, chunks } from "../lib/analysis.imports";
 import { toMoney } from "../lib/decimal.imports";
@@ -42,7 +45,9 @@ export async function analyzeTaxPnl(
 					? `Charges: ${r.symbol.replace(/_/g, " ")}`
 					: `${r.section === "option" ? "Option" : "Future"} ${r.symbol}`,
 			// Signed as it touched the money: a loss or a charge is money out.
-			amount: toMoney(r.section === "charge" ? String(-Number(r.amount)) : r.amount),
+			amount: toMoney(
+				r.section === "charge" ? String(-Number(r.amount)) : r.amount,
+			),
 			status: duplicate ? ("duplicate" as const) : ("new" as const),
 		})),
 		problem: null,

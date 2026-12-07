@@ -265,6 +265,7 @@ export const CLASSIFICATION_LABEL: Record<CashFlowClassification, string> = {
 	dividend_receipt: "Dividend",
 	fee_external: "A fee paid from outside the account",
 	trade_settlement: "Payment for a trade",
+	fno: "F&O trading",
 	charge: "Charges or fees",
 	interest: "Interest",
 	other_internal: "Something else inside the account",

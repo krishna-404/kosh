@@ -159,8 +159,7 @@ async function buildSeries(
 			// result is added up apart (`fno.metrics.service.ts`).
 			fno.push({ date: f.flowDate, amount });
 			flows.push({ id: f.id, date: f.flowDate, amount, what: "fno" });
-		}
-		else if (f.classification === "trade_settlement")
+		} else if (f.classification === "trade_settlement")
 			settlements.set(f.flowDate, (settlements.get(f.flowDate) ?? 0) + amount);
 	}
 	// With no ledger, the trades themselves are the money: a buy is money put

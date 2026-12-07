@@ -221,10 +221,12 @@ describe("the answers to “what was this ledger line?”", () => {
 			"Charges or fees",
 			"Interest",
 			"Payment for a trade",
+			"F&O trading",
 			"Something else inside the account",
 		]);
 		for (const answer of LINE_ANSWERS) {
-			expect(LINE_ANSWER_AS[answer]).toBe(LINE_ANSWER_LABEL[answer].toLowerCase());
+			// The same words mid-sentence ("F&O" keeps its capitals).
+			expect(LINE_ANSWER_AS[answer].toLowerCase()).toBe(LINE_ANSWER_LABEL[answer].toLowerCase());
 			expect(LINE_ANSWER_EFFECT[answer]).toMatch(/^(Counted as|Stays inside)/);
 		}
 	});
@@ -232,7 +234,7 @@ describe("the answers to “what was this ledger line?”", () => {
 	it("says which answers change the return and which do not", () => {
 		for (const answer of ["external_deposit", "external_withdrawal"] as const)
 			expect(LINE_ANSWER_EFFECT[answer]).toContain("the return is worked out again");
-		for (const answer of ["charge", "interest", "trade_settlement", "other_internal"] as const)
+		for (const answer of ["charge", "interest", "trade_settlement", "fno", "other_internal"] as const)
 			expect(LINE_ANSWER_EFFECT[answer]).toContain("not");
 	});
 
@@ -244,6 +246,7 @@ describe("the answers to “what was this ledger line?”", () => {
 			"charge",
 			"interest",
 			"trade_settlement",
+			"fno",
 			"other_internal",
 		]);
 		expect(answersFor("23.60")).not.toContain("external_withdrawal");

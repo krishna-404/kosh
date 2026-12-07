@@ -7,6 +7,7 @@ import { IconButton } from "@connected-repo/ui-mui/navigation/IconButton";
 import { useMediaQuery, useTheme } from "@connected-repo/ui-mui/theme/useTheme";
 import { Page } from "@frontend/components/layout/Page";
 import { useSessionInfo } from "@frontend/contexts/UserContext";
+import { FNO } from "@frontend/copy/fno.copy";
 import { MONEY } from "@frontend/copy/money.copy";
 import { accountTabPath, NAV } from "@frontend/copy/nav.copy";
 import { OVERVIEW } from "@frontend/copy/overview.copy";
@@ -16,14 +17,15 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Caveats } from "../components/Caveats";
 import { PeriodToggle } from "../components/PeriodToggle";
 import { ScopePicker, useMyGroups, useScopeLabel } from "../components/ScopePicker";
-import { useCharges, useGroupsCompared, useHoldings, useReturns } from "../money.queries";
+import { useCharges, useFno, useGroupsCompared, useHoldings, useReturns } from "../money.queries";
 import { ChargesCard } from "../overview/ChargesCard";
+import { FnoCard } from "../overview/FnoCard";
 import { GroupsCompared } from "../overview/GroupsCompared";
 import { MoneyMoved } from "../overview/MoneyMoved";
 import { NoStatements, Welcome } from "../overview/NothingYet";
 import { OverviewHero } from "../overview/OverviewHero";
 import { OverviewSkeleton } from "../overview/OverviewSkeleton";
-import { accountsInScope, dayPart, peopleIn, staleSx } from "../overview/overview.utils";
+import { accountsInScope, dayPart, moneyStory, peopleIn, staleSx } from "../overview/overview.utils";
 import { ScopeChips } from "../overview/ScopeChips";
 import { ScriptLists } from "../overview/ScriptLists";
 import { EVERYTHING, scopeSearch, useScope } from "../scope";
@@ -66,6 +68,7 @@ export default function OverviewPage() {
 	const returns = useReturns(scope, period);
 	const holdings = useHoldings(scope);
 	const charges = useCharges(scope, period);
+	const fno = useFno(scope, period);
 	const compared = useGroupsCompared(period);
 
 	const me = directory.data?.me;
@@ -136,6 +139,14 @@ export default function OverviewPage() {
 					baseline={data.benchmarks[0]}
 					from={data.window.from}
 					cashFlowsPath={scope.kind === "account" ? accountTabPath(scope.id, "cash") : null}
+				/>
+				<FnoCard
+					fno={fno.data}
+					isPending={fno.isPending}
+					failed={fno.isError ? errorWords(fno.error, FNO.loadFailed) : null}
+					onRetry={() => void fno.refetch()}
+					stale={fno.isPlaceholderData && !stale}
+					sharesMade={moneyStory(data.moved).made}
 				/>
 				<ScriptLists
 					holdings={holdings.data}

@@ -83,6 +83,9 @@ export const OVERVIEW = {
 		/** The second bar: what came of it. */
 		backRow: "You took out, plus what it’s worth today",
 		takenOut: "Taken out",
+		/** F&O is kept apart: its losses left the shares' money, its gains came into it. */
+		toFno: "Went to F&O",
+		fromFno: "Came from F&O",
 		today: "Worth today",
 		/** The difference between the two bars, under them. */
 		gained: (amount: string): string => `${amount} made`,

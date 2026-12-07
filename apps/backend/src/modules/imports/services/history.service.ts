@@ -71,10 +71,7 @@ export async function getHistory(accountId: string): Promise<History> {
 			const expected = balanceBefore(line);
 			const have = toMoney(previous.runningBalance);
 			const apart = addMoney(expected, negateMoney(have));
-			if (
-				compareMoney(apart, "0.02") > 0 ||
-				compareMoney(apart, "-0.02") < 0
-			)
+			if (compareMoney(apart, "0.02") > 0 || compareMoney(apart, "-0.02") < 0)
 				gaps.push({
 					after: previous.postedDate,
 					before: line.postedDate,

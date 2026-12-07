@@ -6,9 +6,11 @@ import { IconFile, IconUpload } from "@connected-repo/ui-mui/kosh/icons";
 import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { useSnack } from "@connected-repo/ui-mui/kosh/SnackProvider";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
+import type { Broker } from "@connected-repo/zod-schemas/enums.zod";
 import { UPLOAD } from "@frontend/copy/statements.copy";
 import { type ChangeEvent, type DragEvent, type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { ACCEPTED_FILES, readableBrokers } from "../statements.utils";
+import { DownloadGuide } from "./DownloadGuide";
 import { OwnLayoutHelp } from "./OwnLayoutHelp";
 
 /** What the tab can ask of the upload area: come into view and take the focus. */
@@ -21,6 +23,8 @@ export interface UploadAreaHandle {
 interface UploadAreaProps {
 	/** The account's broker by name ("Zerodha"); null for an account at "another broker". */
 	broker: string | null;
+	/** The same broker as Kosh knows it: picks which files to ask for and where they are. */
+	brokerId: Broker | null;
 	/** False for a broker whose statements Kosh has no reader for yet. */
 	readable: boolean;
 	/** `lead`: the account has no statements, so this is the first thing on the tab. */
@@ -41,7 +45,7 @@ const hasFiles = (event: { dataTransfer: DataTransfer | null }): boolean =>
  * of statement it is — Kosh works that out and shows what it read before
  * anything is saved.
  */
-export const UploadArea = ({ broker, readable, variant, phone, busy, onFile, ref }: UploadAreaProps) => {
+export const UploadArea = ({ broker, brokerId, readable, variant, phone, busy, onFile, ref }: UploadAreaProps) => {
 	const snack = useSnack();
 	const root = useRef<HTMLDivElement>(null);
 	const button = useRef<HTMLButtonElement>(null);
@@ -76,7 +80,10 @@ export const UploadArea = ({ broker, readable, variant, phone, busy, onFile, ref
 
 	// Kosh has no reader for this broker's own files: its own layout is the way in.
 	const ownLayout = readable ? (
-		<OwnLayoutHelp lead={UPLOAD.ownLayout.another} />
+		<>
+			{brokerId && <DownloadGuide broker={brokerId} openAtFirst={variant === "lead"} />}
+			<OwnLayoutHelp lead={UPLOAD.ownLayout.another} />
+		</>
 	) : (
 		<Banner tone="info" title={UPLOAD.notRead.title(broker ?? "")}>
 			<Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>

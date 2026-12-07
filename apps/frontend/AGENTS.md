@@ -124,6 +124,11 @@ Rules, enforced by `yarn lint:design` (blocking in CI):
   first in `benchmarks`; words take its name from `useBaseline()`
   (`modules/money/baseline.queries.ts`), so copy that says "ahead of" takes it
   as an argument. Never write NIFTY into a sentence.
+- F&O stays on its own card (`modules/money/overview/FnoCard.tsx`, words in
+  `copy/fno.copy.ts`; ADR-032): rupees only, never a percentage, never inside
+  the shares' return or gains. Shares and F&O added up only behind its
+  "together" switch. Which files to download from a broker, and where, is
+  `copy/download-guide.copy.ts` (a broker Kosh reads gets an entry).
 
 ### UI Standards
 - **Motion**: 200–300ms transitions; honours reduced-motion (handled by the theme).

@@ -27,6 +27,7 @@ export const LINE_ANSWER_LABEL: Record<LineAnswer, string> = {
 	charge: "Charges or fees",
 	interest: "Interest",
 	trade_settlement: "Payment for a trade",
+	fno: "F&O trading",
 	other_internal: "Something else inside the account",
 };
 
@@ -37,6 +38,7 @@ export const LINE_ANSWER_AS: Record<LineAnswer, string> = {
 	charge: "charges or fees",
 	interest: "interest",
 	trade_settlement: "payment for a trade",
+	fno: "F&O trading",
 	other_internal: "something else inside the account",
 };
 
@@ -47,6 +49,7 @@ export const LINE_ANSWER_EFFECT: Record<LineAnswer, string> = {
 	charge: "Counted as a cost of the account — not as money put in or taken out.",
 	interest: "Counted as interest inside the account — not as money put in or taken out.",
 	trade_settlement: "Counted as the money side of a trade — not as money put in or taken out.",
+	fno: "Counted as F&O’s profit or loss, kept apart from the shares — not as money put in or taken out.",
 	other_internal: "Stays inside the account — not counted as money put in or taken out.",
 };
 
@@ -56,6 +59,7 @@ const STATEMENT_KIND: Record<StatementKind, string> = {
 	ledger: "ledger",
 	holdings: "holdings statement",
 	dividends: "dividend statement",
+	tax_pnl: "Tax P&L",
 };
 
 export const QUESTIONS = {

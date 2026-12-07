@@ -183,6 +183,25 @@ describe("how the money moved", () => {
 		expect(story.sources).toEqual([{ key: "priceGains", amount: -20 }]);
 	});
 
+	it("F&O is kept apart: money it lost went out of the shares, not lost by them", () => {
+		// ₹1,00,000 in; F&O lost ₹1,559 of it; the shares were worth what was left.
+		const story = moneyStory(
+			moved({ putIn: "100000.00", takenOut: "0", dividends: "0", interest: "0", fees: "0", fno: "-1559.00", closing: "98441.00" }),
+		);
+		expect(story.toFno).toBe(1559);
+		expect(story.fromFno).toBe(0);
+		expect(story.made).toBeCloseTo(0, 9);
+	});
+
+	it("F&O's profit came into the shares' money, not made by them", () => {
+		const story = moneyStory(
+			moved({ putIn: "100000.00", takenOut: "0", dividends: "0", interest: "0", fees: "0", fno: "500.00", closing: "100700.00" }),
+		);
+		expect(story.fromFno).toBe(500);
+		expect(story.toFno).toBe(0);
+		expect(story.made).toBeCloseTo(200, 9);
+	});
+
 	it("nothing in, nothing out, nothing held: nothing to tell", () => {
 		const story = moneyStory(
 			moved({ opening: "0", putIn: "0.00", takenOut: "0.00", priceGains: "0", dividends: "0", fees: "0", closing: "0.00" }),

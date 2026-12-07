@@ -24,7 +24,9 @@ export class RawFnoResultTable extends BaseTable {
 			}),
 			periodFrom: t.date(),
 			periodTo: t.date(),
-			section: t.string(8).narrowType((t) => t<"option" | "future" | "charge">()),
+			section: t
+				.string(8)
+				.narrowType((t) => t<"option" | "future" | "charge">()),
 			symbol: t.text(),
 			underlying: t.text().nullable(),
 			quantity: t.quantity8().nullable(),

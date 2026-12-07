@@ -96,6 +96,7 @@ export const StatementsTab = ({ accountId, canEdit }: StatementsTabProps) => {
 		<UploadArea
 			ref={area}
 			broker={broker}
+			brokerId={account && account.broker !== "manual" ? account.broker : null}
 			readable={readable}
 			variant={lead ? "lead" : "aside"}
 			phone={phone}

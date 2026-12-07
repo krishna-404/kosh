@@ -126,6 +126,10 @@ export const INFO = {
 		ask: "How is what you made worked out?",
 		body: "What came back to you plus what it’s worth today, minus what went in.",
 	},
+	fnoApart: {
+		title: "F&O, kept apart",
+		body: "F&O trading runs through the same cash as the shares, but Kosh keeps it apart so the shares’ return and their comparison with your baseline are theirs alone. Money F&O lost or spent on charges is counted as gone to F&O; money it made, as come from F&O. Its own result is in the F&O card.",
+	},
 	takenOut: {
 		title: "Taken out",
 		body: "Money that left the accounts: withdrawals to the bank, and dividends, which companies pay straight to your bank.",

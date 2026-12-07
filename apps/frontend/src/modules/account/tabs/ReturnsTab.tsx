@@ -2,10 +2,14 @@ import { Typography } from "@connected-repo/ui-mui/data-display/Typography";
 import { Skeleton } from "@connected-repo/ui-mui/feedback/Skeleton";
 import { formatDate } from "@connected-repo/ui-mui/format/date";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
+import { FNO } from "@frontend/copy/fno.copy";
 import { MONEY } from "@frontend/copy/money.copy";
+import { errorWords } from "@frontend/modules/access/people.utils";
 import { Caveats } from "@frontend/modules/money/components/Caveats";
-import { useReturns } from "@frontend/modules/money/money.queries";
+import { useFno, useReturns } from "@frontend/modules/money/money.queries";
+import { FnoCard } from "@frontend/modules/money/overview/FnoCard";
 import { MoneyMoved } from "@frontend/modules/money/overview/MoneyMoved";
+import { moneyStory } from "@frontend/modules/money/overview/overview.utils";
 import { useScope } from "@frontend/modules/money/scope";
 import { useMemo } from "react";
 import type { AccountInfo } from "../account.types";
@@ -33,6 +37,7 @@ export const ReturnsTab = ({ info }: { info: AccountInfo }) => {
 	const { period } = useScope();
 	const scope = useMemo(() => ({ kind: "account" as const, id: info.account.id }), [info.account.id]);
 	const returns = useReturns(scope, period);
+	const fno = useFno(scope, period);
 	const data = returns.data;
 	const { linkTo } = useTabLink();
 
@@ -103,6 +108,14 @@ export const ReturnsTab = ({ info }: { info: AccountInfo }) => {
 							<Caveats flags={data.flags} hideQuestions />
 							<SameMoneyCard returns={data} />
 							<MoneyMoved moved={data.moved} baseline={data.benchmarks[0]} from={data.window.from} cashFlowsPath={linkTo("cash").search} />
+							<FnoCard
+								fno={fno.data}
+								isPending={fno.isPending}
+								failed={fno.isError ? errorWords(fno.error, FNO.loadFailed) : null}
+								onRetry={() => void fno.refetch()}
+								stale={fno.isPlaceholderData && !returns.isPlaceholderData}
+								sharesMade={moneyStory(data.moved).made}
+							/>
 							<MoreAboutReturn returns={data} />
 							<Box id="manager-fee" sx={{ scrollMarginTop: 96 }}>
 								<FeePanel accountId={info.account.id} />

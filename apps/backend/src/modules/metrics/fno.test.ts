@@ -48,13 +48,61 @@ const LEDGER = xlsx([
 			row("Client ID", "ZZ0000"),
 			row("Ledger for Equity from 2024-04-01 to 2025-03-31"),
 			[],
-			row("Particulars", "Posting Date", "Cost Center", "Voucher Type", "Debit", "Credit", "Net Balance"),
+			row(
+				"Particulars",
+				"Posting Date",
+				"Cost Center",
+				"Voucher Type",
+				"Debit",
+				"Credit",
+				"Net Balance",
+			),
 			row("Opening Balance", "", "", "", "", "", 0),
-			row("Funds added using UPI from ZZ0000 with reference number 1", "2024-04-08", "NSE-EQ - Z", "Bank Receipts", 0, 100000, 100000),
-			row("Net obligation for Equity F&O", "2024-05-16", "NSE-F&O - Z", "Book Voucher", 2000.0001, 0, 97999.9998),
-			row("Net obligation for Equity F&O", "2024-05-17", "NSE-F&O - Z", "Book Voucher", 0, 500, 98499.9998),
-			row("Call and Trade charges(Auto Square Off) for 2024-05-20", "2024-05-20", "NSE-F&O - Z", "Journal Entry", 59, 0, 98440.9998),
-			row("Delayed payment charges for May - 2024", "2024-06-10", "NSE-EQ - Z", "Journal Entry", 1.93, 0, 98439.0698),
+			row(
+				"Funds added using UPI from ZZ0000 with reference number 1",
+				"2024-04-08",
+				"NSE-EQ - Z",
+				"Bank Receipts",
+				0,
+				100000,
+				100000,
+			),
+			row(
+				"Net obligation for Equity F&O",
+				"2024-05-16",
+				"NSE-F&O - Z",
+				"Book Voucher",
+				2000.0001,
+				0,
+				97999.9998,
+			),
+			row(
+				"Net obligation for Equity F&O",
+				"2024-05-17",
+				"NSE-F&O - Z",
+				"Book Voucher",
+				0,
+				500,
+				98499.9998,
+			),
+			row(
+				"Call and Trade charges(Auto Square Off) for 2024-05-20",
+				"2024-05-20",
+				"NSE-F&O - Z",
+				"Journal Entry",
+				59,
+				0,
+				98440.9998,
+			),
+			row(
+				"Delayed payment charges for May - 2024",
+				"2024-06-10",
+				"NSE-EQ - Z",
+				"Journal Entry",
+				1.93,
+				0,
+				98439.0698,
+			),
 			row("Closing Balance", "", "", "", "", "", 98439.0698),
 		],
 	},
@@ -83,7 +131,16 @@ const TAX_PNL = xlsx([
 		name: "Tradewise Exits from 2024-04-01",
 		rows: [
 			row("Tradewise Exits from 2024-04-01 to 2025-03-31"),
-			row("Symbol", "ISIN", "Entry Date", "Exit Date", "Quantity", "Buy Value", "Sell Value", "Profit"),
+			row(
+				"Symbol",
+				"ISIN",
+				"Entry Date",
+				"Exit Date",
+				"Quantity",
+				"Buy Value",
+				"Sell Value",
+				"Profit",
+			),
 		],
 	},
 	fnoSheet([
@@ -92,7 +149,16 @@ const TAX_PNL = xlsx([
 	]),
 	{
 		name: "Dividends & Interest",
-		rows: [row("Symbol", "ISIN", "Ex-date", "Quantity", "Dividend Per Share", "Net Dividend Amount")],
+		rows: [
+			row(
+				"Symbol",
+				"ISIN",
+				"Ex-date",
+				"Quantity",
+				"Dividend Per Share",
+				"Net Dividend Amount",
+			),
+		],
 	},
 ]);
 
@@ -108,15 +174,26 @@ describe("F&O", () => {
 
 	beforeEach(async () => {
 		if (!defaultContext) throw new Error("defaultContext not initialized");
-		await db.users.where({ id: defaultContext.user.id }).update({ emailVerified: true });
+		await db.users
+			.where({ id: defaultContext.user.id })
+			.update({ emailVerified: true });
 		anil = as(defaultContext);
-		const holder = (await anil.portfolio.createPerson({ displayName: "Anil" })).id;
-		account = (await anil.portfolio.createAccount({ personId: holder, broker: "zerodha", label: "Anil Zerodha" })).id;
+		const holder = (await anil.portfolio.createPerson({ displayName: "Anil" }))
+			.id;
+		account = (
+			await anil.portfolio.createAccount({
+				personId: holder,
+				broker: "zerodha",
+				label: "Anil Zerodha",
+			})
+		).id;
 		clearSeriesCache();
 	});
 
 	it("reads Console's spreadsheet ledger, F&O lines and all, with nothing to ask", async () => {
-		const preview = await anil.imports.preview(upload(account, "ledger.xlsx", LEDGER));
+		const preview = await anil.imports.preview(
+			upload(account, "ledger.xlsx", LEDGER),
+		);
 		expect(preview.problem).toBeNull();
 		expect(preview.detected).toEqual({ broker: "zerodha", kind: "ledger" });
 		expect(preview.summary).toMatchObject({ new: 5, questions: 0, error: 0 });
@@ -128,7 +205,12 @@ describe("F&O", () => {
 
 		const returns = await anil.money.returns({ scope, period: "all" });
 		// Only the deposit was put in; F&O's −₹1,559 is money moved, not a loss of the shares.
-		expect(returns.moved).toMatchObject({ putIn: "100000.00", takenOut: "0.00", fno: "-1559.00", deposits: 1 });
+		expect(returns.moved).toMatchObject({
+			putIn: "100000.00",
+			takenOut: "0.00",
+			fno: "-1559.00",
+			deposits: 1,
+		});
 		expect(returns.moved.priceGains).toBe("0.00");
 		expect(returns.moved.interest).toBe("-1.93");
 
@@ -147,13 +229,17 @@ describe("F&O", () => {
 
 	it("takes the Tax P&L's F&O year as what made the ledger's net up, and undoes it like any upload", async () => {
 		await anil.imports.apply(upload(account, "ledger.xlsx", LEDGER));
-		const preview = await anil.imports.preview(upload(account, "taxpnl.xlsx", TAX_PNL));
+		const preview = await anil.imports.preview(
+			upload(account, "taxpnl.xlsx", TAX_PNL),
+		);
 		expect(preview.problem).toBeNull();
 		expect(preview.detected).toEqual({ broker: "zerodha", kind: "tax_pnl" });
 		expect(preview.span).toEqual({ from: "2024-04-01", to: "2025-03-31" });
 		expect(preview.summary).toMatchObject({ new: 4, questions: 0 });
 
-		const applied = await anil.imports.apply(upload(account, "taxpnl.xlsx", TAX_PNL));
+		const applied = await anil.imports.apply(
+			upload(account, "taxpnl.xlsx", TAX_PNL),
+		);
 		const scope = { kind: "account" as const, id: account };
 		const fno = await anil.money.fno({ scope, period: "all" });
 		expect(fno.years[0]?.detail).toEqual({
@@ -179,9 +265,26 @@ describe("F&O", () => {
 				["NIFTY2452322550PE", 100, 5000, 3200, -1800],
 				["BANKNIFTY24JUN51400PE", 15, 1000, 1500, 500],
 			]),
-			{ name: "Tradewise Exits from 2024-04-01", rows: [row("Symbol", "ISIN", "Entry Date", "Exit Date", "Quantity", "Buy Value", "Sell Value", "Profit")] },
+			{
+				name: "Tradewise Exits from 2024-04-01",
+				rows: [
+					row(
+						"Symbol",
+						"ISIN",
+						"Entry Date",
+						"Exit Date",
+						"Quantity",
+						"Buy Value",
+						"Sell Value",
+						"Profit",
+					),
+				],
+			},
 		]);
-		expect((await anil.imports.preview(upload(account, "again.xlsx", again))).problem?.code).toBe("nothing_new");
+		expect(
+			(await anil.imports.preview(upload(account, "again.xlsx", again))).problem
+				?.code,
+		).toBe("nothing_new");
 
 		await anil.imports.undo({ batchId: applied.batchId });
 		const after = await anil.money.fno({ scope, period: "all" });
@@ -193,14 +296,27 @@ describe("F&O", () => {
 		await anil.imports.apply(upload(account, "ledger.xlsx", LEDGER));
 		const priya = await signUp();
 		const scope = { kind: "account" as const, id: account };
-		await expect(priya.money.fno({ scope, period: "all" })).rejects.toMatchObject({ code: "NOT_FOUND" });
+		await expect(
+			priya.money.fno({ scope, period: "all" }),
+		).rejects.toMatchObject({ code: "NOT_FOUND" });
 		// Everything she can see holds no F&O.
-		expect((await priya.money.fno({ scope: { kind: "everything" }, period: "all" })).any).toBe(false);
+		expect(
+			(await priya.money.fno({ scope: { kind: "everything" }, period: "all" }))
+				.any,
+		).toBe(false);
 
-		await anil.access.grant({ target: { accountId: account }, email: priya.email, level: "view" });
-		expect((await priya.money.fno({ scope, period: "all" })).net).toBe("-1559.00");
+		await anil.access.grant({
+			target: { accountId: account },
+			email: priya.email,
+			level: "view",
+		});
+		expect((await priya.money.fno({ scope, period: "all" })).net).toBe(
+			"-1559.00",
+		);
 		// A viewer cannot add a Tax P&L.
-		await expect(priya.imports.apply(upload(account, "taxpnl.xlsx", TAX_PNL))).rejects.toMatchObject({
+		await expect(
+			priya.imports.apply(upload(account, "taxpnl.xlsx", TAX_PNL)),
+		).rejects.toMatchObject({
 			code: "FORBIDDEN",
 		});
 	});

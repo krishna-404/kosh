@@ -54,6 +54,9 @@ change(async (db) => {
 			createdAt: t.timestamps().createdAt,
 			updatedAt: t.timestamps().updatedAt,
 		}),
-		(t) => [t.index(["accountId", "isLive", "periodFrom"]), t.index(["batchId"])],
+		(t) => [
+			t.index(["accountId", "isLive", "periodFrom"]),
+			t.index(["batchId"]),
+		],
 	);
 });

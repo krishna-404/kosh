@@ -35,6 +35,10 @@ export const useScript = (instrumentId: string | undefined, scope: Scope) =>
 export const useCharges = (scope: Scope, period: Period = "all") =>
 	useQuery(orpc.money.charges.queryOptions({ input: { scope, period }, placeholderData: keepPreviousData }));
 
+/** F&O, kept apart from shares: its result by financial year, underlying and charge. */
+export const useFno = (scope: Scope, period: Period = "all") =>
+	useQuery(orpc.money.fno.queryOptions({ input: { scope, period }, placeholderData: keepPreviousData }));
+
 /** The caller's groups, each judged on its own money. */
 export const useGroupsCompared = (period: Period = "all") =>
 	useQuery(orpc.money.groups.queryOptions({ input: { period }, placeholderData: keepPreviousData }));

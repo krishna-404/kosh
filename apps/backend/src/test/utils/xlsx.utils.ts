@@ -7,7 +7,11 @@ import { strToU8, zipSync } from "fflate";
 type Cell = string | number | null;
 
 const escapeXml = (text: string): string =>
-	text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+	text
+		.replace(/&/g, "&amp;")
+		.replace(/</g, "&lt;")
+		.replace(/>/g, "&gt;")
+		.replace(/"/g, "&quot;");
 
 const column = (index: number): string => {
 	let name = "";
@@ -48,7 +52,10 @@ export function xlsx(sheets: { name: string; rows: Cell[][] }[]): Buffer {
 		),
 		"xl/workbook.xml": strToU8(
 			`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets
-				.map((s, i) => `<sheet name="${escapeXml(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`)
+				.map(
+					(s, i) =>
+						`<sheet name="${escapeXml(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`,
+				)
 				.join("")}</sheets></workbook>`,
 		),
 		"xl/_rels/workbook.xml.rels": strToU8(
