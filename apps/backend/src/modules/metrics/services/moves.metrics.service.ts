@@ -27,7 +27,6 @@ import { coreReturns } from "./window.metrics";
 // script held now, each against the person's main baseline over the same
 // days. Weak scripts first, so the ones falling behind are the ones seen.
 
-
 export async function getMoves(
 	scopeInput: Scope,
 	range: DateRange | null = null,
