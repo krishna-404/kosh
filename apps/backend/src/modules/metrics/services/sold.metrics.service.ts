@@ -15,7 +15,6 @@ import { loadBenchmarks } from "./benchmarks.metrics.service";
 import { loadSelection, resolveScope } from "./selection.metrics.service";
 import { payoutsFor } from "./series_sources.metrics";
 import {
-	growthIndex,
 	movedWith,
 	sameMoneyOnSaleDay,
 	sameMoneyToday,
@@ -97,14 +96,13 @@ export async function getSold(
 		benchmarks.baseline?.instrumentId ?? "",
 	);
 	const labelOf = new Map(accounts.map((a) => [a.id, a.label]));
-	// A rupee in the portfolio from the first sale on: where the money from
-	// each sale went, measured without the money put in or taken out since.
-	const portfolio = growthIndex(
+	// The portfolio's daily returns from the first sale on: where the money
+	// from each sale went, measured without the money put in or taken out.
+	const portfolio =
 		today > firstSale
-			? coreReturns(selection, { from: firstSale, to: today }).twr
-			: null,
-		firstSale,
-	);
+			? (coreReturns(selection, { from: firstSale, to: today }).twr
+					?.dailyReturns ?? [])
+			: [];
 
 	const tallies = new Map<string, Tally>();
 	for (const s of selection.series)

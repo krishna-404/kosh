@@ -4,7 +4,7 @@ import {
 	closeOnOrAfter,
 } from "@backend/modules/market-data/services/prices.market.service";
 import type { DatedRupees } from "@connected-repo/corporate-actions/lots";
-import type { TwrResult } from "@connected-repo/finance-math/twr";
+import type { DailyReturn } from "@connected-repo/finance-math/twr";
 
 // The yardsticks a sale is judged by: the same money in the baseline while
 // the shares were held; and, from the sale to today, the shares had they
@@ -72,34 +72,27 @@ export function worthToday(
 }
 
 /**
- * A rupee in the portfolio, day by day: 1 at the close of `from`, then each
- * day's time-weighted return linked on, so money put in or taken out is no
- * gain. What a sale's money would have done in the portfolio is its amount
- * times the index today over the index on the sale day.
+ * `amount` from the close of `date` to the close of `today`, moved by the
+ * portfolio's daily time-weighted returns (`days`, oldest first) in between,
+ * so money put in or taken out is no gain. Only the sale's own days count:
+ * a day the portfolio's value fell to nothing (or below) years before says
+ * nothing about it. One inside its days leaves no answer (null), and so do
+ * days the returns do not reach.
  */
-export function growthIndex(
-	twr: TwrResult | null,
-	from: string,
-): Map<string, number> {
-	const index = new Map([[from, 1]]);
-	let growth = 1;
-	for (const day of twr?.dailyReturns ?? []) {
-		growth *= 1 + day.value;
-		index.set(day.date, growth);
-	}
-	return index;
-}
-
-/** `amount`, taken from the close of `date` to the close of `today` on `index`. Null off its days. */
 export function movedWith(
-	index: ReadonlyMap<string, number>,
+	days: readonly DailyReturn[],
 	amount: number,
 	date: string,
 	today: string,
 ): number | null {
-	const start = index.get(date);
-	const end = index.get(today);
-	return start === undefined || end === undefined || start <= 0
-		? null
-		: (amount * end) / start;
+	const last = days.at(-1);
+	if (date >= today) return amount;
+	if (!last || last.date < today) return null;
+	let growth = 1;
+	for (const day of days) {
+		if (day.date <= date || day.date > today) continue;
+		if (1 + day.value <= 0) return null;
+		growth *= 1 + day.value;
+	}
+	return amount * growth;
 }
