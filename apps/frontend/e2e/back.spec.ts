@@ -40,3 +40,27 @@ test('Back closes a dialog, and asks first when something was typed', async ({ b
 
   await person.context.close();
 });
+
+/**
+ * The installed app has no browser Back, so every page opened from another
+ * one in Kosh has its own: it returns to that page as it was left (past the
+ * tabs and filters changed on this one, `back.trail.test.ts`). Opened afresh,
+ * a page with no parent has none.
+ */
+test('Back returns to the page this one was opened from', async ({ browser }) => {
+  const person = await newPerson(browser);
+  const { page } = person;
+  await api(page, 'portfolio/createPerson', { displayName: 'Asha Rao', kind: 'login', isMe: true });
+
+  await page.goto('/accounts');
+  await expect(page.getByRole('heading', { name: 'Accounts and people' })).toBeVisible();
+  const back = page.getByRole('main').getByRole('button', { name: 'Back' });
+  await expect(back).toHaveCount(0);
+
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Holdings' }).click();
+  await expect(page).toHaveURL(/\/holdings/);
+  await back.click();
+  await expect(page).toHaveURL(/\/accounts$/);
+
+  await person.context.close();
+});

@@ -6,6 +6,8 @@ export const NAV = {
 	sectionMoney: "Your money",
 	sectionPeople: "People and access",
 	overview: "Overview",
+	/** The arrow at the top of a page, to the page it was opened from. */
+	back: "Back",
 	holdings: "Holdings",
 	pnl: "Profit and loss",
 	sectors: "Sectors",

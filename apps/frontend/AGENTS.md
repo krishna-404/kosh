@@ -107,6 +107,11 @@ Rules, enforced by `yarn lint:design` (blocking in CI):
   (`src/modules/kit`), then use it. Do not restyle MUI in a page.
 - Every routed screen is a `<Page title=…>` (`components/layout/Page.tsx`): it
   sets the h1 on desktop, the app-bar title on a phone, and the tab title.
+  Its Back (beside the title on a computer, in the app bar on a phone; the
+  installed app has no browser Back) returns to the page it was opened from in
+  this tab, past tabs and filters changed on it (`use-back.ts`, `back.trail.ts`),
+  else up to `back`; a page opened afresh with no `back` has none. Scroll is kept
+  per visit to a page (`scroll.key.ts`): a page opened anew starts at the top.
 - Amounts and rates go through `<Money>` / `<Percent>`; never format by hand.
 - Say what happened with `useSnack()` (or `notify()` outside React).
 - Words follow `docs/kosh/07-voice.md` (read it before writing any) and come

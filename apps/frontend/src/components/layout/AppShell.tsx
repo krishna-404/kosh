@@ -15,6 +15,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Outlet, useLoaderData, useLocation } from "react-router";
 import { AccessNotices } from "./AccessNotices";
+import { entryIndex, recordPage } from "./back.trail";
 import { OfflineBanner } from "./OfflineBanner";
 import { BOTTOM_NAV_HEIGHT, BottomTabs, TopBar } from "./PhoneBars";
 import { Sidebar } from "./Sidebar";
@@ -62,7 +63,13 @@ export const AppShell = () => {
 	// What this device is and can do, told to the server on start, on return
 	// to the front and when a permission changes (lib/device).
 	const userId = sessionInfo.user?.id ?? null;
-	const { pathname, search } = useLocation();
+	const { pathname, search, key } = useLocation();
+	// Where Back goes: each page shown, by its place in the tab's history (back.trail.ts).
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a new entry on the same page has a new key, and is written down too.
+	useEffect(() => {
+		const at = entryIndex();
+		if (at !== null) recordPage(at, pathname);
+	}, [pathname, key]);
 	useDeviceReport(userId);
 	// What others change (an upload on a shared account, new prices, a share)
 	// shows without a reload.

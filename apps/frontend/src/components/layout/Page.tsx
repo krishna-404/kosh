@@ -2,10 +2,11 @@ import { IconBack } from "@connected-repo/ui-mui/kosh/icons";
 import { PageHeader } from "@connected-repo/ui-mui/kosh/PageHeader";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { IconButton } from "@connected-repo/ui-mui/navigation/IconButton";
+import { NAV } from "@frontend/copy/nav.copy";
 import { type ReactNode, useEffect } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate } from "react-router";
 import { useShellSlots } from "./shell.context";
+import { useBack } from "./use-back";
 
 interface PageProps {
 	/** The page's name — also the browser tab title and the phone app-bar title. */
@@ -26,7 +27,10 @@ interface PageProps {
 	actions?: ReactNode;
 	/** One icon button for the phone's app bar, e.g. "add". */
 	barAction?: ReactNode;
-	/** Path the back arrow returns to, for pages one level down. */
+	/**
+	 * Where Back goes when the page was opened afresh, for pages one level
+	 * down. Otherwise Back returns to the page this one was opened from.
+	 */
 	back?: string;
 	children?: ReactNode;
 }
@@ -49,7 +53,14 @@ export const Page = ({
 	children,
 }: PageProps) => {
 	const slots = useShellSlots();
-	const navigate = useNavigate();
+	// Back to the page this one was opened from in Kosh, else up to its parent;
+	// none on a page opened afresh with no parent. The installed app has no browser Back.
+	const goBack = useBack(back);
+	const backButton = goBack && (
+		<IconButton aria-label={NAV.back} title={NAV.back} onClick={goBack}>
+			<IconBack />
+		</IconButton>
+	);
 
 	useEffect(() => {
 		document.title = `${title} · Kosh`;
@@ -58,16 +69,10 @@ export const Page = ({
 	return (
 		<Box sx={{ display: "flex", flexDirection: "column", gap: { xs: 2, md: 2.75 } }}>
 			{slots.title && createPortal(title, slots.title)}
-			{slots.leading &&
-				back &&
-				createPortal(
-					<IconButton aria-label="Back" onClick={() => navigate(back)}>
-						<IconBack />
-					</IconButton>,
-					slots.leading,
-				)}
+			{slots.leading && backButton && createPortal(backButton, slots.leading)}
 			{slots.action && barAction && createPortal(barAction, slots.action)}
 			<PageHeader
+				back={backButton}
 				title={heading ?? title}
 				subtitle={subtitle}
 				eyebrow={eyebrow}
