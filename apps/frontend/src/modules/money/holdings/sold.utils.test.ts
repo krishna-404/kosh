@@ -99,12 +99,39 @@ describe("the list's order", () => {
 	const names = (rows: SoldScript[]) => rows.map((row) => row.name);
 
 	it("sorts by each column, largest first, a script with no figure last", () => {
-		expect(names(sortSold(scripts, { key: "sold", dir: "desc" }))).toEqual(["BETA", "ALPHA", "GAMMA"]);
-		expect(names(sortSold(scripts, { key: "sold", dir: "asc" }))).toEqual(["GAMMA", "ALPHA", "BETA"]);
-		expect(names(sortSold(scripts, { key: "result", dir: "asc" }))).toEqual(["BETA", "ALPHA", "GAMMA"]);
-		expect(names(sortSold(scripts, { key: "held", dir: "desc" }))).toEqual(["ALPHA", "BETA", "GAMMA"]);
+		expect(names(sortSold(scripts, [{ key: "sold", dir: "desc" }]))).toEqual(["BETA", "ALPHA", "GAMMA"]);
+		expect(names(sortSold(scripts, [{ key: "sold", dir: "asc" }]))).toEqual(["GAMMA", "ALPHA", "BETA"]);
+		expect(names(sortSold(scripts, [{ key: "result", dir: "asc" }]))).toEqual(["BETA", "ALPHA", "GAMMA"]);
+		expect(names(sortSold(scripts, [{ key: "held", dir: "desc" }]))).toEqual(["ALPHA", "BETA", "GAMMA"]);
 		// Kept: the biggest gap over the portfolio (better kept) first; turned round, selling's best first.
-		expect(names(sortSold(scripts, { key: "kept", dir: "desc" }))).toEqual(["ALPHA", "BETA", "GAMMA"]);
-		expect(names(sortSold(scripts, { key: "kept", dir: "asc" }))).toEqual(["BETA", "ALPHA", "GAMMA"]);
+		expect(names(sortSold(scripts, [{ key: "kept", dir: "desc" }]))).toEqual(["ALPHA", "BETA", "GAMMA"]);
+		expect(names(sortSold(scripts, [{ key: "kept", dir: "asc" }]))).toEqual(["BETA", "ALPHA", "GAMMA"]);
+	});
+
+	it("breaks one column's ties with the next", () => {
+		const tied = [
+			script("ALPHA", "2025-03-01", "500.00", null, 0.135),
+			script("BETA", "2025-06-01", "-300.00", null, -0.339),
+			script("DELTA", "2025-01-01", "200.00", null, 0.4),
+			script("GAMMA", "2024-11-01", null, null, null),
+		];
+		// No figure while held for any of them: the kept gap decides, the newest sale after it.
+		expect(
+			names(
+				sortSold(tied, [
+					{ key: "held", dir: "desc" },
+					{ key: "kept", dir: "asc" },
+				]),
+			),
+		).toEqual(["BETA", "ALPHA", "DELTA", "GAMMA"]);
+		// A column that decides everything leaves nothing to the next.
+		expect(
+			names(
+				sortSold(tied, [
+					{ key: "result", dir: "desc" },
+					{ key: "kept", dir: "asc" },
+				]),
+			),
+		).toEqual(["ALPHA", "DELTA", "BETA", "GAMMA"]);
 	});
 });

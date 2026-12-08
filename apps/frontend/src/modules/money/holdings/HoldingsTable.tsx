@@ -112,11 +112,11 @@ export const HoldingsTable = ({
 					<Box role="columnheader" sx={wideOnly}>
 						{HOLDINGS.columns.heldIn}
 					</Box>
-					<SortHeader column="value" label={HOLDINGS.columns.value} sort={sort} onSort={onSort} />
+					<SortHeader column="value" label={HOLDINGS.columns.value} sorts={[sort]} onSort={onSort} />
 					<SortHeader
 						column="return"
 						label={yearly ? HOLDINGS.columns.returns : HOLDINGS.columns.change}
-						sort={sort}
+						sorts={[sort]}
 						onSort={onSort}
 						info={<Explain {...(yearly ? INFO.xirr : INFO.windowChange)} />}
 					/>
@@ -127,7 +127,7 @@ export const HoldingsTable = ({
 					<SortHeader
 						column="effect"
 						label={HOLDINGS.columns.effect}
-						sort={sort}
+						sorts={[sort]}
 						onSort={onSort}
 						info={<Explain {...INFO.effect(baseline.words)} />}
 					/>

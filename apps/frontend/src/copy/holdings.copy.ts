@@ -90,6 +90,9 @@ export const HOLDINGS = {
 		effect: "Effect",
 	},
 	sortBy: (column: string): string => `Sort by ${column}`,
+	/** On a table that sorts by more than one column at once. */
+	sortByMore: (column: string): string =>
+		`Sort by ${column}. Hold Shift as you click to sort by it as well, after the columns already chosen.`,
 	sortLabel: "Sort by",
 	sortChoice: {
 		effect: "Effect in rupees",

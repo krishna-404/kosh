@@ -131,6 +131,8 @@ export const SOLD = {
 			held: { desc: `furthest ahead of ${b} first`, asc: `furthest behind ${b} first` },
 			kept: { desc: "where keeping would have done best first", asc: "where selling did best first" },
 		})[column][dir],
+	/** Several columns: "biggest loss first, then newest sale first". */
+	order: (parts: readonly string[]): string => parts.join(", then "),
 
 	/** Over the totals: "Sales since 7 Dec 2025", "Sales from 1 Mar 2026 to 30 Jun 2026". */
 	listed: (when: string): string => `Sales ${when}`,

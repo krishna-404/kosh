@@ -21,8 +21,8 @@ import { SoldExitsCard } from "./SoldExitsCard";
 import { SoldHeldCard } from "./SoldHeldCard";
 import { SoldKeptCard } from "./SoldKeptCard";
 import { SoldList } from "./SoldList";
-import { DEFAULT_SOLD_SORT, exitOf, type SoldSort, sortSold } from "./sold.utils";
-import { nextSort } from "./sort.utils";
+import { DEFAULT_SOLD_SORTS, exitOf, type SoldSorts, sortSold } from "./sold.utils";
+import { nextSorts } from "./sort.utils";
 
 type ExitFilter = "all" | "profit" | "loss";
 
@@ -52,7 +52,7 @@ export const SoldView = ({ scope, span, search }: SoldViewProps) => {
 	const sold = useSold(scope, span);
 	const [expanded, setExpanded] = useState(false);
 	const [filter, setFilter] = useState<ExitFilter>("all");
-	const [sort, setSort] = useState<SoldSort>(DEFAULT_SOLD_SORT);
+	const [sorts, setSorts] = useState<SoldSorts>(DEFAULT_SOLD_SORTS);
 	const b = useBaseline().short;
 
 	if (sold.isPending)
@@ -97,7 +97,7 @@ export const SoldView = ({ scope, span, search }: SoldViewProps) => {
 	const { exits } = total;
 	const listed = sortSold(
 		filter === "all" ? scripts : scripts.filter((script) => exitOf(script) === filter),
-		sort,
+		sorts,
 	);
 
 	const rows = listed.slice(0, visibleCount(listed.length, expanded));
@@ -139,14 +139,14 @@ export const SoldView = ({ scope, span, search }: SoldViewProps) => {
 			<SectionCard padding="none" sx={{ overflow: "hidden" }}>
 				<SoldList
 					rows={rows}
-					sort={sort}
-					onSort={(key) => setSort(nextSort(sort, key))}
+					sorts={sorts}
+					onSort={(key, add) => setSorts(nextSorts(sorts, key, add))}
 					search={search}
 					footer={
 						<ListFooter
 							shown={rows.length}
 							total={listed.length}
-							order={SOLD.sortedBy(sort.key, sort.dir, b)}
+							order={SOLD.order(sorts.map((sort) => SOLD.sortedBy(sort.key, sort.dir, b)))}
 							onShowAll={() => setExpanded(true)}
 						/>
 					}

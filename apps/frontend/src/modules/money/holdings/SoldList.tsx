@@ -13,13 +13,15 @@ import { useBaseline } from "../baseline.queries";
 import { heldInWords } from "./holdings.utils";
 import { linkedRow, RowLink } from "./RowLink";
 import { SortHeader } from "./SortHeader";
-import { inkOf, keptLean, leanOf, type SoldSort, type SoldSortKey, soldWhen } from "./sold.utils";
+import { inkOf, keptLean, leanOf, type SoldSortKey, type SoldSorts, soldWhen } from "./sold.utils";
 
 interface SoldListProps {
 	/** The rows to draw, already ordered and cut to length. */
 	rows: readonly SoldScript[];
-	sort: SoldSort;
-	onSort: (key: SoldSortKey) => void;
+	/** The columns it is sorted by, first the one that decides. */
+	sorts: SoldSorts;
+	/** `add`: shift was held, to sort by the column as well. */
+	onSort: (key: SoldSortKey, add: boolean) => void;
 	/** The scope, as a query string, carried to each script's page. */
 	search: string;
 	footer: ReactNode;
@@ -109,7 +111,7 @@ const keptOf = (script: SoldScript, b: string): Judgement => {
  * better than the same money in the baseline, and whether selling was right.
  * The row opens the script. Below a wide screen each row lists the three.
  */
-export const SoldList = ({ rows, sort, onSort, search, footer }: SoldListProps) => {
+export const SoldList = ({ rows, sorts, onSort, search, footer }: SoldListProps) => {
 	const b = useBaseline().short;
 	const theme = useTheme();
 	const narrow = useMediaQuery(theme.breakpoints.down("lg"));
@@ -139,10 +141,10 @@ export const SoldList = ({ rows, sort, onSort, search, footer }: SoldListProps) 
 								}),
 							]}
 						>
-							<SortHeader column="sold" label={SOLD.columns.script} sort={sort} onSort={onSort} align="start" />
-							<SortHeader column="result" label={SOLD.columns.result} sort={sort} onSort={onSort} />
-							<SortHeader column="held" label={SOLD.columns.held(b)} sort={sort} onSort={onSort} />
-							<SortHeader column="kept" label={SOLD.columns.kept} sort={sort} onSort={onSort} />
+							<SortHeader column="sold" label={SOLD.columns.script} sorts={sorts} onSort={onSort} multi align="start" />
+							<SortHeader column="result" label={SOLD.columns.result} sorts={sorts} onSort={onSort} multi />
+							<SortHeader column="held" label={SOLD.columns.held(b)} sorts={sorts} onSort={onSort} multi />
+							<SortHeader column="kept" label={SOLD.columns.kept} sorts={sorts} onSort={onSort} multi />
 						</Box>
 					</Box>
 					<Box role="rowgroup">
