@@ -1,6 +1,7 @@
 import { formatDate, formatMonth } from "@connected-repo/ui-mui/format/date";
 import type { SoldScript } from "@connected-repo/zod-schemas/kosh/sold.zod";
 import { SOLD } from "@frontend/copy/sold.copy";
+import { type ColumnSort, sortBy } from "./sort.utils";
 
 /**
  * The small decisions behind the Sold tab: which way a figure went, when a
@@ -40,3 +41,34 @@ export const exitOf = (script: Pick<SoldScript, "held">): "profit" | "loss" | nu
 	return Number(script.held.gain) < 0 ? "loss" : "profit";
 };
 
+
+/**
+ * Had it been kept, which way that went: the kept shares' change less the
+ * portfolio's (`gap`, already to a tenth of a point). Behind the portfolio is
+ * the good news — selling was right — so it leans up.
+ */
+export const keptLean = (gap: number | null): Lean | null =>
+	gap === null ? null : gap === 0 ? "level" : gap < 0 ? "up" : "down";
+
+/** The columns the list sorts by: when it was sold, its profit, against the baseline while held, and had it been kept. */
+export type SoldSortKey = "sold" | "result" | "held" | "kept";
+export type SoldSort = ColumnSort<SoldSortKey>;
+
+/** As the server lists them: the newest sale first. */
+export const DEFAULT_SOLD_SORT: SoldSort = { key: "sold", dir: "desc" };
+
+const soldFigure = (script: SoldScript, key: SoldSortKey): number | null => {
+	if (key === "sold") return Date.parse(script.lastSold);
+	if (key === "result") return script.held === null ? null : Number(script.held.gain);
+	if (key === "held") return script.held?.vsBaseline == null ? null : Number(script.held.vsBaseline);
+	return script.ifKept.gap;
+};
+
+/** The scripts in a column's order; one with no figure last, ties by the newest sale, then name. */
+export const sortSold = (scripts: readonly SoldScript[], sort: SoldSort): SoldScript[] =>
+	sortBy(
+		scripts,
+		sort.dir,
+		(script) => soldFigure(script, sort.key),
+		(a, b) => b.lastSold.localeCompare(a.lastSold) || a.name.localeCompare(b.name),
+	);

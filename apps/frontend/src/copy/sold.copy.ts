@@ -48,8 +48,9 @@ export const SOLD = {
 	// Had they been kept, from the sale to today, against the portfolio and the baseline
 	kept: {
 		title: "Was selling right?",
-		right: (amount: string): string => `Yes. Kept, they’d be ${amount} behind the portfolio`,
-		wrong: (amount: string): string => `No. Kept, they’d be ${amount} ahead of the portfolio`,
+		/** The kept shares' change against the portfolio's, in points: "Yes. Kept, they’d be 3.2 pts behind the portfolio". */
+		right: (points: string): string => `Yes. Kept, they’d be ${points} behind the portfolio`,
+		wrong: (points: string): string => `No. Kept, they’d be ${points} ahead of the portfolio`,
 		level: "Kept, they’d be level with the portfolio",
 		/** Over the bars: where all three start, and the day they end. */
 		from: (soldFor: string, today: string): string =>
@@ -112,9 +113,9 @@ export const SOLD = {
 	lossAmount: (amount: string): string => `${amount} loss`,
 	evenAmount: "No profit or loss",
 	paidChange: (paid: string, change: string): string => `Paid ${paid} · ${change}`,
-	/** Had it been kept: the verdict, over "Kept +12% · Portfolio +8% · NIFTY +5%". */
-	rightToSell: "Right to sell",
-	betterKept: "Better kept",
+	/** Had it been kept: the verdict by how far its change and the portfolio's lie apart, over "Kept +12% · Portfolio +8% · NIFTY +5%". */
+	rightToSell: (points: string): string => `Right to sell, by ${points}`,
+	betterKept: (points: string): string => `Better kept, by ${points}`,
 	noDifference: "No difference",
 	keptChanges: (kept: string, portfolio: string, base: string, b: string): string =>
 		`Kept ${kept} · Portfolio ${portfolio} · ${b} ${base}`,
@@ -122,7 +123,14 @@ export const SOLD = {
 	noPrice: "No price today",
 	/** Under a verdict: the two changes it compares. */
 	heldChanges: (shares: string, base: string, b: string): string => `Shares ${shares} · ${b} ${base}`,
-	sortedBy: "newest sale first",
+	/** Under the list, the order it is in: "Showing 9 of 23 · newest sale first". */
+	sortedBy: (column: "sold" | "result" | "held" | "kept", dir: "desc" | "asc", b: string): string =>
+		({
+			sold: { desc: "newest sale first", asc: "oldest sale first" },
+			result: { desc: "biggest profit first", asc: "biggest loss first" },
+			held: { desc: `furthest ahead of ${b} first`, asc: `furthest behind ${b} first` },
+			kept: { desc: "where keeping would have done best first", asc: "where selling did best first" },
+		})[column][dir],
 
 	/** Over the totals: "Sales since 7 Dec 2025", "Sales from 1 Mar 2026 to 30 Jun 2026". */
 	listed: (when: string): string => `Sales ${when}`,

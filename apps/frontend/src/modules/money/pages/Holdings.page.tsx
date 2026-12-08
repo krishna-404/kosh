@@ -34,7 +34,6 @@ import {
 	type ListFilter,
 	largestGap,
 	makeUp,
-	nextSort,
 	type Sort,
 	type StandingFilter,
 	sortHoldings,
@@ -47,6 +46,7 @@ import { MakeUpCard } from "@frontend/modules/money/holdings/MakeUpCard";
 import { PeriodsView } from "@frontend/modules/money/holdings/PeriodsView";
 import { SoldView } from "@frontend/modules/money/holdings/SoldView";
 import { SortMenu } from "@frontend/modules/money/holdings/SortMenu";
+import { nextSort } from "@frontend/modules/money/holdings/sort.utils";
 import { useListView } from "@frontend/modules/money/holdings/useListView";
 import { useHoldings, useSold } from "@frontend/modules/money/money.queries";
 import { staleSx } from "@frontend/modules/money/overview/overview.utils";

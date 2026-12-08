@@ -14,6 +14,7 @@ import { HOLDINGS } from "@frontend/copy/holdings.copy";
 import { MONEY } from "@frontend/copy/money.copy";
 import { accountPath, scriptPath } from "@frontend/copy/nav.copy";
 import { VIEW } from "@frontend/copy/view.copy";
+import { type ColumnSort, sortBy } from "./sort.utils";
 
 /**
  * The small decisions behind Holdings and the page of one script: what counts
@@ -161,20 +162,13 @@ export const pointsWords = (points: number): string => {
 // ─── Order ──────────────────────────────────────────────────────────────
 
 export type SortKey = "effect" | "value" | "return";
-export interface Sort {
-	key: SortKey;
-	dir: "desc" | "asc";
-}
+export type Sort = ColumnSort<SortKey>;
 
 /** By rupee effect: the furthest ahead first — or the furthest behind first when looking at what is behind. */
 export const defaultSort = (filter: StandingFilter): Sort => ({
 	key: "effect",
 	dir: filter === "behind" ? "asc" : "desc",
 });
-
-/** Choosing a column sorts it largest first; choosing it again turns it round. */
-export const nextSort = (current: Sort, key: SortKey): Sort =>
-	current.key === key ? { key, dir: current.dir === "desc" ? "asc" : "desc" } : { key, dir: "desc" };
 
 type Sortable = Pick<Holding, "effect" | "value" | "name"> & Rates;
 
@@ -188,15 +182,13 @@ const sortFigure = (holding: Sortable, key: SortKey): number | null => {
  * Rows in the chosen order. A row with no figure for the sorted column goes
  * last whichever way the order runs; ties fall back to value, then name.
  */
-export const sortHoldings = <H extends Sortable>(holdings: readonly H[], sort: Sort): H[] => {
-	const tie = (a: H, b: H) => Number(b.value) - Number(a.value) || a.name.localeCompare(b.name);
-	return [...holdings].sort((a, b) => {
-		const x = sortFigure(a, sort.key);
-		const y = sortFigure(b, sort.key);
-		if (x === null || y === null) return x === y ? tie(a, b) : x === null ? 1 : -1;
-		return (sort.dir === "desc" ? y - x : x - y) || tie(a, b);
-	});
-};
+export const sortHoldings = <H extends Sortable>(holdings: readonly H[], sort: Sort): H[] =>
+	sortBy(
+		holdings,
+		sort.dir,
+		(holding) => sortFigure(holding, sort.key),
+		(a, b) => Number(b.value) - Number(a.value) || a.name.localeCompare(b.name),
+	);
 
 // ─── How many rows at first ─────────────────────────────────────────────
 

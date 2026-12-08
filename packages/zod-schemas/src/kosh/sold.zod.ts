@@ -57,6 +57,11 @@ export const soldKeptZod = z.object({
 	baselineChange: z.number().nullable(),
 	/** `kept` − `inPortfolio`: + keeping would have done better (selling was wrong), − selling was right. */
 	vsPortfolio: z.string().nullable(),
+	/**
+	 * `keptChange` − `portfolioChange`, to a tenth of a point: what says whether
+	 * selling was right. + keeping would have done better, − selling was right, 0 level.
+	 */
+	gap: z.number().nullable(),
 	/** `kept` − `inBaseline`: + keeping would have beaten the baseline. */
 	vsBaseline: z.string().nullable(),
 });
@@ -115,6 +120,8 @@ export const soldZod = z.object({
 			keptChange: z.number().nullable(),
 			portfolioChange: z.number().nullable(),
 			vsPortfolio: z.string(),
+			/** As on a script: `keptChange` − `portfolioChange`, to a tenth of a point. */
+			gap: z.number().nullable(),
 			/** Over the same scripts; null when the baseline has no prices for one of them. */
 			inBaseline: z.string().nullable(),
 			baselineChange: z.number().nullable(),

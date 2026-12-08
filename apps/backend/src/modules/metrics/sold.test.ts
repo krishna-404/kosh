@@ -234,18 +234,24 @@ describe("What selling did", () => {
 			12,
 		);
 		expect(betax?.ifKept.baselineChange).toBeCloseTo(0.15, 12);
+		// Kept −12.5% against the portfolio's +21.4%: 33.9 pts behind, so selling was right.
+		expect(betax?.ifKept.gap).toBe(-0.339);
 		expect(alphax?.ifKept).toMatchObject({
 			kept: "28000.00",
 			inPortfolio: "25034.48",
 			inBaseline: "24200.00",
 			vsPortfolio: "2965.52",
 			vsBaseline: "3800.00",
+			// Kept +27.3% against the portfolio's +13.8%: better kept, by 13.5 pts.
+			gap: 0.135,
 		});
 		expect(sold.total.ifKept).toMatchObject({
 			soldFor: "34000.00",
 			kept: "38500.00",
 			inPortfolio: "39600.00",
 			vsPortfolio: "-1100.00",
+			// +13.2% kept against +16.5% in the portfolio.
+			gap: -0.032,
 			inBaseline: "38000.00",
 			vsBaseline: "500.00",
 			right: 1,
@@ -289,6 +295,7 @@ describe("What selling did", () => {
 		expect(sold.scripts[1]?.ifKept).toMatchObject({
 			kept: null,
 			vsPortfolio: null,
+			gap: null,
 			inBaseline: null,
 		});
 		expect(sold.total.ifKept).toMatchObject({

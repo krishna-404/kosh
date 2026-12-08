@@ -12,6 +12,7 @@ import { MONEY } from "@frontend/copy/money.copy";
 import { SOLD } from "@frontend/copy/sold.copy";
 import { errorWords } from "@frontend/modules/access/people.utils";
 import { useState } from "react";
+import { useBaseline } from "../baseline.queries";
 import { useSold } from "../money.queries";
 import type { Span } from "../span";
 import { visibleCount, windowWords } from "./holdings.utils";
@@ -20,7 +21,8 @@ import { SoldExitsCard } from "./SoldExitsCard";
 import { SoldHeldCard } from "./SoldHeldCard";
 import { SoldKeptCard } from "./SoldKeptCard";
 import { SoldList } from "./SoldList";
-import { exitOf } from "./sold.utils";
+import { DEFAULT_SOLD_SORT, exitOf, type SoldSort, sortSold } from "./sold.utils";
+import { nextSort } from "./sort.utils";
 
 type ExitFilter = "all" | "profit" | "loss";
 
@@ -50,6 +52,8 @@ export const SoldView = ({ scope, span, search }: SoldViewProps) => {
 	const sold = useSold(scope, span);
 	const [expanded, setExpanded] = useState(false);
 	const [filter, setFilter] = useState<ExitFilter>("all");
+	const [sort, setSort] = useState<SoldSort>(DEFAULT_SOLD_SORT);
+	const b = useBaseline().short;
 
 	if (sold.isPending)
 		return (
@@ -91,7 +95,11 @@ export const SoldView = ({ scope, span, search }: SoldViewProps) => {
 	}
 
 	const { exits } = total;
-	const listed = filter === "all" ? scripts : scripts.filter((script) => exitOf(script) === filter);
+	const listed = sortSold(
+		filter === "all" ? scripts : scripts.filter((script) => exitOf(script) === filter),
+		sort,
+	);
+
 	const rows = listed.slice(0, visibleCount(listed.length, expanded));
 	return (
 		<Box
@@ -131,12 +139,14 @@ export const SoldView = ({ scope, span, search }: SoldViewProps) => {
 			<SectionCard padding="none" sx={{ overflow: "hidden" }}>
 				<SoldList
 					rows={rows}
+					sort={sort}
+					onSort={(key) => setSort(nextSort(sort, key))}
 					search={search}
 					footer={
 						<ListFooter
 							shown={rows.length}
 							total={listed.length}
-							order={SOLD.sortedBy}
+							order={SOLD.sortedBy(sort.key, sort.dir, b)}
 							onShowAll={() => setExpanded(true)}
 						/>
 					}

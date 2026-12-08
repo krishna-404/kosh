@@ -1,6 +1,7 @@
 import { Typography } from "@connected-repo/ui-mui/data-display/Typography";
 import { formatDate } from "@connected-repo/ui-mui/format/date";
 import { formatMoney } from "@connected-repo/ui-mui/format/money";
+import { formatPercent } from "@connected-repo/ui-mui/format/percent";
 import { SectionCard } from "@connected-repo/ui-mui/kosh/SectionCard";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import type { Sold } from "@connected-repo/zod-schemas/kosh/sold.zod";
@@ -10,7 +11,7 @@ import { benchmarkTone } from "@frontend/modules/account/account.utils";
 import { useBaseline } from "../baseline.queries";
 import { Explain } from "../components/Explain";
 import { Count, Counts, Headline, LeftOut, SameStartBars } from "./SoldCardParts";
-import { leanOf } from "./sold.utils";
+import { keptLean } from "./sold.utils";
 
 const short = (amount: number): string => formatMoney(amount, { notation: "compact" });
 
@@ -24,12 +25,13 @@ const short = (amount: number): string => formatMoney(amount, { notation: "compa
 export const SoldKeptCard = ({ kept }: { kept: Sold["total"]["ifKept"] }) => {
 	const baseline = useBaseline();
 	const compared = kept.right + kept.wrong > 0;
-	const gap = Number(kept.vsPortfolio);
+	// Judged by the changes: the kept shares' against the portfolio's, in points.
 	// Up is good news: kept, the shares would have done worse than the portfolio.
-	const lean = leanOf(-gap);
-	const amount = short(Math.abs(gap));
+	const lean = keptLean(kept.gap);
+	const points = formatPercent(Math.abs(kept.gap ?? 0), { suffix: " pts" });
+	const rupees = Number(kept.vsPortfolio);
 	const note = INFO.soldIfKept(baseline.words);
-	const headline = lean === "up" ? SOLD.kept.right(amount) : lean === "down" ? SOLD.kept.wrong(amount) : SOLD.kept.level;
+	const headline = lean === "up" ? SOLD.kept.right(points) : lean === "down" ? SOLD.kept.wrong(points) : SOLD.kept.level;
 
 	return (
 		<SectionCard title={SOLD.kept.title}>
@@ -46,7 +48,7 @@ export const SoldKeptCard = ({ kept }: { kept: Sold["total"]["ifKept"] }) => {
 									formatMoney(kept.soldFor),
 									formatMoney(kept.kept),
 									formatMoney(kept.inPortfolio),
-									SOLD.kept.verdict(lean === "level" ? 0 : gap, formatMoney(Math.abs(gap))),
+									SOLD.kept.verdict(kept.gap ?? 0, formatMoney(Math.abs(rupees))),
 								)}
 							/>
 						}

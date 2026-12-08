@@ -9,7 +9,6 @@ import {
 	isNotFound,
 	largestGap,
 	makeUp,
-	nextSort,
 	pointsOf,
 	pointsWords,
 	priceWords,
@@ -25,6 +24,7 @@ import {
 	windowWords,
 	withView,
 } from "./holdings.utils";
+import { nextSort } from "./sort.utils";
 
 interface Row {
 	name: string;

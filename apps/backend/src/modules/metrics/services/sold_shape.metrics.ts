@@ -96,6 +96,7 @@ export function soldScript(
 			baselineChange: changeOn(x.inBaseline, x.soldFor),
 			vsPortfolio: gapOf(x.kept, x.inPortfolio),
 			vsBaseline: gapOf(x.kept, x.inBaseline),
+			gap: pointsBetween(changeOn(x.kept, x.soldFor), changeOn(x.inPortfolio, x.soldFor)),
 		},
 	};
 }
@@ -104,6 +105,12 @@ const changeOn = (now: number | null, from: number) =>
 	now === null ? null : ratio(now - from, from);
 const gapOf = (a: number | null, b: number | null) =>
 	a === null || b === null ? null : money(a - b);
+/**
+ * One change less another, to a tenth of a percentage point (0.001): close
+ * enough to be level is exactly 0, so the counts and the words agree.
+ */
+const pointsBetween = (a: number | null, b: number | null) =>
+	a === null || b === null ? null : Math.round((a - b) * 1000) / 1000 || 0;
 
 export function soldTotals(
 	scripts: readonly SoldScript[],
@@ -148,7 +155,7 @@ function keptTotals(
 	scripts: readonly SoldScript[],
 	today: string,
 ): Sold["total"]["ifKept"] {
-	const priced = scripts.filter((x) => x.ifKept.vsPortfolio !== null);
+	const priced = scripts.filter((x) => x.ifKept.gap !== null);
 	const add = (pick: (x: SoldScript) => string | null) =>
 		priced.reduce((total, x) => total + Number(pick(x) ?? 0), 0);
 	const soldFor = add((x) => x.soldFor);
@@ -158,19 +165,23 @@ function keptTotals(
 		priced.length > 0 && priced.every((x) => x.ifKept.inBaseline !== null)
 			? add((x) => x.ifKept.inBaseline)
 			: null;
+	const keptChange = ratio(kept - soldFor, soldFor);
+	const portfolioChange = ratio(inPortfolio - soldFor, soldFor);
 	return {
 		soldFor: money(soldFor),
 		kept: money(kept),
 		inPortfolio: money(inPortfolio),
-		keptChange: ratio(kept - soldFor, soldFor),
-		portfolioChange: ratio(inPortfolio - soldFor, soldFor),
+		keptChange,
+		portfolioChange,
 		vsPortfolio: money(kept - inPortfolio),
+		gap: pointsBetween(keptChange, portfolioChange),
 		inBaseline: orMoney(inBaseline),
 		baselineChange:
 			inBaseline === null ? null : ratio(inBaseline - soldFor, soldFor),
 		vsBaseline: inBaseline === null ? null : money(kept - inBaseline),
-		right: priced.filter((x) => Number(x.ifKept.vsPortfolio) <= 0).length,
-		wrong: priced.filter((x) => Number(x.ifKept.vsPortfolio) > 0).length,
+		// Level counts as right: keeping would have done no better.
+		right: priced.filter((x) => (x.ifKept.gap ?? 0) <= 0).length,
+		wrong: priced.filter((x) => (x.ifKept.gap ?? 0) > 0).length,
 		unknown: scripts.length - priced.length,
 		today,
 	};

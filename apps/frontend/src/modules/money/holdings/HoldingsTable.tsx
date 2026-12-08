@@ -1,7 +1,5 @@
 import { Typography } from "@connected-repo/ui-mui/data-display/Typography";
-import { ButtonBase } from "@connected-repo/ui-mui/form/ButtonBase";
 import { DivergingBar } from "@connected-repo/ui-mui/kosh/Bars";
-import { IconChevronDown } from "@connected-repo/ui-mui/kosh/icons";
 import { Money, Percent } from "@connected-repo/ui-mui/kosh/Money";
 import { Tag } from "@connected-repo/ui-mui/kosh/Tag";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
@@ -24,6 +22,7 @@ import {
 	standingOf,
 } from "./holdings.utils";
 import { linkedRow, RowLink } from "./RowLink";
+import { SortHeader } from "./SortHeader";
 
 /**
  * The board's columns. Below a wide desktop there is no room for all six,
@@ -163,55 +162,6 @@ export const HoldingsTable = ({
 		</Box>
 		{footer}
 	</Box>
-	);
-};
-
-interface SortHeaderProps {
-	column: SortKey;
-	label: string;
-	sort: Sort;
-	onSort: (key: SortKey) => void;
-	/** An ⓘ after the name, outside the sort button. */
-	info?: ReactNode;
-}
-
-/** A column that can be sorted: its name is the button, the arrow says which way it runs. */
-const SortHeader = ({ column, label, sort, onSort, info }: SortHeaderProps) => {
-	const active = sort.key === column;
-	return (
-		<Box
-			role="columnheader"
-			aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
-			// The name ends where the figures under it end; the arrow sits before it, in the gap.
-			sx={{ display: "flex", justifyContent: "flex-end", alignItems: "center" }}
-		>
-			<ButtonBase
-				onClick={() => onSort(column)}
-				title={HOLDINGS.sortBy(label)}
-				sx={(theme) => ({
-					font: "inherit",
-					letterSpacing: "inherit",
-					textTransform: "inherit",
-					color: active ? theme.vars.palette.kosh.ink : "inherit",
-					minHeight: 44,
-					flex: "none",
-					borderRadius: 1,
-					"&:hover": { color: theme.vars.palette.kosh.ink },
-					"&:focus-visible": { outline: `2px solid ${theme.vars.palette.kosh.accent}`, outlineOffset: 2 },
-				})}
-			>
-				<IconChevronDown
-					aria-hidden
-					sx={{
-						fontSize: 18,
-						visibility: active ? "visible" : "hidden",
-						transform: active && sort.dir === "asc" ? "rotate(180deg)" : "none",
-					}}
-				/>
-				{label}
-			</ButtonBase>
-			{info}
-		</Box>
 	);
 };
 

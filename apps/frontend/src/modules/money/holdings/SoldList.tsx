@@ -12,11 +12,14 @@ import type { ReactNode } from "react";
 import { useBaseline } from "../baseline.queries";
 import { heldInWords } from "./holdings.utils";
 import { linkedRow, RowLink } from "./RowLink";
-import { inkOf, leanOf, soldWhen } from "./sold.utils";
+import { SortHeader } from "./SortHeader";
+import { inkOf, keptLean, leanOf, type SoldSort, type SoldSortKey, soldWhen } from "./sold.utils";
 
 interface SoldListProps {
-	/** The rows to draw, in the server's order (newest sale first), cut to length. */
+	/** The rows to draw, already ordered and cut to length. */
 	rows: readonly SoldScript[];
+	sort: SoldSort;
+	onSort: (key: SoldSortKey) => void;
 	/** The scope, as a query string, carried to each script's page. */
 	search: string;
 	footer: ReactNode;
@@ -77,11 +80,15 @@ const heldOf = (script: SoldScript, b: string): Judgement => {
 	};
 };
 
-/** Had it been kept to today: right to sell, or better kept, over the three changes since the sale. */
+/**
+ * Had it been kept to today: right to sell, or better kept, by how far the
+ * kept shares' change and the portfolio's lie apart — over the three changes.
+ */
 const keptOf = (script: SoldScript, b: string): Judgement => {
 	const k = script.ifKept;
 	// Up is good news: kept, the shares would have done worse than the portfolio.
-	const lean = k.vsPortfolio === null ? null : leanOf(-Number(k.vsPortfolio));
+	const lean = keptLean(k.gap);
+	const points = formatPercent(Math.abs(k.gap ?? 0), { suffix: " pts" });
 	return {
 		words:
 			lean === null
@@ -89,8 +96,8 @@ const keptOf = (script: SoldScript, b: string): Judgement => {
 				: lean === "level"
 					? SOLD.noDifference
 					: lean === "up"
-						? SOLD.rightToSell
-						: SOLD.betterKept,
+						? SOLD.rightToSell(points)
+						: SOLD.betterKept(points),
 		lean,
 		changes:
 			lean === null ? null : SOLD.keptChanges(pct(k.keptChange), pct(k.portfolioChange), pct(k.baselineChange), b),
@@ -102,7 +109,7 @@ const keptOf = (script: SoldScript, b: string): Judgement => {
  * better than the same money in the baseline, and whether selling was right.
  * The row opens the script. Below a wide screen each row lists the three.
  */
-export const SoldList = ({ rows, search, footer }: SoldListProps) => {
+export const SoldList = ({ rows, sort, onSort, search, footer }: SoldListProps) => {
 	const b = useBaseline().short;
 	const theme = useTheme();
 	const narrow = useMediaQuery(theme.breakpoints.down("lg"));
@@ -123,7 +130,6 @@ export const SoldList = ({ rows, search, footer }: SoldListProps) => {
 								rowGrid,
 								(theme) => ({
 									minHeight: 44,
-									py: 0.75,
 									bgcolor: theme.vars.palette.kosh.surface2,
 									color: theme.vars.palette.kosh.ink2,
 									fontSize: "0.75rem",
@@ -133,16 +139,10 @@ export const SoldList = ({ rows, search, footer }: SoldListProps) => {
 								}),
 							]}
 						>
-							<Box role="columnheader">{SOLD.columns.script}</Box>
-							<Box role="columnheader" sx={right}>
-								{SOLD.columns.result}
-							</Box>
-							<Box role="columnheader" sx={right}>
-								{SOLD.columns.held(b)}
-							</Box>
-							<Box role="columnheader" sx={right}>
-								{SOLD.columns.kept}
-							</Box>
+							<SortHeader column="sold" label={SOLD.columns.script} sort={sort} onSort={onSort} align="start" />
+							<SortHeader column="result" label={SOLD.columns.result} sort={sort} onSort={onSort} />
+							<SortHeader column="held" label={SOLD.columns.held(b)} sort={sort} onSort={onSort} />
+							<SortHeader column="kept" label={SOLD.columns.kept} sort={sort} onSort={onSort} />
 						</Box>
 					</Box>
 					<Box role="rowgroup">
@@ -167,8 +167,6 @@ const rowGrid = {
 	alignItems: "center",
 	px: 2.5,
 } as const;
-
-const right = { textAlign: "right" } as const;
 
 /** The name, linked, with "Some still held" when only part was sold. */
 const Name = ({ script, search }: { script: SoldScript; search: string }) => (

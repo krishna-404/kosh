@@ -349,11 +349,11 @@ export const INFO = {
 	soldIfKept: (b: BaselineWords) => ({
 		title: "Was selling right?",
 		ask: "How is was selling right worked out?",
-		body: `Each sale is set against what its money did in the portfolio, from the day of the sale to today. If the shares, had you kept them, would now be worth more than that, keeping them would have been better. ${b.name} is beside it, over the same days.`,
+		body: `Each sale is set against what its money did in the portfolio, from the day of the sale to today. If the shares, had you kept them, would have grown more than the portfolio did, keeping them would have been better. The gap between the two, in percentage points, is the answer. ${b.name} is beside it, over the same days.`,
 		example: [
 			"You sold 100 shares for ₹60,000 on 1 Jan 2025. Kept, with their dividends, they’d be worth ₹66,000 today.",
 			"Over the same days the portfolio grew 15%: the ₹60,000 in it would be ₹69,000.",
-			"So selling was right: kept, the shares would be ₹3,000 behind the portfolio.",
+			"Kept, the shares grew 10%; the portfolio grew 15%. So selling was right: kept, they’d be 5 pts behind the portfolio, ₹3,000 less.",
 			`${b.name} rose 12% over the same days (₹67,200), so kept they’d be ₹1,200 behind ${b.mid} too.`,
 		],
 		how: "The portfolio’s growth is its time-weighted return: money put in or taken out since the sale isn’t counted as a gain. The shares are followed through any split, bonus or merger since the sale, with the dividends they’d have paid. Shares with no price today are left out.",
