@@ -107,7 +107,8 @@ Rules, enforced by `yarn lint:design` (blocking in CI):
   (`src/modules/kit`), then use it. Do not restyle MUI in a page.
 - Every routed screen is a `<Page title=…>` (`components/layout/Page.tsx`): it
   sets the h1 on desktop, the app-bar title on a phone, and the tab title.
-  Its Back (beside the title on a computer, in the app bar on a phone; the
+  Its Back (at the left of the bar at the top of every page on a computer,
+  `DeskBar`, which also holds the header; in the app bar on a phone; the
   installed app has no browser Back) returns to the page it was opened from in
   this tab, past tabs and filters changed on it (`use-back.ts`, `back.trail.ts`),
   else up to `back`; a page opened afresh with no `back` has none. Scroll is kept

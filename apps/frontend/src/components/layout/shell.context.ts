@@ -1,9 +1,10 @@
 import { createContext, useContext } from "react";
 
 /**
- * Places in the phone's app bar that a page can fill: the back button, the
- * title and one action. On desktop there is no app bar and these are null —
- * the page header shows the same things in the page itself.
+ * Places in the shell's top bar that a page can fill. On a phone, the app
+ * bar: the back button, the title and one action. On a computer only the
+ * back button, at the left of the bar at the top of every page (`DeskBar`);
+ * title and action are null there — the page header shows them itself.
  */
 export interface ShellSlots {
 	leading: HTMLElement | null;

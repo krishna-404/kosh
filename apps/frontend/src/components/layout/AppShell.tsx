@@ -16,6 +16,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Outlet, useLoaderData, useLocation } from "react-router";
 import { AccessNotices } from "./AccessNotices";
 import { entryIndex, recordPage } from "./back.trail";
+import { DeskBar } from "./DeskBar";
 import { OfflineBanner } from "./OfflineBanner";
 import { BOTTOM_NAV_HEIGHT, BottomTabs, TopBar } from "./PhoneBars";
 import { Sidebar } from "./Sidebar";
@@ -53,11 +54,12 @@ export const AppShell = () => {
 	const [isInstalledApp] = useState(() => getDeviceEnv().isStandalone);
 
 	const [leading, setLeading] = useState<HTMLElement | null>(null);
+	const [deskLeading, setDeskLeading] = useState<HTMLElement | null>(null);
 	const [title, setTitle] = useState<HTMLElement | null>(null);
 	const [action, setAction] = useState<HTMLElement | null>(null);
 	const slots = useMemo<ShellSlots>(
-		() => (desktop ? { leading: null, title: null, action: null } : { leading, title, action }),
-		[desktop, leading, title, action],
+		() => (desktop ? { leading: deskLeading, title: null, action: null } : { leading, title, action }),
+		[desktop, deskLeading, leading, title, action],
 	);
 
 	// What this device is and can do, told to the server on start, on return
@@ -115,7 +117,11 @@ export const AppShell = () => {
 						>
 							<AccessNotices />
 							<PushAsk />
-							{showsMoney(pathname, search) && <ViewBar />}
+							{desktop ? (
+								<DeskBar leadingRef={setDeskLeading}>{showsMoney(pathname, search) && <ViewBar />}</DeskBar>
+							) : (
+								showsMoney(pathname, search) && <ViewBar />
+							)}
 							<Outlet context={sessionInfo} />
 						</Box>
 					</Box>

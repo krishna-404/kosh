@@ -9,8 +9,6 @@ interface PageHeaderProps {
 	subtitle?: ReactNode;
 	/** Small label above the title ("Welcome back, Ramesh"). */
 	eyebrow?: ReactNode;
-	/** A way back, before everything else: the page this one was opened from. Desktop only (a phone's is in the app bar). */
-	back?: ReactNode;
 	/** A mark at the left of the title — a broker's mark on an account's page. Desktop only. */
 	leading?: ReactNode;
 	/** Something that belongs on the title's own line — the level badge beside an account's name. Desktop only. */
@@ -30,7 +28,6 @@ export const PageHeader = ({
 	title,
 	subtitle,
 	eyebrow,
-	back,
 	leading,
 	titleEnd,
 	actions,
@@ -49,7 +46,6 @@ export const PageHeader = ({
 			...(Array.isArray(sx) ? sx : [sx]),
 		]}
 	>
-		{back && <Box sx={{ display: { xs: "none", md: "block" }, flex: "none", ml: -0.75 }}>{back}</Box>}
 		<Box sx={{ flex: "1 1 320px", minWidth: 0 }}>
 			{eyebrow && (
 				<Typography variant="eyebrow" component="div" sx={{ mb: 0.5 }}>

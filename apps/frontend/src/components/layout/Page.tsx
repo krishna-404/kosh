@@ -72,7 +72,6 @@ export const Page = ({
 			{slots.leading && backButton && createPortal(backButton, slots.leading)}
 			{slots.action && barAction && createPortal(barAction, slots.action)}
 			<PageHeader
-				back={backButton}
 				title={heading ?? title}
 				subtitle={subtitle}
 				eyebrow={eyebrow}
