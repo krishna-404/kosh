@@ -3,10 +3,8 @@ import { Button } from "@connected-repo/ui-mui/form/Button";
 import { formatDate } from "@connected-repo/ui-mui/format/date";
 import { FilterChips } from "@connected-repo/ui-mui/kosh/FilterChips";
 import { IconChevronDown, IconClose } from "@connected-repo/ui-mui/kosh/icons";
-import { Segmented } from "@connected-repo/ui-mui/kosh/Segmented";
 import { Box } from "@connected-repo/ui-mui/layout/Box";
 import { useMediaQuery, useTheme } from "@connected-repo/ui-mui/theme/useTheme";
-import { PERIODS, type Period } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { fnoInReturn, VIEW_KINDS, type ViewKind } from "@connected-repo/zod-schemas/users/view.zod";
 import { TOP_BAR_HEIGHT } from "@frontend/components/layout/PhoneBars";
 import { useScrolledPast } from "@frontend/components/layout/use-scrolled-past";
@@ -14,6 +12,7 @@ import { VIEW } from "@frontend/copy/view.copy";
 import { useState } from "react";
 import { useSetView, useView } from "../view.queries";
 import { BaselineDialog } from "./BaselineDialog";
+import { PeriodPicker } from "./PeriodPicker";
 import { ViewLine } from "./ViewLine";
 
 /** What the kinds chosen mean for the figures, under the chips; null for the usual equity and commodity. */
@@ -55,7 +54,7 @@ export const ViewBar = () => {
 		<>
 		<Box
 			component="section"
-			aria-label={VIEW.periodLabel}
+			aria-label={VIEW.label}
 			sx={{
 				display: "flex",
 				flexWrap: "wrap",
@@ -76,15 +75,7 @@ export const ViewBar = () => {
 					{VIEW.range(formatDate(view.range.from), formatDate(view.range.to))}
 				</Button>
 			) : (
-				<Box sx={{ maxWidth: "100%", overflowX: "auto", scrollbarWidth: "none", "&::-webkit-scrollbar": { display: "none" } }}>
-					<Segmented<Period>
-						ariaLabel={VIEW.periodLabel}
-						size="sm"
-						value={view.period}
-						onChange={(period) => set({ period, range: null })}
-						options={PERIODS.map((p) => ({ value: p, label: VIEW.chip[p] }))}
-					/>
-				</Box>
+				<PeriodPicker value={view.period} onPick={(period) => set({ period, range: null })} />
 			)}
 
 			<Button

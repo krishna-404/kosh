@@ -192,6 +192,7 @@ export const OVERVIEW = {
 			"1m": "The last month",
 			"3m": "The last 3 months",
 			"1y": "The last year",
+			"2y": "The last 2 years",
 			"3y": "The last 3 years",
 			"5y": "The last 5 years",
 			all: "Since you started",

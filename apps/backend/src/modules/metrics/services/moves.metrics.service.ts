@@ -1,6 +1,7 @@
-import type {
-	DateRange,
-	Scope,
+import {
+	type DateRange,
+	PERIODS,
+	type Scope,
 } from "@connected-repo/zod-schemas/kosh/money.zod";
 import type {
 	MovePeriod,
@@ -26,7 +27,6 @@ import { coreReturns } from "./window.metrics";
 // script held now, each against the person's main baseline over the same
 // days. Weak scripts first, so the ones falling behind are the ones seen.
 
-const ROLLING = ["1d", "1w", "1m", "3m", "1y", "3y", "5y", "all"] as const;
 
 export async function getMoves(
 	scopeInput: Scope,
@@ -51,7 +51,7 @@ export async function getMoves(
 	if (selection.start === null || !days) return result;
 
 	const start = selection.start;
-	const spans: { period: MovePeriod; from: string; to: string }[] = ROLLING.map(
+	const spans: { period: MovePeriod; from: string; to: string }[] = PERIODS.map(
 		(period) => ({
 			period,
 			from: periodFrom(period, market, days, start),

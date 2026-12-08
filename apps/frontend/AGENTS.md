@@ -128,7 +128,7 @@ Rules, enforced by `yarn lint:design` (blocking in CI):
   the person's own figures (`account/tabs/returns/RideNotes.tsx` for the ride
   figures), and `parts` add the same figure for the benchmarks.
 - Over what time, compared with what and which kinds count is one setting per
-  person (ADR-036), set in the header (`modules/money/view/ViewBar.tsx`, shown
+  person (ADR-036), set in the header (`modules/money/view/ViewBar.tsx`, the period a menu in `PeriodPicker.tsx`, shown
   by `AppShell` on money pages) and read with `useView()` / `useSpan()`
   (`modules/money/view.queries.ts`). No page has its own period control: the money
   hooks take a span with no default, so every caller passes `useSpan()`. A tab

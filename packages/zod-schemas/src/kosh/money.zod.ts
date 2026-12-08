@@ -29,7 +29,7 @@ export type Scope = z.infer<typeof scopeZod>;
  * Rolling stretches to the latest close: "1w" is the last 7 days, "1m" the
  * last month. "1d" is the latest market day against the close before it.
  */
-export const PERIODS = ["1d", "1w", "1m", "3m", "1y", "3y", "5y", "all"] as const;
+export const PERIODS = ["1d", "1w", "1m", "3m", "1y", "2y", "3y", "5y", "all"] as const;
 export const periodZod = z.enum(PERIODS);
 
 /** The period a person sees until they choose one (ADR-036). */

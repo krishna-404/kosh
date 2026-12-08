@@ -8,14 +8,19 @@ import type { BaselineChoice, ViewKind } from "@connected-repo/zod-schemas/users
 export const VIEW = {
 	failed: "Couldn’t change how your money is shown. Try again.",
 
+	/** The header as a whole, for a screen reader. */
+	label: "What the page shows",
 	periodLabel: "Over what time",
-	/** The header's chips. */
+	/** The period's button: "Period 1Y". */
+	periodButton: "Period",
+	/** The period as the button and the phone's line show it. */
 	chip: {
 		"1d": "1D",
 		"1w": "1W",
 		"1m": "1M",
 		"3m": "3M",
 		"1y": "1Y",
+		"2y": "2Y",
 		"3y": "3Y",
 		"5y": "5Y",
 		all: "All",
@@ -27,6 +32,7 @@ export const VIEW = {
 		"1m": "over the last month",
 		"3m": "over the last 3 months",
 		"1y": "over the last year",
+		"2y": "over the last 2 years",
 		"3y": "over the last 3 years",
 		"5y": "over the last 5 years",
 		all: "since you started",
@@ -39,7 +45,8 @@ export const VIEW = {
 	/** The phone's one line once the header has scrolled away: "1Y · against NIFTY 50 +2 · Equity, Commodity". */
 	line: (when: string, compared: string, kinds: string): string => `${when} · against ${compared} · ${kinds}`,
 	lineAction: "Change what the page shows",
-	rangeHint: "Drag across a chart to pick days",
+	/** Under the periods in the menu. */
+	rangeHint: "Or drag across a chart to pick days",
 
 	baselines: {
 		label: "Compared with",

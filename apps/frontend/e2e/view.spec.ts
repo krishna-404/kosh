@@ -30,17 +30,17 @@ test('the header sets the period, the baselines and the kinds for every page', a
   });
 
   await page.goto('/overview');
-  const periods = page.getByRole('group', { name: 'Over what time' });
-  await expect(periods.getByRole('button', { name: '1Y' })).toHaveAttribute('aria-pressed', 'true');
+  const period = page.getByRole('button', { name: /^Period/ });
+  await expect(period).toHaveText(/1Y/);
 
-  // ── The period: picked once, it holds on the next page ──
-  await periods.getByRole('button', { name: '1M' }).click();
+  // ── The period: picked once from the menu, it holds on the next page ──
+  await period.click();
+  await expect(page.getByRole('menuitemradio', { name: '1 year' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('menuitemradio', { name: '2 years' })).toBeVisible();
+  await page.getByRole('menuitemradio', { name: '1 month' }).click();
   await expect.poll(async () => (await api<{ view: { period: string } }>(page, 'me/view')).view.period).toBe('1m');
   await page.goto('/holdings');
-  await expect(page.getByRole('group', { name: 'Over what time' }).getByRole('button', { name: '1M' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(page.getByRole('button', { name: /^Period/ })).toHaveText(/1M/);
 
   // ── What it is compared with: one's own account can be one ──
   await page.goto('/overview');

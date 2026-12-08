@@ -71,7 +71,7 @@ function weekdayOnOrBefore(date: string): string {
 /**
  * Where a rolling period starts, as the day whose close it is measured from:
  * "1d" the weekday before the latest one, "1w" seven days back, "1m"/"3m" a
- * month or three, "1y"/"3y"/"5y" whole years.
+ * month or three, "1y"/"2y"/"3y"/"5y" whole years.
  */
 export function rollingFrom(
 	period: Exclude<Period, "all">,
@@ -88,6 +88,8 @@ export function rollingFrom(
 			return monthsBefore(to, 3);
 		case "1y":
 			return yearsBefore(to, 1);
+		case "2y":
+			return yearsBefore(to, 2);
 		case "3y":
 			return yearsBefore(to, 3);
 		case "5y":

@@ -12,6 +12,7 @@ export const MONEY = {
 		"1m": "1 month",
 		"3m": "3 months",
 		"1y": "1 year",
+		"2y": "2 years",
 		"3y": "3 years",
 		"5y": "5 years",
 		all: "Since you started",
