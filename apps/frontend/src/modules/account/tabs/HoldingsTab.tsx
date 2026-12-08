@@ -22,7 +22,7 @@ import { scriptPath } from "@frontend/copy/nav.copy";
 import { useBaseline } from "@frontend/modules/money/baseline.queries";
 import { Caveats } from "@frontend/modules/money/components/Caveats";
 import { Explain } from "@frontend/modules/money/components/Explain";
-import { baselineReturnOf, isChange, returnOf, } from "@frontend/modules/money/holdings/holdings.utils";
+import { baselineReturnOf, returnOf } from "@frontend/modules/money/holdings/holdings.utils";
 import { useHoldings } from "@frontend/modules/money/money.queries";
 import { scopeSearch } from "@frontend/modules/money/scope";
 import { useSpan } from "@frontend/modules/money/view.queries";
@@ -63,16 +63,14 @@ const baselineLine = (holding: Holding, b: string): string => {
 	if (holding.effect === null) return H.noCompare;
 	const rate = baselineReturnOf(holding);
 	if (rate === null) return "";
-	return isChange(holding)
-		? H.baselineChange(formatPercent(rate, { sign: "always" }), b)
-		: H.baselineRate(formatPercent(rate), b);
+	return H.baselineChange(formatPercent(rate, { sign: "always" }), b);
 };
 
-/** A script's return over the header's window, and its unit: "12.4% a year", or over a short one "+3.2% in total". */
+/** A script's return over the header's window, in total: "+3.2%", followed by "in total". */
 const ReturnFigure = ({ holding }: { holding: Holding }) => (
 	<Percent
 		value={returnOf(holding)}
-		sign={isChange(holding) ? "always" : "auto"}
+		sign="always"
 		tone="auto"
 		sx={{ fontWeight: 700 }}
 	/>
@@ -109,7 +107,7 @@ export const HoldingsTab = ({ info }: { info: AccountInfo }) => {
 	if (data.flags.empty) return <NothingYet info={info} />;
 
 	const rows = data.holdings;
-	const unit = data.window.yearly ? H.aYear : H.inTotal;
+	const unit = H.inTotal;
 	const held = rows.filter((holding) => !holding.sold);
 	const widest = Math.max(0, ...rows.map((holding) => Math.abs(toNumber(holding.effect ?? 0))));
 	const soldToggle = (
@@ -226,8 +224,8 @@ export const HoldingsTab = ({ info }: { info: AccountInfo }) => {
 								<TableCell align="right">{H.columns.value}</TableCell>
 								<TableCell align="right">{H.columns.share}</TableCell>
 								<TableCell align="right">
-									{data.window.yearly ? H.columns.returns : H.columns.change}
-									<Explain {...(data.window.yearly ? INFO.xirr : INFO.windowChange)} />
+									{H.columns.returns}
+									<Explain {...INFO.windowChange} />
 								</TableCell>
 								<TableCell>{H.columns.vsBaseline(b)}</TableCell>
 							</TableRow>

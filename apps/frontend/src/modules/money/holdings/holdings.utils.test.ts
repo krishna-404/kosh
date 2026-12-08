@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+	baselineReturnOf,
 	countStandings,
 	defaultSort,
 	FIRST_ROWS,
 	filterHoldings,
 	heldInWords,
-	isChange,
 	isNotFound,
 	largestGap,
 	makeUp,
@@ -30,8 +30,8 @@ interface Row {
 	name: string;
 	value: string;
 	effect: string | null;
-	xirr: number | null;
-	benchmarkXirr: number | null;
+	change: number | null;
+	benchmarkChange: number | null;
 	assetClass: "stocks" | "funds" | "gold" | "bonds" | "other";
 }
 
@@ -39,8 +39,8 @@ const row = (name: string, value: number, effect: number | null, over: Partial<R
 	name,
 	value: value.toFixed(2),
 	effect: effect === null ? null : effect.toFixed(2),
-	xirr: 0.1,
-	benchmarkXirr: 0.08,
+	change: 0.1,
+	benchmarkChange: 0.08,
 	assetClass: "stocks",
 	...over,
 });
@@ -113,31 +113,30 @@ describe("the list's view in the address", () => {
 });
 
 describe("the gap against NIFTY, in points", () => {
-	it("is the script's yearly return minus NIFTY's on the same money", () => {
-		expect(pointsOf({ xirr: 0.215, benchmarkXirr: 0.129 })).toBeCloseTo(0.086);
-		expect(pointsOf({ xirr: 0.031, benchmarkXirr: 0.12 })).toBeCloseTo(-0.089);
+	it("is the script's return in total minus NIFTY's on the same money", () => {
+		expect(pointsOf({ change: 0.215, benchmarkChange: 0.129 })).toBeCloseTo(0.086);
+		expect(pointsOf({ change: 0.031, benchmarkChange: 0.12 })).toBeCloseTo(-0.089);
 	});
 
-	it("is not worked out when either rate is missing", () => {
-		expect(pointsOf({ xirr: null, benchmarkXirr: 0.1 })).toBeNull();
-		expect(pointsOf({ xirr: 0.1, benchmarkXirr: null })).toBeNull();
+	it("is not worked out when either return is missing", () => {
+		expect(pointsOf({ change: null, benchmarkChange: 0.1 })).toBeNull();
+		expect(pointsOf({ change: 0.1, benchmarkChange: null })).toBeNull();
 	});
 
-	it("over a short window, is the plain change minus the baseline's", () => {
-		const short = { xirr: null, benchmarkXirr: null, change: 0.032, benchmarkChange: 0.017 };
-		expect(returnOf(short)).toBe(0.032);
-		expect(isChange(short)).toBe(true);
-		expect(pointsOf(short)).toBeCloseTo(0.015);
-		expect(isChange({ xirr: 0.1, benchmarkXirr: 0.08, change: null, benchmarkChange: null })).toBe(false);
-		expect(returnOf({ xirr: null, benchmarkXirr: null, change: null, benchmarkChange: null })).toBeNull();
+	it("never uses a yearly rate, even where there is one", () => {
+		const both = { xirr: 1.4, benchmarkXirr: 0.4, change: 0.032, benchmarkChange: 0.017 };
+		expect(returnOf(both)).toBe(0.032);
+		expect(baselineReturnOf(both)).toBe(0.017);
+		expect(pointsOf(both)).toBeCloseTo(0.015);
+		expect(returnOf({ change: null, benchmarkChange: null })).toBeNull();
 	});
 
 	it("scales the bars to the biggest gap either way", () => {
 		expect(
 			largestGap([
-				{ xirr: 0.2, benchmarkXirr: 0.1 },
-				{ xirr: 0.0, benchmarkXirr: 0.25 },
-				{ xirr: null, benchmarkXirr: 0.9 },
+				{ change: 0.2, benchmarkChange: 0.1 },
+				{ change: 0.0, benchmarkChange: 0.25 },
+				{ change: null, benchmarkChange: 0.9 },
 			]),
 		).toBeCloseTo(0.25);
 		expect(largestGap([])).toBe(0);
@@ -153,11 +152,11 @@ describe("the gap against NIFTY, in points", () => {
 
 describe("the order of the rows", () => {
 	const rows = [
-		row("Small ahead", 100, 20, { xirr: 0.3 }),
-		row("Big behind", 900, -60, { xirr: 0.02 }),
-		row("Big ahead", 800, 70, { xirr: 0.15 }),
-		row("Not compared", 500, null, { xirr: null }),
-		row("Small behind", 50, -5, { xirr: -0.1 }),
+		row("Small ahead", 100, 20, { change: 0.3 }),
+		row("Big behind", 900, -60, { change: 0.02 }),
+		row("Big ahead", 800, 70, { change: 0.15 }),
+		row("Not compared", 500, null, { change: null }),
+		row("Small behind", 50, -5, { change: -0.1 }),
 	];
 
 	it("is by rupee effect to begin with: furthest ahead first", () => {

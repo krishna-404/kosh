@@ -194,12 +194,19 @@ describe("Holdings, Sold and a script over the header's window", () => {
 		});
 		const rows = bySymbol(all.holdings);
 		expect([...rows.keys()].sort()).toEqual(Object.keys(BEFORE).sort());
-		for (const [symbol, before] of Object.entries(BEFORE))
-			expect(rows.get(symbol)).toMatchObject({
-				...before,
-				change: null,
-				benchmarkChange: null,
-			});
+		for (const [symbol, before] of Object.entries(BEFORE)) {
+			const row = rows.get(symbol);
+			expect(row).toMatchObject(before);
+			// Beside the yearly rate, the plain change since the first buy: what it made over what went in.
+			const change = Number(before.gain) / Number(before.invested);
+			expect(row?.change).toBeCloseTo(change, 12);
+			// The same money in the baseline, on the same buys and sells: short of the script by the gap in rupees
+			// (to the paisa it is rounded to).
+			expect(row?.benchmarkChange).toBeCloseTo(
+				change - Number(before.effect) / Number(before.invested),
+				5,
+			);
+		}
 		// Each from its first buy.
 		expect(rows.get("ALPHAW")?.since).toBe("2018-06-01");
 		expect(rows.get("GAMMAW")?.since).toBe("2018-03-01");

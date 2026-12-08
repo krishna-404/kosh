@@ -103,27 +103,23 @@ export const filterHoldings = <H extends Pick<Holding, "effect" | "assetClass">>
 			(filter === "all" || standingOf(holding) === filter) && (kind === "all" || holding.assetClass === kind),
 	);
 
-/** A script's rates over the header's window: yearly, or (over a short window) the plain change. */
-type Rates = Pick<Holding, "xirr" | "benchmarkXirr"> & Partial<Pick<Holding, "change" | "benchmarkChange">>;
+/** A script's return over the header's window: the plain change, never a yearly rate. */
+type Rates = Partial<Pick<Holding, "change" | "benchmarkChange">>;
 
 /**
- * A script's return over the window: its yearly rate, or over a window too
- * short for one its plain change (the server gives one or the other). Null
- * when there is neither.
+ * A script's return over the window: what it made over the money in it, in
+ * total. Absolute figures stay absolute; a yearly rate (XIRR) is shown only
+ * where it is named as one. Null when there is none.
  */
-export const returnOf = (holding: Rates): number | null => holding.xirr ?? holding.change ?? null;
+export const returnOf = (holding: Rates): number | null => holding.change ?? null;
 
 /** The baseline's return on the same money and dates, in the same terms as `returnOf`. */
-export const baselineReturnOf = (holding: Rates): number | null =>
-	holding.benchmarkXirr ?? holding.benchmarkChange ?? null;
-
-/** Whether a script's return is a plain change over a short window, not a yearly rate. */
-export const isChange = (holding: Rates): boolean => holding.xirr === null && holding.change != null;
+export const baselineReturnOf = (holding: Rates): number | null => holding.benchmarkChange ?? null;
 
 /**
  * The gap between a script's return and the baseline's on the same buys and
- * sells, as a fraction (0.086 is 8.6 percentage points): yearly rates, or
- * plain changes over a short window. Null when either is missing.
+ * sells, as a fraction (0.086 is 8.6 percentage points), both in total over
+ * the window. Null when either is missing.
  */
 export const pointsOf = (holding: Rates): number | null => {
 	const mine = returnOf(holding);

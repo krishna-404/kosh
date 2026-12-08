@@ -12,7 +12,7 @@ import { SCRIPT } from "@frontend/copy/holdings.copy";
 import { benchmarkTone } from "@frontend/modules/account/account.utils";
 import type { ReactNode } from "react";
 import { useBaseline } from "../baseline.queries";
-import { baselineReturnOf, isChange, returnOf } from "./holdings.utils";
+import { baselineReturnOf, returnOf } from "./holdings.utils";
 
 interface SameMoneyCardProps {
 	holding: Holding;
@@ -45,7 +45,7 @@ const Figure = ({ value, rate, unit, strong }: { value: string; rate: number | n
 
 /**
  * The script against the same money put in the baseline over the period: what each would
- * be worth at its end, each one's return (a year, or over a short period in total), and the gap in rupees in a
+ * be worth at its end, each one's return in total, and the gap in rupees in a
  * sentence. A script that is sold out has no value to draw, so there the
  * two returns stand side by side instead of bars.
  */
@@ -56,7 +56,7 @@ export const SameMoneyCard = ({ holding, when, picked }: SameMoneyCardProps) => 
 	const compared = benchmarkValue !== null && effect !== null;
 	// What it was worth when the days end: today's value, or for days picked the baseline's plus the gap.
 	const value = picked && compared ? (Number(benchmarkValue) + Number(effect)).toFixed(2) : holding.value;
-	const unit = isChange(holding) ? SCRIPT.inTotal(null) : SCRIPT.aYear;
+	const unit = SCRIPT.inTotal(null);
 	const ahead = compared && Number(effect) >= 0;
 	const gap = compared ? formatMoney(Math.abs(Number(effect))) : "";
 	const longest = Math.max(Number(value), Number(benchmarkValue ?? 0), 0);

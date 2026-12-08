@@ -10,7 +10,7 @@ import { HOLDINGS } from "@frontend/copy/holdings.copy";
 import { useBaseline } from "@frontend/modules/money/baseline.queries";
 import type { ReactNode } from "react";
 import type { HoldingSection } from "./HoldingsTable";
-import { handValueWords, heldInWords, holdingPath, isChange, pointsOf, returnOf } from "./holdings.utils";
+import { handValueWords, heldInWords, holdingPath, pointsOf, returnOf } from "./holdings.utils";
 import { linkedRow, RowLink } from "./RowLink";
 
 interface HoldingsListProps {
@@ -50,7 +50,7 @@ export const HoldingsList = ({ rows, shortNameOf, search, footer, sections, note
 				const rate = returnOf(holding);
 				const line = [
 					holding.sold ? null : formatMoney(holding.value),
-					rate === null ? null : formatPercent(rate, { sign: isChange(holding) ? "always" : "auto" }),
+					rate === null ? null : formatPercent(rate, { sign: "always" }),
 					heldInWords(holding.heldIn, 1, shortNameOf),
 				].filter((part): part is string => part !== null);
 				return (

@@ -159,7 +159,6 @@ export default function HoldingsPage() {
 	const count = data && listed ? HOLDINGS.count(all.length, data.scope.accounts, soldOut) : null;
 	// The header says the period; this says where each script's comparison starts.
 	const judged = HOLDINGS.judged(baseline.short, data ? windowWords(data.window, span.range) !== null : false);
-	const yearly = data?.window.yearly ?? true;
 
 	return (
 		<Page
@@ -344,7 +343,6 @@ export default function HoldingsPage() {
 									footer={footer}
 									sections={grouped.sections}
 									noteOf={grouped.noteOf}
-									yearly={yearly}
 								/>
 							)}
 						</SectionCard>
@@ -358,9 +356,9 @@ export default function HoldingsPage() {
 								<Explain {...INFO.effect(baseline.words)} />
 							</Typography>
 						)}
-						{!yearly && !showSold && !showPeriods && (
+						{!showSold && !showPeriods && (
 							<Typography variant="caption" sx={{ color: "text.secondary" }}>
-								{HOLDINGS.shortWindow}
+								{HOLDINGS.inTotalNote}
 								<Explain {...INFO.windowChange} />
 							</Typography>
 						)}

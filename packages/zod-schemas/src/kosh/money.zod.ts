@@ -229,9 +229,9 @@ export const holdingZod = z.object({
 	benchmarkValue: z.string().nullable(),
 	effect: z.string().nullable(),
 	/**
-	 * Over a window too short for a yearly rate: `gain` ÷ the money in it (its
-	 * value at the start plus what was bought) — not a yearly rate. Null when
-	 * `xirr` is the figure to show.
+	 * Its return over the window, what the screens show: `gain` ÷ the money in
+	 * it (its value at the start plus what was bought), in total, never a
+	 * yearly rate. `xirr` is the yearly rate, shown only where named as XIRR.
 	 */
 	change: z.number().nullable(),
 	/** The baseline's `change` on the same money and dates. */
@@ -270,7 +270,7 @@ export const figuresWindowZod = z.object({
 	days: z.number().int(),
 	/** The whole history ("All", or a period longer than it): each script's figures are since its first buy. */
 	whole: z.boolean(),
-	/** Long enough for yearly rates; when false, `change` stands in for `xirr`. */
+	/** Long enough for a yearly rate (`xirr`) beside each `change`. */
 	yearly: z.boolean(),
 });
 export type FiguresWindow = z.infer<typeof figuresWindowZod>;

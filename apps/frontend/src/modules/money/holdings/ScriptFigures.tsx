@@ -7,7 +7,7 @@ import type { Holding } from "@connected-repo/zod-schemas/kosh/money.zod";
 import { HOLDINGS, SCRIPT } from "@frontend/copy/holdings.copy";
 import { INFO } from "@frontend/copy/info.copy";
 import { Explain } from "@frontend/modules/money/components/Explain";
-import { isChange, priceWords, quantityWords, returnOf, standingOf } from "./holdings.utils";
+import { priceWords, quantityWords, returnOf, standingOf } from "./holdings.utils";
 
 interface ScriptFiguresProps {
 	holding: Holding;
@@ -20,19 +20,18 @@ interface ScriptFiguresProps {
 /**
  * One script's own figures: what it is worth (how many, at what price, as of
  * which day), and over the header's period what went in, what it gained, and
- * its return — a year, or over a short period its change in total.
+ * its return in total. Its yearly rate (XIRR) stands apart, named as one.
  */
 export const ScriptFigures = ({ holding, buys, sells, when }: ScriptFiguresProps) => {
 	const quantity = quantityWords(holding.quantity);
 	const rate = returnOf(holding);
-	const change = isChange(holding);
 	const rateHint =
+		holding.since === null ? HOLDINGS.notHeldThen : rate === null ? HOLDINGS.noReturn : SCRIPT.inTotal(when);
+	const yearlyHint =
 		holding.since === null
 			? HOLDINGS.notHeldThen
-			: rate === null
-				? SCRIPT.noReturn
-			: change
-				? SCRIPT.inTotal(when)
+			: holding.xirr === null
+				? SCRIPT.noXirr
 				: when === null
 					? SCRIPT.aYear
 					: SCRIPT.aYearSince(when);
@@ -41,7 +40,7 @@ export const ScriptFigures = ({ holding, buys, sells, when }: ScriptFiguresProps
 			<Box
 				sx={{
 					display: "grid",
-					gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "1.5fr repeat(3, minmax(0, 1fr))" },
+					gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "1.5fr repeat(4, minmax(0, 1fr))" },
 					columnGap: 2,
 					rowGap: 2.5,
 					alignItems: "start",
@@ -94,18 +93,28 @@ export const ScriptFigures = ({ holding, buys, sells, when }: ScriptFiguresProps
 				<Stat
 					label={
 						<>
-							{change ? SCRIPT.change : SCRIPT.returns}
-							<Explain {...(change ? INFO.windowChange : INFO.xirr)} />
+							{SCRIPT.returns}
+							<Explain {...INFO.windowChange} />
 						</>
 					}
 					value={
 						<Percent
 							value={rate}
-							sign={change ? "always" : "auto"}
+							sign="always"
 							tone={rate !== null && rate < 0 ? "neg" : standingOf(holding) === "ahead" ? "pos" : "plain"}
 						/>
 					}
 					hint={rateHint}
+				/>
+				<Stat
+					label={
+						<>
+							{SCRIPT.xirr}
+							<Explain {...INFO.xirr} />
+						</>
+					}
+					value={<Percent value={holding.xirr} />}
+					hint={yearlyHint}
 				/>
 			</Box>
 		</SectionCard>

@@ -135,8 +135,8 @@ Rules, enforced by `yarn lint:design` (blocking in CI):
   that only lists records over every date hides the header (`RECORD_TABS`).
   The address carries only the scope (`?in=`).
   Holdings, Sold and a script's page follow it: a script's return is
-  `returnOf` (its yearly rate, or over a short window its plain change, said
-  "in total"), the baseline's `baselineReturnOf`. The header says since when
+  `returnOf`, its plain change over the window said "in total" (never a yearly
+  rate; XIRR only where a screen names it), the baseline's `baselineReturnOf`. The header says since when
   and stays in sight (`ViewBar` pinned on a computer; `ViewLine`, one line,
   once it scrolls away on a phone), so captions name only the baseline;
   `windowWords` (`holdings/holdings.utils.ts`; null over the whole history)

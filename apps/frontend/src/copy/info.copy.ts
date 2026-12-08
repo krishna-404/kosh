@@ -68,11 +68,11 @@ export const INFO = {
 		],
 	},
 	windowChange: {
-		title: "Change",
-		ask: "What is Change?",
-		body: "How much the money in a script grew over the days you picked, in total. Over less than a month a yearly rate would mislead, so Kosh shows this instead.",
+		title: "Return",
+		ask: "What is Return?",
+		body: "How much the money in a script grew over the period at the top, in total. It is never turned into a yearly rate: a fall of 28.7% in 3 months is shown as −28.7%. Where a yearly rate is shown, it says XIRR.",
 		example: [
-			"60 shares worth ₹9,300 on 24 Dec are worth ₹9,600 on 31 Dec: a change of 3.2%.",
+			"60 shares worth ₹9,300 on 24 Dec are worth ₹9,600 on 31 Dec: a return of +3.2%.",
 			"As a yearly rate that would read over 400% a year — far more than a week can tell you.",
 		],
 		how: "What the script was worth at the start, plus what was bought since, is the money in. What that money made — its value at the end, plus sales and dividends, less the money in — is divided by the money in. The same money in the baseline is worked out the same way.",

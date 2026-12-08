@@ -58,8 +58,8 @@ export const HOLDINGS = {
 		windowed ? `Each against ${b}, from its first buy if that came during the period.` : `Each against ${b}, from its first buy.`,
 	/** Mid-sentence: "since 7 Dec 2025". */
 	since: (date: string): string => `since ${date}`,
-	/** Under the list when the window is too short for yearly rates. */
-	shortWindow: "Over so few days a yearly return would mislead, so each shows its change in total.",
+	/** Under the list: what Return means, since a yearly rate would read three times bigger over 3 months. */
+	inTotalNote: "Each return is in total over the period, not a yearly rate.",
 
 	// The make-up card
 	makeUpTitle: "What it’s made of",
@@ -84,8 +84,6 @@ export const HOLDINGS = {
 		heldIn: "Held in",
 		value: "Value",
 		returns: "Return",
-		/** In place of Return over a window too short for a yearly rate. */
-		change: "Change",
 		vs: (b: string): string => `Against ${b}`,
 		effect: "Effect",
 	},
@@ -108,7 +106,8 @@ export const HOLDINGS = {
 	/** In place of the comparison when there is none to show. */
 	notComparedYet: (b: string): string => `Not compared yet: ${b}’s prices aren’t in.`,
 	notComparedShort: "Not compared yet",
-	noYearlyRate: "Too early for a yearly return.",
+	/** In place of the comparison when the script has no return to compare. */
+	noReturn: "No return to work out yet.",
 	/** Held now, but bought after the days picked: nothing of it to judge in them. */
 	notHeldThen: "Not held in these days",
 
@@ -188,11 +187,12 @@ export const SCRIPT = {
 	gainHint: "Today’s value plus sales and dividends, minus buys",
 	/** "Made or lost since 7 Dec 2025, sales and dividends included" */
 	gainSince: (when: string): string => `Made or lost ${when}, sales and dividends included`,
-	returns: "Return (XIRR)",
-	noReturn: "Too early for a yearly return.",
+	returns: "Return",
+	/** Beside the return in total: the yearly rate, named as one. */
+	xirr: "Yearly rate (XIRR)",
+	noXirr: "Too early for a yearly rate.",
 	/** "a year, since 7 Dec 2025" */
 	aYearSince: (when: string): string => `a year, ${when}`,
-	change: "Change",
 	/** "in total, since 24 Dec 2025" */
 	inTotal: (when: string | null): string => (when === null ? "in total" : `in total, ${when}`),
 

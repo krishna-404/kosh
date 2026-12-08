@@ -13,7 +13,6 @@ import {
 	handValueWords,
 	heldInWords,
 	holdingPath,
-	isChange,
 	pointsOf,
 	pointsWords,
 	returnOf,
@@ -57,8 +56,6 @@ interface HoldingsTableProps {
 	sections?: readonly HoldingSection[];
 	/** A muted line under a script's name. */
 	noteOf?: (holding: Holding) => ReactNode;
-	/** False over a window too short for yearly rates: the Return column is then each script's change. */
-	yearly?: boolean;
 }
 
 /** Rows under a heading of their own, inside one table. */
@@ -83,7 +80,6 @@ export const HoldingsTable = ({
 	footer,
 	sections,
 	noteOf,
-	yearly = true,
 }: HoldingsTableProps) => {
 	const baseline = useBaseline();
 	return (
@@ -115,10 +111,10 @@ export const HoldingsTable = ({
 					<SortHeader column="value" label={HOLDINGS.columns.value} sorts={[sort]} onSort={onSort} />
 					<SortHeader
 						column="return"
-						label={yearly ? HOLDINGS.columns.returns : HOLDINGS.columns.change}
+						label={HOLDINGS.columns.returns}
 						sorts={[sort]}
 						onSort={onSort}
-						info={<Explain {...(yearly ? INFO.xirr : INFO.windowChange)} />}
+						info={<Explain {...INFO.windowChange} />}
 					/>
 					<Box role="columnheader" sx={{ textAlign: { md: "right", lg: "left" } }}>
 						{HOLDINGS.columns.vs(baseline.short)}
@@ -225,7 +221,7 @@ const HoldingRow = ({ holding, largestGap, search, note }: HoldingRowProps) => {
 				{/* Green only when it beat the same money in the baseline; a loss is red whatever the baseline did. */}
 				<Percent
 					value={rate}
-					sign={isChange(holding) ? "always" : "auto"}
+					sign="always"
 					tone={rate !== null && rate < 0 ? "neg" : standing === "ahead" ? "pos" : "plain"}
 					sx={{ fontWeight: 700 }}
 				/>
@@ -237,7 +233,7 @@ const HoldingRow = ({ holding, largestGap, search, note }: HoldingRowProps) => {
 							? HOLDINGS.notHeldThen
 							: standing === null
 								? HOLDINGS.notComparedYet(b)
-								: HOLDINGS.noYearlyRate}
+								: HOLDINGS.noReturn}
 					</Typography>
 				) : (
 					<Box sx={{ display: "flex", alignItems: "center", gap: 1.25, justifyContent: { md: "flex-end", lg: "flex-start" } }}>

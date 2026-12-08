@@ -9,7 +9,9 @@ import type { DatedAmount } from "./series.types.metrics";
 import { pocketFlows, shadowOf, type Window } from "./window.metrics";
 
 // One line of Holdings over the header's window: its own return, the same
-// money in the person's baseline, and the gap. Pure.
+// money in the person's baseline, and the gap. Pure. The return is the plain
+// change over the window, always; the yearly rate (XIRR) comes beside it over
+// a window long enough for one, and is shown only where named as XIRR.
 
 /** What went into and came out of one script (or hand-entered asset) over a window. */
 export interface ScriptMoney {
@@ -89,9 +91,10 @@ export function windowFigures(
 		benchmarkXirr: yearly ? (shadow?.xirr ?? null) : null,
 		benchmarkValue: sameMoney === null ? null : money(sameMoney),
 		effect: sameMoney === null ? null : money(m.closing - sameMoney),
-		change: !yearly && valued ? ratio(gain, putIn) : null,
+		// The plain change over the window, what every screen shows; the yearly rate (XIRR) is beside it only where so named.
+		change: valued ? ratio(gain, putIn) : null,
 		benchmarkChange:
-			!yearly && sameMoney !== null
+			sameMoney !== null
 				? ratio(sameMoney + m.sold + m.received - invested, putIn)
 				: null,
 		since,
