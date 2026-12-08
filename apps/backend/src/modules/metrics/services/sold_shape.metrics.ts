@@ -96,7 +96,10 @@ export function soldScript(
 			baselineChange: changeOn(x.inBaseline, x.soldFor),
 			vsPortfolio: gapOf(x.kept, x.inPortfolio),
 			vsBaseline: gapOf(x.kept, x.inBaseline),
-			gap: pointsBetween(changeOn(x.kept, x.soldFor), changeOn(x.inPortfolio, x.soldFor)),
+			gap: pointsBetween(
+				changeOn(x.kept, x.soldFor),
+				changeOn(x.inPortfolio, x.soldFor),
+			),
 		},
 	};
 }
